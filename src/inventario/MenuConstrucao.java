@@ -1,0 +1,609 @@
+package inventario;
+
+import java.awt.Color;
+import java.awt.Font;
+import java.awt.Graphics;
+import java.awt.Rectangle;
+import java.awt.event.KeyEvent;
+import java.awt.image.BufferedImage;
+
+import audios.Audio;
+import construcao.Alcapao;
+import construcao.Escada;
+import construcao.MesaEstudos;
+import construcao.PortaInterior;
+import graficos.Spritsheet;
+import items.TipoItem;
+import main.Game;
+
+public final class MenuConstrucao {
+
+	static final boolean CONSTRUCAO_UNIFICADA = true;
+
+	private static final int LARGURA = 560;
+	private static final int ALTURA = 336;
+	private static final int PASSO = 27;
+	private static final int TOCHA_ARTESANAL = 0;
+	private static final int ESCADA_ARTESANAL = 1;
+	private static final Color TINTA = new Color(60, 40, 25);
+	private static final int DETALHES_X = 398;
+
+
+	private static final Font FONTE_TITULO = new Font(Font.SANS_SERIF, Font.BOLD, 14);
+	private static final long VOO_COMETA_MS = 100;
+	private static final long BRILHO_CHEGADA_MS = 60;
+
+
+	private final InventoryMenu inventario;
+	private final ConstructionGrid receitas = new ConstructionGrid();
+	private final BufferedImage imagem =
+			new Spritsheet("/res/menus/inventario.png").getSprite(560, 0, LARGURA, ALTURA);
+	private final Font fonte = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
+	private final int x = (Game.CANVASWIDTH - LARGURA) / 2;
+	private final int y = (Game.CANVASHEIGHT - ALTURA) / 2;
+	private enum Foco { MOCHILA, HOTBAR, RECEITAS }
+	private Foco foco = Foco.MOCHILA;
+	private int receita;
+	private int indiceHotbar;
+	private String aviso = "";
+	private record CometaFabricacao(int receita, Inventory.DestinoFabricacao destino, long inicio) {}
+	private volatile CometaFabricacao cometaFabricacao;
+	private CometaFabricacao cometaComSom;
+	private final java.util.ArrayDeque<Integer> fabricacoesPendentes = new java.util.ArrayDeque<>();
+	private int teclaFabricacaoPressionada;
+	private boolean mouseFabricacaoPressionado;
+	private boolean repeticaoSemMaterial;
+
+	public MenuConstrucao(InventoryMenu inventario) {
+		this.inventario = inventario;
+		receitas.carregarConstrucaoManual();
+	}
+
+	public synchronized void reiniciar() {
+		foco = Foco.MOCHILA;
+		receita = TOCHA_ARTESANAL;
+		indiceHotbar = inventario.getHotbar().getIndice();
+		aviso = "";
+		cometaFabricacao = null;
+		cometaComSom = null;
+		fabricacoesPendentes.clear();
+		soltarBotoesFabricacao();
+	}
+
+	private Rectangle slotReceita(int indice) {
+		return new Rectangle(x + 204 + (indice % ConstructionGrid.COLUNAS) * PASSO,
+				y + 40 + (indice / ConstructionGrid.COLUNAS) * PASSO, 26, 26);
+	}
+
+	private void confirmar() {
+		if (foco == Foco.MOCHILA) {
+			aviso = "";
+			inventario.confirmarSlotMochila(mochila().getIndice());
+			return;
+		}
+		if (foco == Foco.HOTBAR) {
+			aviso = "";
+			inventario.confirmarSlotHotbar(indiceHotbar);
+			return;
+		}
+		if (produtoFabricado(receita) != null) {
+			repeticaoSemMaterial = false;
+			if (cometaFabricacao != null) fabricacoesPendentes.addLast(receita);
+			else iniciarFabricacao(receita);
+			return;
+		}
+
+		int id = receitas.getIdConstrutor(receita);
+		if (id == construcao.ArmarioLivros.RECEITA_CONSTRUTOR && !MenuInventarioEstudar.receitaAprendida(id)) {
+			aviso = "Aprenda a receita estudando o volume I de marcenaria.";
+			return;
+		}
+		if (inventario.iniciarProjetoManual(id)) {
+			Audio.tocarConfirmar();
+			return;
+		}
+		var cena = Game.sceneManager == null ? null : Game.sceneManager.getCurrentScene();
+		if (cena != null && cena.ambienteFechado() && world.Scene.receitaExigeAreaAberta(id)) {
+			aviso = "Construa esta máquina em área aberta.";
+		} else {
+			aviso = exigeInterior(id) && cena != null && !cena.ambienteFechado()
+					? "Este projeto exige um local fechado." : "Não é possível construir aqui agora.";
+		}
+	}
+
+	private static boolean exigeInterior(int id) {
+		return id == MesaEstudos.RECEITA_CONSTRUTOR || id == PortaInterior.RECEITA_CONSTRUTOR
+				|| id == Alcapao.RECEITA_CONSTRUTOR;
+	}
+
+	public synchronized boolean fabricarTocha() {
+		return fabricarInstantaneo(TOCHA_ARTESANAL, TipoItem.TOCHA);
+	}
+
+	private static TipoItem produtoFabricado(int receita) {
+		return switch (receita) {
+			case TOCHA_ARTESANAL -> TipoItem.TOCHA;
+			case ESCADA_ARTESANAL -> TipoItem.ESCADA;
+			case ConstructionGrid.SLOT_MOTOR_SERRA -> TipoItem.MOTOR_SERRA;
+			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> TipoItem.MOTOR_SERRA_REFORCADO;
+			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> TipoItem.MOTOR_SERRA_INDUSTRIAL;
+			case ConstructionGrid.SLOT_LAMPIAO -> TipoItem.LAMPIAO;
+			default -> null;
+		};
+	}
+
+	private void iniciarFabricacao(int indiceReceita) {
+		if (fabricarInstantaneo(indiceReceita, produtoFabricado(indiceReceita))) return;
+		repeticaoSemMaterial = true;
+		aviso = switch (indiceReceita) {
+			case ESCADA_ARTESANAL -> "Precisa de " + Escada.MATERIAL_NECESSARIO + " gravetos e espaço no inventário.";
+			case ConstructionGrid.SLOT_MOTOR_SERRA -> "Precisa de 1 lingote de ferro, 1 de cobre e espaço.";
+			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> "Precisa de 2 lingotes de ferro, 2 de cobre e espaço.";
+			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> "Precisa de 4 lingotes de ferro, 3 de cobre e espaço.";
+			case ConstructionGrid.SLOT_LAMPIAO -> "Precisa de 4 gravetos, 2 minérios de cobre e espaço.";
+			default -> "Precisa de 1 carvão, 1 tronco cortado e espaço no inventário.";
+		};
+	}
+
+	synchronized void atualizarFabricacao(long agora) {
+		CometaFabricacao cometa = cometaFabricacao;
+		if (cometa == null) return;
+		long ms = (agora - cometa.inicio()) / 1_000_000;
+		if (ms >= VOO_COMETA_MS) tocarChegada(cometa);
+		if (ms < VOO_COMETA_MS + BRILHO_CHEGADA_MS) return;
+
+		cometaFabricacao = null;
+		while (cometaFabricacao == null && !fabricacoesPendentes.isEmpty()) {
+			iniciarFabricacao(fabricacoesPendentes.removeFirst());
+		}
+		if (cometaFabricacao == null && !repeticaoSemMaterial && foco == Foco.RECEITAS && produtoFabricado(receita) != null
+				&& (teclaFabricacaoPressionada != 0 || mouseFabricacaoPressionado)) {
+			iniciarFabricacao(receita);
+		}
+	}
+
+	synchronized void soltarTeclaFabricacao(int tecla) {
+		if (teclaFabricacaoPressionada == tecla) teclaFabricacaoPressionada = 0;
+	}
+
+	synchronized void soltarMouseFabricacao() {
+		mouseFabricacaoPressionado = false;
+	}
+
+	synchronized void soltarBotoesFabricacao() {
+		teclaFabricacaoPressionada = 0;
+		mouseFabricacaoPressionado = false;
+	}
+
+	private boolean fabricarInstantaneo(int indiceReceita, TipoItem produto) {
+		var destino = inventario.getInventory().fabricar(produto, receitas.getMateriais(indiceReceita));
+		if (destino == null) return false;
+
+		cometaFabricacao = new CometaFabricacao(indiceReceita, destino, System.nanoTime());
+		aviso = receitas.getReceita(indiceReceita) + (destino.area() == InventoryArea.HOTBAR
+				? " criada e guardada na hotbar." : " criada e guardada na mochila.");
+		Experiencia.conceder(5);
+		Audio.tocarConfirmar();
+		return true;
+	}
+
+	// Retorna true quando o jogador pede para fechar o menu.
+	public synchronized boolean receberTecla(int tecla) {
+		switch (tecla) {
+		case KeyEvent.VK_ESCAPE, KeyEvent.VK_BACK_SPACE -> { return true; }
+		case KeyEvent.VK_K -> {
+			soltarBotoesFabricacao();
+			if (inventario.temItemNoCursor()) {
+				inventario.devolverItemNaMao();
+				return false;
+			}
+			if (foco == Foco.MOCHILA) return true;
+			foco = Foco.MOCHILA;
+			aviso = "";
+			Audio.tocarColocarNoSlot();
+		}
+		case KeyEvent.VK_J, KeyEvent.VK_ENTER -> {
+			if (foco == Foco.RECEITAS && produtoFabricado(receita) != null) {
+				if (teclaFabricacaoPressionada == tecla) return false;
+				teclaFabricacaoPressionada = tecla;
+			}
+			confirmar();
+		}
+		case KeyEvent.VK_W, KeyEvent.VK_UP -> {
+			boolean topo = foco == Foco.MOCHILA && mochila().getLinha() == 0
+					|| foco == Foco.RECEITAS
+					&& encontrarReceitaNaColuna(receita % ConstructionGrid.COLUNAS, receita / ConstructionGrid.COLUNAS - 1, -1) < 0;
+			if (topo && !inventario.temItemNoCursor()) {
+				soltarBotoesFabricacao();
+				Audio.tocarDirecional();
+				return true;
+			}
+			mover(0, -1);
+		}
+		case KeyEvent.VK_S, KeyEvent.VK_DOWN -> mover(0, 1);
+		case KeyEvent.VK_A, KeyEvent.VK_LEFT -> mover(-1, 0);
+		case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> mover(1, 0);
+		default -> { }
+		}
+		return false;
+	}
+
+	private void mover(int dx, int dy) {
+		soltarBotoesFabricacao();
+		if (foco == Foco.HOTBAR) {
+			if (dx != 0) {
+				indiceHotbar = Math.floorMod(indiceHotbar + dx, Hotbar.TOTAL_SLOTS);
+			} else if (dy < 0) {
+				int destino = inventario.temItemNoCursor() ? -1 : receitaAcimaDaHotbar();
+				if (destino >= 0) {
+					receita = destino;
+					foco = Foco.RECEITAS;
+				} else {
+					mochila().setColuna(Math.min(indiceHotbar, BackpackGrid.COLUNAS - 1));
+					mochila().setLinha(BackpackGrid.LINHAS - 1);
+					foco = Foco.MOCHILA;
+				}
+			} else {
+				return;
+			}
+			aviso = "";
+			Audio.tocarDirecional();
+			return;
+		}
+		if (foco == Foco.MOCHILA) {
+			BackpackGrid mochila = mochila();
+			int coluna = mochila.getColuna() + dx;
+			int linha = mochila.getLinha() + dy;
+			if (linha == BackpackGrid.LINHAS) {
+				indiceHotbar = mochila.getColuna();
+				foco = Foco.HOTBAR;
+			} else if (coluna == BackpackGrid.COLUNAS && !inventario.temItemNoCursor()) {
+				receita = Math.max(0, encontrarReceitaNaColuna(0, mochila.getLinha(), -1));
+				foco = Foco.RECEITAS;
+			} else if (coluna >= 0 && coluna < BackpackGrid.COLUNAS && linha >= 0 && linha < BackpackGrid.LINHAS) {
+				mochila.setColuna(coluna);
+				mochila.setLinha(linha);
+			} else {
+				return;
+			}
+			aviso = "";
+			Audio.tocarDirecional();
+			return;
+		}
+		int coluna = receita % ConstructionGrid.COLUNAS + dx;
+		if (coluna < 0) {
+			mochila().setColuna(BackpackGrid.COLUNAS - 1);
+			mochila().setLinha(receita / ConstructionGrid.COLUNAS);
+			foco = Foco.MOCHILA;
+		} else if (dy != 0) {
+			int linha = receita / ConstructionGrid.COLUNAS + dy;
+			int destino = encontrarReceitaNaColuna(coluna, linha, dy);
+			if (destino >= 0) {
+				receita = destino;
+			} else if (dy > 0) {
+				indiceHotbar = hotbarAlinhadaComReceita(receita);
+				foco = Foco.HOTBAR;
+			} else {
+				return;
+			}
+		} else {
+			if (coluna >= ConstructionGrid.COLUNAS) return;
+			int destino = receita / ConstructionGrid.COLUNAS * ConstructionGrid.COLUNAS + coluna;
+			if (receitas.getIcone(destino) == null) return;
+			receita = destino;
+		}
+		aviso = "";
+		Audio.tocarDirecional();
+	}
+
+	private int encontrarReceitaNaColuna(int coluna, int linha, int direcao) {
+		for (; linha >= 0 && linha < ConstructionGrid.LINHAS; linha += direcao) {
+			int destino = linha * ConstructionGrid.COLUNAS + coluna;
+			if (receitas.getIcone(destino) != null) return destino;
+		}
+		return -1;
+	}
+
+	private int hotbarAlinhadaComReceita(int indiceReceita) {
+		double centro = slotReceita(indiceReceita).getCenterX();
+		int melhorSlot = 0;
+		double menorDistancia = Double.POSITIVE_INFINITY;
+		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+			double distancia = Math.abs(slotHotbar(i).getCenterX() - centro);
+			if (distancia < menorDistancia) {
+				menorDistancia = distancia;
+				melhorSlot = i;
+			}
+		}
+		return melhorSlot;
+	}
+
+	private int receitaAcimaDaHotbar() {
+		Rectangle origem = slotHotbar(indiceHotbar);
+		int melhorReceita = -1;
+		double menorDistancia = Double.POSITIVE_INFINITY;
+		for (int coluna = 0; coluna < ConstructionGrid.COLUNAS; coluna++) {
+			int destino = encontrarReceitaNaColuna(coluna, ConstructionGrid.LINHAS - 1, -1);
+			if (destino < 0) continue;
+			Rectangle slot = slotReceita(destino);
+			if (slot.x >= origem.getMaxX() || slot.getMaxX() <= origem.x) continue;
+			if (destino == receita && hotbarAlinhadaComReceita(destino) == indiceHotbar) return destino;
+			double distancia = Math.abs(slot.getCenterX() - origem.getCenterX());
+			if (distancia < menorDistancia) {
+				menorDistancia = distancia;
+				melhorReceita = destino;
+			}
+		}
+		return melhorReceita;
+	}
+
+	public synchronized void clicar(int mouseX, int mouseY) {
+		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+			if (slotHotbar(i).contains(mouseX, mouseY)) {
+				indiceHotbar = i;
+				foco = Foco.HOTBAR;
+				confirmar();
+				return;
+			}
+		}
+		for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
+			if (slotMochila(i).contains(mouseX, mouseY)) {
+				mochila().setColuna(i % BackpackGrid.COLUNAS);
+				mochila().setLinha(i / BackpackGrid.COLUNAS);
+				foco = Foco.MOCHILA;
+				confirmar();
+				return;
+			}
+		}
+		if (inventario.temItemNoCursor()) return;
+		for (int i = 0; i < ConstructionGrid.TOTAL_SLOTS; i++) {
+			if (receitas.getIcone(i) != null && slotReceita(i).contains(mouseX, mouseY)) {
+				receita = i;
+				foco = Foco.RECEITAS;
+				mouseFabricacaoPressionado = produtoFabricado(i) != null;
+				confirmar();
+				return;
+			}
+		}
+	}
+
+	private BackpackGrid mochila() {
+		return inventario.getInventory().getCursor().getMochila();
+	}
+
+	private void renderMochila(Graphics g, CometaFabricacao cometa, long tempoCometa) {
+		BackpackGrid mochila = mochila();
+
+		for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
+			desenharSlotComProduto(g, mochila.getItem(i), slotMochila(i), InventoryArea.MOCHILA, i, cometa, tempoCometa);
+		}
+	}
+
+	private void desenharTitulo(java.awt.Graphics2D g) {
+		g.setFont(FONTE_TITULO);
+		g.setColor(TINTA);
+		g.drawString("Construção", x + DETALHES_X, y + 32);
+	}
+
+	private Rectangle slotMochila(int indice) {
+		Rectangle area = InventoryMenu.slotMochilaInventario(indice);
+		area.translate(x, y);
+		return area;
+	}
+	private static int saltoDeMola(long ms) {
+		double t = (ms - VOO_COMETA_MS) / (double) BRILHO_CHEGADA_MS;
+		if (t < 0 || t >= 1) return 0;
+		return (int) Math.round(9 * Math.abs(Math.sin(3 * Math.PI * t)) * (1 - t) * (1 - t));
+	}
+
+	private void renderCometaFabricacao(Graphics g, CometaFabricacao cometa, long ms) {
+		if (cometa == null || ms >= VOO_COMETA_MS + BRILHO_CHEGADA_MS) return;
+
+		var slot = cometa.destino();
+		Rectangle destino = slot.area() == InventoryArea.HOTBAR ? slotHotbar(slot.indice()) : slotMochila(slot.indice());
+		if (ms >= VOO_COMETA_MS) {
+			tocarChegada(cometa);
+			double restante = 1 - (ms - VOO_COMETA_MS) / (double) BRILHO_CHEGADA_MS;
+			g.setColor(new Color(255, 197, 80, (int) (85 * restante)));
+			g.fillRect(destino.x, destino.y, destino.width, destino.height);
+			g.setColor(new Color(255, 231, 141, (int) (255 * restante)));
+			g.drawRect(destino.x, destino.y, destino.width - 1, destino.height - 1);
+
+			// A bola quica para o lado enquanto o item aparece no centro.
+			double quique = (ms - VOO_COMETA_MS) / (BRILHO_CHEGADA_MS * 0.4);
+			if (quique < 1) {
+				int px = (int) Math.round(destino.getCenterX() + 10 * quique);
+				int py = (int) destino.getCenterY() - saltoDeMola(ms);
+				g.setColor(new Color(255, 214, 119, (int) (235 * (1 - quique))));
+				g.fillOval(px - 3, py - 3, 7, 7);
+			}
+			return;
+		}
+
+		Rectangle origem = slotReceita(cometa.receita());
+		for (int rastro = 7; rastro >= 0; rastro--) {
+			double t = (ms - rastro * (VOO_COMETA_MS / 35.0)) / VOO_COMETA_MS;
+			if (t < 0) continue;
+			double avance = t * t * (3 - 2 * t);
+			int px = (int) Math.round(origem.getCenterX() * (1 - avance) + destino.getCenterX() * avance);
+			int py = (int) Math.round(origem.getCenterY() * (1 - avance) + destino.getCenterY() * avance
+					- 30 * Math.sin(Math.PI * avance));
+			int raio = rastro == 0 ? 5 : 3;
+			g.setColor(new Color(255, 178, 55, 140 - rastro * 15));
+			g.fillOval(px - raio, py - raio, raio * 2 + 1, raio * 2 + 1);
+			if (rastro == 0) {
+				g.setColor(new Color(0xffedaa));
+				g.fillOval(px - 3, py - 3, 7, 7);
+				g.setColor(new Color(0xfff9e0));
+				g.fillOval(px - 2, py - 2, 3, 3);
+			}
+		}
+	}
+
+	private synchronized void tocarChegada(CometaFabricacao cometa) {
+		if (cometaFabricacao != cometa || cometaComSom == cometa) return;
+		cometaComSom = cometa;
+		Audio.tocarConcluirFabricacao();
+	}
+
+	private Rectangle slotHotbar(int indice) {
+		Rectangle area = InventoryMenu.slotHotbarInventario(indice);
+		area.translate(x, y);
+		return area;
+	}
+
+	private void renderHotbar(Graphics g, CometaFabricacao cometa, long tempoCometa) {
+		Hotbar hotbar = inventario.getHotbar();
+		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+			desenharSlotComProduto(g, hotbar.getItem(i), slotHotbar(i), InventoryArea.HOTBAR, i, cometa, tempoCometa);
+		}
+	}
+
+	private void desenharSlotComProduto(Graphics g, ItemStack pilha, Rectangle slot, InventoryArea area,
+			int indice, CometaFabricacao cometa, long tempoCometa) {
+		if (pilha == null) return;
+		int quantidade = pilha.getQuantidade();
+		int salto = 0;
+		if (cometa != null && cometa.destino().area() == area && cometa.destino().indice() == indice) {
+			if (tempoCometa < VOO_COMETA_MS) quantidade--;
+			else salto = saltoDeMola(tempoCometa);
+		}
+		if (area == InventoryArea.MOCHILA) {
+			InventoryMenu.desenharItemMochila(g, pilha, slot.x, slot.y, quantidade, salto);
+		} else {
+			inventario.desenharItemHotbar(g, pilha, slot.x, slot.y, quantidade, salto);
+		}
+	}
+
+	private void renderDetalhes(Graphics g) {
+		g.setColor(TINTA);
+		if (foco != Foco.RECEITAS) {
+			g.drawString("→ na borda da mochila: receitas", x + DETALHES_X, y + 56);
+			return;
+		}
+		g.drawString(receitas.getReceita(receita), x + DETALHES_X, y + 80);
+		BufferedImage previa = receitas.getPrevia(receita);
+		double escala = Math.min(3, Math.min(120.0 / previa.getWidth(), 96.0 / previa.getHeight()));
+		int largura = Math.max(1, (int) Math.round(previa.getWidth() * escala));
+		int altura = Math.max(1, (int) Math.round(previa.getHeight() * escala));
+		g.drawImage(previa, x + DETALHES_X + (128 - largura) / 2, y + 83 + (96 - altura) / 2, largura, altura, null);
+
+		int py = y + 179;
+		for (ItemStack material : receitas.getMateriais(receita)) {
+			BufferedImage icone = material.getTipo().getSprite();
+			g.drawImage(icone, x + DETALHES_X, py, 14, 14, null);
+			g.drawString(custoMaterial(material) + " × " + material.getNome(), x + DETALHES_X + 19, py + 11);
+			py += 19;
+		}
+		if (receitas.getIdConstrutor(receita) == Alcapao.RECEITA_CONSTRUTOR) {
+			g.drawImage(TipoItem.ESCADA.getSprite(), x + DETALHES_X, py, 16, 16, null);
+			g.drawString(Alcapao.ESCADAS_NECESSARIAS + " × Escada pronta", x + DETALHES_X + 19, py + 11);
+			py += 19;
+		}
+		if (exigeInterior(receitas.getIdConstrutor(receita))) {
+			g.drawString("Exige um local fechado.", x + DETALHES_X, py + 10);
+		}
+	}
+
+	private int custoMaterial(ItemStack material) {
+		int base = material.getQuantidade();
+		return produtoFabricado(receita) != null
+				|| receitas.getIdConstrutor(receita) == plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR ? base
+				: inventario.getInventory().getExperiencia().custoProjeto(material.getTipo(), base);
+	}
+
+	private record DescricaoSelecao(String nome, String detalhes) {}
+
+	private DescricaoSelecao descricaoDoSeletor() {
+		return switch (foco) {
+			case MOCHILA -> descricaoDoItem(mochila().getItem(mochila().getIndice()),
+					"Direita na borda: receitas | Baixo: hotbar");
+			case HOTBAR -> descricaoDoItem(inventario.getHotbar().getItem(indiceHotbar),
+					"Cima: receitas ou mochila | J / A: colocar | K / B: voltar");
+
+			case RECEITAS -> {
+				var materiais = new java.util.StringJoiner(", ");
+				for (ItemStack material : receitas.getMateriais(receita))
+					materiais.add(custoMaterial(material) + " × " + material.getNome());
+				if (receitas.getIdConstrutor(receita) == Alcapao.RECEITA_CONSTRUTOR)
+					materiais.add(Alcapao.ESCADAS_NECESSARIAS + " × escada pronta");
+				String detalhe = "Materiais: " + materiais + ".";
+				if (exigeInterior(receitas.getIdConstrutor(receita))) detalhe += " Exige um local fechado.";
+				if (world.Scene.receitaExigeAreaAberta(receitas.getIdConstrutor(receita)))
+					detalhe += " Construa em área aberta.";
+				if (receitas.getIdConstrutor(receita) == plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR)
+					detalhe += " Encoste as peças no projeto e dê 10 marteladas.";
+				yield new DescricaoSelecao(receitas.getReceita(receita), detalhe);
+			}
+		};
+	}
+
+	private static DescricaoSelecao descricaoDoItem(ItemStack pilha, String ajudaSlotVazio) {
+		if (pilha == null) return new DescricaoSelecao("Slot vazio", ajudaSlotVazio);
+		return new DescricaoSelecao(pilha.getNome(), pilha.getTipo().getDescricao());
+	}
+
+	private void renderDescricao(Graphics g) {
+		DescricaoSelecao descricao = descricaoDoSeletor();
+		Graphics texto = g.create(x + 20, y + 289, 350, 37);
+		try {
+			texto.setColor(TINTA);
+			texto.setFont(fonte.deriveFont(Font.BOLD));
+			texto.drawString(descricao.nome(), 0, 10);
+			texto.setFont(fonte);
+			var medidas = texto.getFontMetrics();
+			int linhaY = 21;
+			int fim = aviso.isEmpty() ? 32 : 21;
+			var linha = new StringBuilder();
+			for (String palavra : descricao.detalhes().split("\\s+")) {
+				if (!linha.isEmpty() && medidas.stringWidth(linha + " " + palavra) > 350) {
+					texto.drawString(linha.toString(), 0, linhaY);
+					linhaY += 11;
+					linha.setLength(0);
+					if (linhaY > fim) break;
+				}
+				if (!linha.isEmpty()) linha.append(' ');
+				linha.append(palavra);
+			}
+			if (linhaY <= fim) texto.drawString(linha.toString(), 0, linhaY);
+			if (!aviso.isEmpty()) texto.drawString(aviso, 0, 32);
+		} finally {
+			texto.dispose();
+		}
+	}
+
+	public void render(Graphics g, boolean focado) {
+		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
+		try {
+			desenho.drawImage(imagem, x, y, null);
+			desenharTitulo(desenho);
+			desenho.setFont(fonte);
+			CometaFabricacao cometa = cometaFabricacao;
+			long tempoCometa = cometa == null ? 0 : (System.nanoTime() - cometa.inicio()) / 1_000_000;
+			renderHotbar(desenho, cometa, tempoCometa);
+			renderMochila(desenho, cometa, tempoCometa);
+
+			for (int i = 0; i < ConstructionGrid.TOTAL_SLOTS; i++) {
+				BufferedImage icone = receitas.getIcone(i);
+				if (icone == null) continue;
+				Rectangle slot = slotReceita(i);
+				desenho.drawImage(icone, slot.x + 5, slot.y + 5, 16, 16, null);
+			}
+			Rectangle seletor = switch (foco) {
+				case MOCHILA -> slotMochila(mochila().getIndice());
+				case HOTBAR -> slotHotbar(indiceHotbar);
+
+				case RECEITAS -> slotReceita(receita);
+			};
+			if (focado) graficos.SeletorAnimado.desenhar(desenho, seletor, Color.YELLOW);
+			renderDetalhes(desenho);
+			renderCometaFabricacao(desenho, cometa, tempoCometa);
+			inventario.desenharItemEmMovimento(desenho, seletor);
+			renderDescricao(desenho);
+		} finally {
+			desenho.dispose();
+		}
+	}
+}
+
+

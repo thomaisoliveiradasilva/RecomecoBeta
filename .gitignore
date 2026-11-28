@@ -1,0 +1,8 @@
+/bin/
+*.class
+/JogoDoCursoUdemy2/build-check/
+
+# Keep the validation sources and notes in build-check.
+/build-check/*
+!/build-check/*.java
+!/build-check/*.md

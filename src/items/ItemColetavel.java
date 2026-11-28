@@ -1,0 +1,374 @@
+package items;
+
+import java.awt.Graphics;
+import java.awt.image.BufferedImage;
+
+import entidades.Entity;
+import main.Game;
+
+public class ItemColetavel extends Entity {
+
+	private final TipoItem tipo;
+	private static final int DURACAO_LANCAMENTO_TICKS = 28;
+	private static final double ALTURA_ARCO = 24.0;
+	private static final double ALTURA_ARCO_COLETA = 8.0;
+	private int duracaoMovimento = DURACAO_LANCAMENTO_TICKS;
+	private double alturaMovimento = ALTURA_ARCO;
+	private boolean emLancamento;
+    private boolean quedaFisica;
+	private int tempoLancamento;
+	private static final int TICKS_POR_QUADRO_MINERACAO = 6;
+	private int tempoAnimacaoMineracao = -1;
+	private int inicioX, inicioY, destinoX, destinoY;
+	private final inventario.ItemStack pilha;
+	private int quiquesRestantes;
+	private double alturaQuique;
+	private boolean entregaAutomaticaPermitida = true;
+	private boolean descartadoPeloJogador;
+
+	// CONSTRUTOR
+	public ItemColetavel(int x, int y, TipoItem tipo) {
+		this(x, y, new inventario.ItemStack(tipo, 1));
+	}
+
+	// CONTRUTOR
+	public ItemColetavel(int x, int y, inventario.ItemStack conteudo) {
+		this(x, y, conteudo, conteudo.getTipo().getSpriteColetavel());
+	}
+
+	private ItemColetavel(int x, int y, inventario.ItemStack conteudo, BufferedImage imagem) {
+		super(x, y, (int) (imagem.getWidth() * Game.WORLD_SCALE),
+				(int) (imagem.getHeight() * Game.WORLD_SCALE), imagem);
+
+		tipo = conteudo.getTipo();
+		pilha = conteudo.copiar(conteudo.getQuantidade());
+	}
+
+	// 0 = ícone normal; 1 e 2 = metades do tronco cortado.
+	private int varianteLenha;
+
+	private static class ImagensLenha {
+		private static final graficos.Spritsheet FOLHA = new graficos.Spritsheet(
+				"/res/animação de objeots/tronco pequeno anin.png");
+
+		private static final java.awt.image.BufferedImage[] METADES = { FOLHA.getSprite(9 * 48 + 5, 16, 16, 16),
+				FOLHA.getSprite(9 * 48 + 31, 16, 16, 16) };
+	}
+
+	public void definirVarianteLenha(int variante) {
+		if (tipo != TipoItem.LENHA || variante < 0 || variante > 2) {
+			throw new IllegalArgumentException("Variante de lenha inválida.");
+		}
+
+		varianteLenha = variante;
+	}
+
+	public void iniciarLancamento(int inicioX, int inicioY, int destinoX, int destinoY) {
+        quedaFisica = false;
+		duracaoMovimento = DURACAO_LANCAMENTO_TICKS;
+		alturaMovimento = ALTURA_ARCO;
+		this.inicioX = inicioX;
+		this.inicioY = inicioY;
+		this.destinoX = destinoX;
+		this.destinoY = destinoY;
+		setX(inicioX);
+		setY(inicioY);
+		tempoLancamento = 0;
+		emLancamento = true;
+	}
+
+    /** Descarte da mão: sobe em arco na diagonal e depois cai verticalmente. */
+    public void iniciarDescarte(int inicioX, int inicioY, int destinoX, int destinoY) {
+        descartadoPeloJogador = true;
+        iniciarLancamento(inicioX, inicioY, destinoX, destinoY);
+        quedaFisica = true;
+        // A altura extra garante um arco mesmo quando o projeto está acima da mão.
+        double altura = Math.max(0, inicioY - destinoY) + ALTURA_ARCO;
+        vy = -Math.sqrt(2 * world.Gravity.GRAVITY * altura);
+        duracaoMovimento = Math.max(1, (int)Math.ceil(-vy / world.Gravity.GRAVITY));
+
+    }
+
+	public void bloquearEntregaAutomatica() {
+		entregaAutomaticaPermitida = false;
+	}
+
+	public boolean permiteEntregaAutomatica() {
+		return entregaAutomaticaPermitida;
+	}
+
+	public boolean concedeXpNaColeta() {
+		return !descartadoPeloJogador;
+	}
+
+	// LANÇA COM ALTURA E DURAÇÃO ESPECÍFICAS.
+	public void iniciarLancamento(int inicioX, int inicioY, int destinoX, int destinoY, int duracaoTicks,
+			double altura) {
+		quiquesRestantes = 0;
+		alturaQuique = 0;
+		iniciarLancamento(inicioX, inicioY, destinoX, destinoY);
+
+		duracaoMovimento = Math.max(1, duracaoTicks);
+		alturaMovimento = Math.max(0.0, altura);
+	}
+
+	public void configurarQuiques(int quantidade, double altura) {
+		quiquesRestantes = Math.max(0, Math.min(3, quantidade));
+
+		alturaQuique = Math.max(0.0, altura);
+	}
+
+	// REUTILIZA O ARCO, AGORA DO CHÃO ATÉ A MÃO, COM MENOR ALTURA.
+	public void iniciarColeta(int maoX, int maoY, int duracaoTicks) {
+		iniciarLancamento(getX(), getY(), maoX, maoY);
+		duracaoMovimento = Math.max(1, duracaoTicks);
+		alturaMovimento = ALTURA_ARCO_COLETA;
+	}
+
+	public void atualizarDestinoColeta(int maoX, int maoY) {
+		destinoX = maoX;
+		destinoY = maoY;
+	}
+
+	public void devolverAoChao() {
+		quiquesRestantes = 0;
+		alturaQuique = 0;
+		setX(inicioX);
+		setY(inicioY);
+		emLancamento = false;
+	}
+
+	public boolean estaEmLancamento() {
+		return emLancamento;
+	}
+
+	public void iniciarAnimacaoMineracao() {
+		if (tiles.ArteEscavacao.linhaDoMinerio(tipo) >= 0) tempoAnimacaoMineracao = 0;
+	}
+
+    public void colidirComBloco(plataformas.PlataformaAndar bloco, java.awt.Rectangle antes) {
+        double xAnterior = x, yAnterior = y;
+        world.Collision.plataforma(this, bloco, antes);
+        if (x == xAnterior && y == yAnterior) return;
+        inicioX = destinoX = getX();
+        quiquesRestantes = 0;
+        if (getHitbox().getMaxY() == bloco.getY()) {
+            emLancamento = false;
+            quedaFisica = false;
+            destinoY = getY();
+            vy = 0;
+        } else if (emLancamento) {
+            quedaFisica = true;
+            // Colisão no teto ou na lateral interrompe o arco e inicia a queda vertical.
+            vy = 0;
+        }
+    }
+
+	@Override
+	public void tick() {
+		if (tempoAnimacaoMineracao >= 0 && tempoAnimacaoMineracao < duracaoAnimacaoMineracao() - 1)
+			tempoAnimacaoMineracao++;
+		if (!emLancamento) {
+			return;
+		}
+
+		tempoLancamento++;
+
+        if (quedaFisica) {
+            double progresso = Math.min(1.0, (double)tempoLancamento / duracaoMovimento);
+            x = inicioX + (destinoX - inicioX) * progresso;
+            world.Gravity.apply(this);
+            if (vy >= 0 && y >= destinoY) {
+                setX(destinoX);
+                setY(destinoY);
+                vy = 0;
+                emLancamento = false;
+                quedaFisica = false;
+            }
+            return;
+        }
+
+		double progresso = Math.min(1.0, (double) tempoLancamento / duracaoMovimento);
+
+		x = inicioX + (destinoX - inicioX) * progresso;
+
+		y = inicioY + (destinoY - inicioY) * progresso - 4.0 * alturaMovimento * progresso * (1.0 - progresso);
+
+		if (tempoLancamento < duracaoMovimento) {
+			return;
+		}
+
+		setX(destinoX);
+		setY(destinoY);
+
+		if (quiquesRestantes > 0 && alturaQuique >= 1.0) {
+			int restantes = quiquesRestantes - 1;
+			double altura = alturaQuique;
+
+			int duracao = Math.max(8, (int) Math.round(Math.sqrt(8.0 * altura / 0.55)));
+
+			int chaoX = destinoX;
+			int chaoY = destinoY;
+
+			iniciarLancamento(chaoX, chaoY, chaoX, chaoY, duracao, altura);
+
+			quiquesRestantes = restantes;
+			alturaQuique = altura * 0.32;
+
+		} else {
+			emLancamento = false;
+			quiquesRestantes = 0;
+			alturaQuique = 0;
+		}
+	}
+
+	public inventario.ItemStack getPilha() {
+		return pilha.copiar(pilha.getQuantidade());
+	}
+
+	public int getQuantidade() {
+		return pilha.getQuantidade();
+	}
+
+	// Retorna true quando o item deve sair da lista do cenário.
+	public boolean retirarQuantidade(int quantidade) {
+		if (quantidade < 1 || quantidade > pilha.getQuantidade()) {
+			throw new IllegalArgumentException("Quantidade de retirada inválida.");
+		}
+
+		if (quantidade == pilha.getQuantidade()) {
+			return true;
+		}
+
+		pilha.setQuantidade(pilha.getQuantidade() - quantidade);
+		return false;
+	}
+
+	public TipoItem getTipo() {
+		return tipo;
+	}
+
+	@Override
+	public void render(Graphics g) {
+		renderParaColeta(g);
+
+		if (!emLancamento && pilha.getQuantidade() > 1) {
+			graficos.NumerosPixel.desenharQuantidade(g, pilha.getQuantidade(), getX() + getWidth(),
+					getY() + getHeight());
+		}
+	}
+
+	@Override
+	public void renderParaColeta(Graphics g) {
+		java.awt.image.BufferedImage imagem = tipo == TipoItem.LENHA && varianteLenha > 0
+				? ImagensLenha.METADES[varianteLenha - 1]
+				: sprite;
+		int y = getY();
+		if (tempoAnimacaoMineracao >= 0) {
+			int linha = tiles.ArteEscavacao.linhaDoMinerio(tipo);
+			int quadro = tempoAnimacaoMineracao / TICKS_POR_QUADRO_MINERACAO;
+			imagem = tiles.ArteEscavacao.queda(linha, quadro);
+			if (!emLancamento) y += tiles.ArteEscavacao.margemInferiorQueda(linha, quadro)
+					* getHeight() / imagem.getHeight();
+		}
+
+		g.drawImage(imagem, getX(), y, getWidth(), getHeight(), null);
+	}
+
+	private static int duracaoAnimacaoMineracao() {
+		return tiles.ArteEscavacao.QUADROS_QUEDA * TICKS_POR_QUADRO_MINERACAO;
+	}
+
+	// INFORMA ONDE O ITEM POUSARÁ, SEM ESPERAR A ANIMAÇÃO TERMINAR.
+	public java.awt.Rectangle getAreaDestino() {
+		if (emLancamento) {
+			return new java.awt.Rectangle(destinoX, destinoY, getWidth(), getHeight());
+		}
+
+		return getHitbox();
+	}
+
+	// CADA ITEM COLETÁVEL ATUAL REPRESENTA UMA UNIDADE DO TIPO.
+	public void salvarEstado(save.DadosSave d, String c, boolean cancelarColeta) {
+		d.texto(c + ".tipo", tipo.name());
+		d.item(c + ".pilha", pilha);
+		d.decimal(c + ".x", x);
+		d.decimal(c + ".y", y);
+		d.logico(c + ".emLancamento", emLancamento);
+        d.logico(c + ".quedaFisica", !cancelarColeta && quedaFisica);
+        d.decimal(c + ".velocidadeQueda", vy);
+		d.inteiro(c + ".tempoLancamento", tempoLancamento);
+		if (tempoAnimacaoMineracao >= 0) d.inteiro(c + ".tempoAnimacaoMineracao", tempoAnimacaoMineracao);
+		d.inteiro(c + ".inicioX", inicioX);
+		d.inteiro(c + ".inicioY", inicioY);
+		d.inteiro(c + ".destinoX", destinoX);
+		d.inteiro(c + ".destinoY", destinoY);
+		d.inteiro(c + ".duracaoMovimento", duracaoMovimento);
+		d.decimal(c + ".alturaMovimento", alturaMovimento);
+		d.inteiro(c + ".quiquesRestantes", cancelarColeta ? 0 : quiquesRestantes);
+		d.decimal(c + ".alturaQuique", cancelarColeta ? 0.0 : alturaQuique);
+		d.logico(c + ".entregaAutomaticaPermitida", entregaAutomaticaPermitida);
+		d.logico(c + ".descartadoPeloJogador", descartadoPeloJogador);
+		d.inteiro(c + ".varianteLenha", varianteLenha);
+
+		// UMA COLETA INTERROMPIDA RETORNA AO CHÃO SOMENTE NA CÓPIA SALVA.
+		if (cancelarColeta) {
+			d.decimal(c + ".x", inicioX);
+			d.decimal(c + ".y", inicioY);
+			d.logico(c + ".emLancamento", false);
+		}
+	}
+
+	public static ItemColetavel carregarEstado(save.DadosSave d, String c) {
+		inventario.ItemStack conteudo = d.contem(c + ".pilha.tipo") ? d.item(c + ".pilha")
+				: new inventario.ItemStack(TipoItem.valueOf(d.texto(c + ".tipo")), 1);
+
+		if (conteudo == null) {
+			throw new IllegalArgumentException("Item coletável sem conteúdo.");
+		}
+
+		ItemColetavel a = new ItemColetavel(0, 0, conteudo);
+		a.x = d.decimal(c + ".x");
+		a.y = d.decimal(c + ".y");
+		a.emLancamento = d.logico(c + ".emLancamento");
+        a.quedaFisica = d.contem(c + ".quedaFisica") && d.logico(c + ".quedaFisica");
+        a.vy = d.contem(c + ".velocidadeQueda") ? d.decimal(c + ".velocidadeQueda") : 0;
+        if (a.vy < -1000 || a.vy > world.Gravity.MAX_FALL_SPEED)
+            throw new IllegalArgumentException("Velocidade de queda de item inválida.");
+		a.tempoLancamento = d.intervalo(c + ".tempoLancamento", 0, 100000);
+		if (d.contem(c + ".tempoAnimacaoMineracao") && tiles.ArteEscavacao.linhaDoMinerio(a.tipo) >= 0)
+			a.tempoAnimacaoMineracao = d.intervalo(c + ".tempoAnimacaoMineracao", 0, duracaoAnimacaoMineracao() - 1);
+		a.inicioX = d.intervalo(c + ".inicioX", -1000000, 1000000);
+		a.inicioY = d.intervalo(c + ".inicioY", -1000000, 1000000);
+		a.destinoX = d.intervalo(c + ".destinoX", -1000000, 1000000);
+		a.destinoY = d.intervalo(c + ".destinoY", -1000000, 1000000);
+		a.duracaoMovimento = d.intervalo(c + ".duracaoMovimento", 1, 100000);
+		a.alturaMovimento = d.decimal(c + ".alturaMovimento");
+		a.entregaAutomaticaPermitida = !d.contem(c + ".entregaAutomaticaPermitida")
+				|| d.logico(c + ".entregaAutomaticaPermitida");
+		a.descartadoPeloJogador = d.contem(c + ".descartadoPeloJogador")
+				&& d.logico(c + ".descartadoPeloJogador");
+		if (Math.abs(a.x) > 1000000 || Math.abs(a.y) > 1000000 || a.alturaMovimento < 0 || a.alturaMovimento > 100000)
+			throw new IllegalArgumentException("Posição de item inválida.");
+
+		if (d.contem(c + ".quiquesRestantes")) {
+			a.quiquesRestantes = d.intervalo(c + ".quiquesRestantes", 0, 3);
+
+			a.alturaQuique = d.decimal(c + ".alturaQuique");
+
+			if (a.alturaQuique < 0 || a.alturaQuique > 100000) {
+				throw new IllegalArgumentException("Altura de quique inválida.");
+			}
+		}
+		
+		if (a.getTipo() == TipoItem.LENHA
+		        && d.contem(c + ".varianteLenha")) {
+
+		    a.definirVarianteLenha(
+		            d.intervalo(c + ".varianteLenha", 0, 2));
+		}
+
+		return a;
+	}
+
+}

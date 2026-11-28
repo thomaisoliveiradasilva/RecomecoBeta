@@ -1,0 +1,60 @@
+package objetos;
+
+import java.awt.image.BufferedImage;
+
+// PEDRA
+public class Pedra extends Objeto{
+	public enum Veio {
+		COMUM(448, 432, null),
+		FERRO(480, 464, items.TipoItem.MINERIO_FERRO),
+		COBRE(512, 496, items.TipoItem.MINERIO_COBRE);
+		final int spriteY, animacaoY;
+		final items.TipoItem minerio;
+		Veio(int spriteY, int animacaoY, items.TipoItem minerio) {
+			this.spriteY = spriteY; this.animacaoY = animacaoY; this.minerio = minerio;
+		}
+	}
+	private static final graficos.Spritsheet FOLHA = new graficos.Spritsheet("/res/Spritesheetudo1.0.png");
+	private final Veio veio;
+
+	public Pedra(int x, int y, Veio veio) {
+		this(x, y, 16, 16, FOLHA.getSprite(16, veio.spriteY, 16, 16), veio);
+	}
+
+	public Pedra(int x, int y, int width, int height, BufferedImage sprite) {
+		this(x, y, width, height, sprite, Veio.COMUM);
+	}
+
+	private Pedra(int x, int y, int width, int height, BufferedImage sprite, Veio veio) {
+		super(x, y, width, height, sprite);
+		this.veio = veio;
+		
+		this.animation();
+		
+		// CONFIGURAÇÃO DE HITBOX
+		configurarHitbox(0,0,30,32);
+		configurarDestruicao(Material.PEDRA, 15, 1, 64, veio.animacaoY);
+		
+	}
+
+	public Veio getVeio() { return veio; }
+	public items.TipoItem getMinerio() { return veio.minerio; }
+
+	@Override
+	protected double escalaVisual() {
+		return veio == Veio.COMUM ? 1.0 : 0.875;
+	}
+
+	@Override
+	public void salvarEstado(save.DadosSave dados, String chave) {
+		super.salvarEstado(dados, chave);
+		dados.texto(chave + ".veio", veio.name());
+	}
+	
+	public void animation() {
+		
+		
+		
+	}
+
+}
