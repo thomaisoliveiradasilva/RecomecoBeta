@@ -331,7 +331,9 @@ public final class Subsolo extends CasaInterior {
                 (INICIO_X - BLOCO - getCameraRenderX()) * zoom, (INICIO_Y - BLOCO - getCameraRenderY()) * zoom,
                 (ESPACO_INICIAL + 2 * BLOCO) * zoom, (pisoEscada - INICIO_Y + 2 * BLOCO) * zoom));
         CicloDiaNoite.abrirLuzesLocais(sombra, getCentroPlayerNaTela(player), this, player, true);
-        sombra.dispose();g.drawImage(escuridao,0,0,null);renderizarIndicadores(g);
+        sombra.dispose();
+        renderizarIndicadores(g);
+        g.drawImage(escuridao, 0, 0, null);
     }
 
     private int quadroDoBloco(int indice) {

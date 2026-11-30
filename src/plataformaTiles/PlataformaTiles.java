@@ -54,7 +54,7 @@ public abstract class PlataformaTiles extends MoverConstrucao {
     }
     public final boolean receberPecaMadeira(PecaMadeira peca) {
         TipoItem tipo = peca.getTipo();
-        if (estaPronta() || estaDestruido() || estaQuebrando() || estaMarcadoParaDesmontar()
+        if (!peca.estaApoiada() || estaPronta() || estaDestruido() || estaQuebrando() || estaMarcadoParaDesmontar()
                 || getQuantidadeFaltante(tipo) <= 0 || !getHitbox().intersects(peca.getHitbox())) return false;
         materiaisRecebidos++;
         tocarEntrega();
@@ -68,6 +68,7 @@ public abstract class PlataformaTiles extends MoverConstrucao {
     @Override public void render(Graphics g) {
         Graphics2D desenho = (Graphics2D)g.create();
         try {
+            desenho.translate(getDeslocamentoTremor(), 0);
             if (!estaPronta()) desenho.setComposite(AlphaComposite.SrcOver.derive(.35f));
             desenho.drawImage(sprite, getX(), getY(), getWidth(), getHeight(), null);
             if (!estaPronta()) {
@@ -82,11 +83,15 @@ public abstract class PlataformaTiles extends MoverConstrucao {
         desenharProgresso(g, material, materiaisRecebidos, custo, getX());
     }
     protected final void desenharProgresso(Graphics g, TipoItem tipo, int recebidos, int custo, int x) {
-        g.drawImage(tipo.getSprite(), x, getY() - 26, 16, 16, null);
+        desenharProgresso(g, tipo.getSprite(), 16, 16, recebidos, custo, x);
+    }
+    protected final void desenharProgresso(Graphics g, BufferedImage imagem, int largura, int altura,
+            int recebidos, int custo, int x) {
+        g.drawImage(imagem, x, getY() - 18 - altura / 2, largura, altura, null);
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
         String texto = recebidos + "/" + custo;
-        g.setColor(Color.BLACK); g.drawString(texto, x + 17, getY() - 13);
-        g.setColor(Color.WHITE); g.drawString(texto, x + 16, getY() - 14);
+        g.setColor(Color.BLACK); g.drawString(texto, x + largura + 1, getY() - 13);
+        g.setColor(Color.WHITE); g.drawString(texto, x + largura, getY() - 14);
     }
     @Override public void salvarEstado(save.DadosSave dados, String chave) {
         super.salvarEstado(dados, chave);

@@ -40,7 +40,7 @@ public class MenusPrioridadeCheck extends CargaOmbroCheck {
             cena.adicionarSerraCircular(serra);
             ArvoreQuadrada bruto=ArvoreQuadrada.criarTroncoCarregavel(300,260);pegar(Game.player,bruto);
             cena.objetos.add(bruto);
-            MenuSerraCircular menu=new MenuSerraCircular(Game.inventoryMenu.getInventory());menu.abrir(cena,serra,null);
+            MenuSerraCircular menu=new MenuSerraCircular(Game.inventoryMenu);menu.abrir(cena,serra,null);
             check(inteiro(menu,"area")==0,"Menu nao abriu na aba");
             menu.mover(1,0);check(inteiro(menu,"area")==1,"Direita nao entrou nos cortes");
             for(int i=0;i<3;i++) {

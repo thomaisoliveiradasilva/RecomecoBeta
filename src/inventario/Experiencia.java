@@ -14,7 +14,8 @@ public final class Experiencia {
 	static final int REFERENCIA_RESERVA_XP=100_000; //= 999_999;
 	private static final BufferedImage PREENCHIMENTO_XP =
 			new graficos.Spritsheet("/res/menus/hotbar.png").getSprite(320, 51, 1, 10);
-	static final int NIVEIS_MARCENARIA = 6;
+	static final int NIVEIS_MARCENARIA = 5;
+	private static final int MASCARA_VOLUMES = (1 << (NIVEIS_MARCENARIA + 1)) - 1;
 	private static final int XP_POR_ETAPA_MARCENARIA = 1000;
 	private static final String CHAVE_MARCENARIA = "estudo.MARCENARIA.xp";
 	private static final String CHAVE_ETAPAS_MARCENARIA = "estudo.MARCENARIA.etapas";
@@ -23,6 +24,7 @@ public final class Experiencia {
 	private static final boolean TESTE_XP_INFINITO = Boolean.parseBoolean(
 			System.getProperty("jogo.xpInfinito", "false"));
 	private static final int XP_POR_BARRA = 100;
+	private static final Font FONTE_NIVEL_LIVRO = new Font(Font.SANS_SERIF, Font.BOLD, 7);
 	private volatile long total;
 	private final java.util.EnumSet<items.TipoItem> itensEstudados = java.util.EnumSet.noneOf(items.TipoItem.class);
 	private final java.util.EnumMap<TipoItem, Integer> progressoItens = new java.util.EnumMap<>(TipoItem.class);
@@ -55,7 +57,7 @@ public final class Experiencia {
 		for (ItemStack livro : volumes) {
 			int nivel = livro.getTipo().getNivelLivroMarceneiro();
 			if (nivel == 0) continue;
-			if (nivel <= etapasMarcenaria) livro.restaurarEstudo(livro.getMetaEstudo(), true);
+			if (volumeConcluido(nivel)) livro.restaurarEstudo(livro.getMetaEstudo(), true);
 			else if (!parcialMigrado && nivel == etapasMarcenaria + 1) {
 				livro.restaurarEstudo(xpMarcenaria, false);
 				parcialMigrado = true;
@@ -66,6 +68,18 @@ public final class Experiencia {
 
 	synchronized int etapasMarcenaria() {
 		return etapasMarcenaria;
+	}
+
+	synchronized boolean livroSecretoDesbloqueado() {
+		return etapasMarcenaria == NIVEIS_MARCENARIA;
+	}
+
+	synchronized boolean podeLerLivro(TipoItem tipo) {
+		return !tipo.ehLivroSecretoMarceneiro() || livroSecretoDesbloqueado();
+	}
+
+	synchronized boolean volumeConcluido(int nivel) {
+		return (volumesConcluidos & (1 << (nivel - 1))) != 0;
 	}
 
 	synchronized int nivelMarcenariaRevelado() {
@@ -91,7 +105,8 @@ public final class Experiencia {
 
 	synchronized boolean enigmaMarcenariaDisponivel() {
 		ItemStack livro = livroAtual();
-		return livro != null && !livro.isEstudoConcluido() && livro.getXpEstudo() == livro.getMetaEstudo();
+		return livro != null && podeLerLivro(livro.getTipo())
+				&& !livro.isEstudoConcluido() && livro.getXpEstudo() == livro.getMetaEstudo();
 	}
 
 	synchronized long xpParaEstudo() {
@@ -101,7 +116,7 @@ public final class Experiencia {
 
 	synchronized boolean transferirXpMarcenaria(int quantidade) {
 		ItemStack livro = livroAtual();
-		if (livro == null || livro.getMetaEstudo() == 0 || livro.isEstudoConcluido()
+		if (livro == null || livro.getMetaEstudo() == 0 || !podeLerLivro(livro.getTipo()) || livro.isEstudoConcluido()
 				|| livro.getXpEstudo() >= livro.getMetaEstudo() || xpParaEstudo() == 0 || quantidade <= 0) return false;
 		int transferido = (int) Math.min(quantidade, Math.min(xpParaEstudo(), livro.getMetaEstudo() - livro.getXpEstudo()));
 		total -= Math.min(total, transferido);
@@ -113,7 +128,7 @@ public final class Experiencia {
 		if (!enigmaMarcenariaDisponivel()) return;
 		ItemStack livro = livroAtual();
 		volumesConcluidos |= 1 << (livro.getTipo().getNivelLivroMarceneiro() - 1);
-		etapasMarcenaria = Integer.numberOfTrailingZeros(~volumesConcluidos);
+		etapasMarcenaria = Math.min(NIVEIS_MARCENARIA, Integer.numberOfTrailingZeros(~volumesConcluidos));
 		livro.restaurarEstudo(livro.getMetaEstudo(), true);
 		livros[LivroEstudo.MARCENARIA.ordinal()] = 2;
 	}
@@ -150,7 +165,7 @@ public final class Experiencia {
 
 	synchronized boolean itemEstudado(items.TipoItem tipo) {
 		int volume = tipo.getNivelLivroMarceneiro();
-		return volume == 0 ? itensEstudados.contains(tipo) : (volumesConcluidos & (1 << (volume - 1))) != 0;
+		return volume == 0 ? itensEstudados.contains(tipo) : volumeConcluido(volume);
 	}
 
 	synchronized int custoProjeto(items.TipoItem tipo, int base) {
@@ -211,18 +226,19 @@ public final class Experiencia {
 		}
 		boolean temEtapas = dados.contem(CHAVE_ETAPAS_MARCENARIA);
 		boolean aprendeuNaVersaoAnterior = !temEtapas && estado(LivroEstudo.MARCENARIA) == 2;
-		// O formato anterior aceitava um sétimo nível.
-		etapasMarcenaria = temEtapas ? Math.min(NIVEIS_MARCENARIA, dados.intervalo(CHAVE_ETAPAS_MARCENARIA, 0, 7))
+		// A sexta posição dos saves anteriores preserva o progresso do livro secreto.
+		int etapasSalvas = temEtapas ? Math.min(NIVEIS_MARCENARIA + 1, dados.intervalo(CHAVE_ETAPAS_MARCENARIA, 0, 7))
 				: aprendeuNaVersaoAnterior ? 1 : 0;
 		String chaveVolumes = "estudo.MARCENARIA.volumesConcluidos";
 		volumesConcluidos = dados.contem(chaveVolumes)
-				? dados.intervalo(chaveVolumes, 0, (1 << NIVEIS_MARCENARIA) - 1)
-				: (1 << etapasMarcenaria) - 1;
-		etapasMarcenaria = Integer.numberOfTrailingZeros(~volumesConcluidos);
+				? dados.intervalo(chaveVolumes, 0, MASCARA_VOLUMES)
+				: (1 << etapasSalvas) - 1;
+		etapasMarcenaria = Math.min(NIVEIS_MARCENARIA, Integer.numberOfTrailingZeros(~volumesConcluidos));
 		nivelMarcenariaRevelado = dados.contem(CHAVE_REVELACAO_MARCENARIA)
 				? dados.intervalo(CHAVE_REVELACAO_MARCENARIA, 1, Math.max(1, Math.min(3, etapasMarcenaria))) : 1;
 		bancadaMarceneiroRevelada = dados.contem(CHAVE_REVELACAO_BANCADA) && dados.logico(CHAVE_REVELACAO_BANCADA);
-		xpMarcenaria = etapasMarcenaria < NIVEIS_MARCENARIA && dados.contem(CHAVE_MARCENARIA) && !aprendeuNaVersaoAnterior
+		xpMarcenaria = !volumeConcluido(NIVEIS_MARCENARIA + 1)
+				&& dados.contem(CHAVE_MARCENARIA) && !aprendeuNaVersaoAnterior
 				? dados.intervalo(CHAVE_MARCENARIA, 0, (etapasMarcenaria + 1) * XP_POR_ETAPA_MARCENARIA) : 0;
 	}
 
@@ -234,14 +250,26 @@ public final class Experiencia {
 	static void desenharProgressoLivro(Graphics g, ItemStack livro, int x, int y, int largura) {
 		int meta = livro.getMetaEstudo();
 		if (meta == 0) return;
-		Color corAnterior = g.getColor();
-		g.setColor(new Color(0x30213e));
-		g.fillRect(x, y, largura, 3);
-		int xp = livro.getXpEstudo();
-		int preenchimento = xp == 0 ? 0 : Math.max(1, xp * largura / meta);
-		g.setColor(new Color(0xb56aef));
-		g.fillRect(x, y, preenchimento, 2);
-		g.setColor(corAnterior);
+		Graphics desenho = g.create();
+		try {
+			int larguraBarra = largura;
+			if (!livro.getTipo().ehLivroSecretoMarceneiro()) {
+				String nivel = "LV" + livro.getTipo().getNivelLivroMarceneiro();
+				desenho.setFont(FONTE_NIVEL_LIVRO);
+				int larguraNivel = desenho.getFontMetrics().stringWidth(nivel);
+				larguraBarra -= larguraNivel + 2;
+				desenho.setColor(new Color(0xfff2da));
+				desenho.drawString(nivel, x + larguraBarra + 2, y + 3);
+			}
+			desenho.setColor(new Color(0x30213e));
+			desenho.fillRect(x, y, larguraBarra, 3);
+			int xp = livro.getXpEstudo();
+			int preenchimento = xp == 0 ? 0 : Math.max(1, xp * larguraBarra / meta);
+			desenho.setColor(new Color(0xb56aef));
+			desenho.fillRect(x, y, preenchimento, 2);
+		} finally {
+			desenho.dispose();
+		}
 	}
 
 	void renderHud(Graphics g, BufferedImage moldura, int x, int y, int vida) {
@@ -264,8 +292,9 @@ public final class Experiencia {
 	void renderInventario(Graphics g, BufferedImage moldura, int x, int y) {
 		Graphics desenho = g.create();
 		try {
-			desenho.drawImage(moldura, x, y, null);
-			desenharReserva(desenho, getTotal(), x + 16, y + 2, 38, 8, x + 55, y + 2, 15);
+			int topo = y - 2;
+			graficos.SpritePixel.desenhar(desenho, moldura, x, topo, 94, 20, null);
+			desenharReserva(desenho, getTotal(), x + 21, topo + 3, 49, 11, x + 71, topo + 3, 19, 11);
 		} finally {
 			desenho.dispose();
 		}
@@ -273,6 +302,11 @@ public final class Experiencia {
 
 	static void desenharReserva(Graphics g, long xp, int barraX, int barraY, int largura, int altura,
 			int contadorX, int contadorY, int larguraContador) {
+		desenharReserva(g, xp, barraX, barraY, largura, altura, contadorX, contadorY, larguraContador, 9);
+	}
+
+	private static void desenharReserva(Graphics g, long xp, int barraX, int barraY, int largura, int altura,
+			int contadorX, int contadorY, int larguraContador, int tamanhoFonte) {
 		int progresso = (int) (xp % XP_POR_BARRA);
 		g.setColor(new Color(0x422433));
 		g.fillRect(barraX, barraY, largura, altura);
@@ -283,12 +317,16 @@ public final class Experiencia {
 		}
 		g.setColor(new Color(0x30213e));
 		g.fillRect(contadorX, contadorY, larguraContador, altura);
-		desenharTextoHud(g, Long.toString(xp), barraX, barraY, largura, altura);
-		desenharTextoHud(g, Long.toString(xp / XP_POR_BARRA), contadorX, contadorY, larguraContador, altura);
+		desenharTextoHud(g, Long.toString(xp), barraX, barraY, largura, altura, tamanhoFonte);
+		desenharTextoHud(g, Long.toString(xp / XP_POR_BARRA), contadorX, contadorY, larguraContador, altura, tamanhoFonte);
 	}
 
 	private static void desenharTextoHud(Graphics g, String texto, int x, int y, int largura, int altura) {
-		Font fonte = new Font(Font.SANS_SERIF, Font.BOLD, Math.min(9, altura));
+		desenharTextoHud(g, texto, x, y, largura, altura, 9);
+	}
+
+	private static void desenharTextoHud(Graphics g, String texto, int x, int y, int largura, int altura, int tamanhoFonte) {
+		Font fonte = new Font(Font.SANS_SERIF, Font.BOLD, Math.min(tamanhoFonte, altura));
 		g.setFont(fonte);
 		int medida = g.getFontMetrics().stringWidth(texto);
 		if (medida > largura) {

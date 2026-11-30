@@ -22,7 +22,8 @@ public class Carroca extends Veiculo {
 	private static final Spritsheet SPRITES = new Spritsheet("/res/veiculos/carroçaSprite-Sheet.png");
 	private static final int ALTURA_FRAME = SPRITES.spritsheet.getHeight();
 	private static final int CAPACIDADE_TRONCOS = 12;
-	private static final int CAPACIDADE_PEDRA = 6;
+	private static final int CAPACIDADE_PEDRA = 12;
+	private static final int PEDRAS_POR_CAMADA = 3;
 	private final List<Objeto> cargaMadeira = new ArrayList<>();
 	private final List<Pedra> cargaPedra = new ArrayList<>();
 	private static final int TRONCOS_POR_CAMADA = 3;
@@ -304,7 +305,7 @@ public class Carroca extends Veiculo {
 				(int) (60 * escala), 1);
 	}
 
-	// ESCOLHE O TOPO DOS TRONCOS QUE ESTÃO SOB O JOGADOR.
+	// Escolhe a superfície mais alta sob o jogador.
 	public Rectangle getApoioJogador(Player jogador) {
 		Rectangle apoio = getApoioJogador();
 		Rectangle corpo = jogador.getHitbox();
@@ -318,6 +319,17 @@ public class Carroca extends Veiculo {
 			// O MENOR Y CORRESPONDE AO TRONCO MAIS ALTO.
 			if (sobreTronco && posicao.y < apoio.y) {
 				apoio = new Rectangle(posicao.x, posicao.y, tronco.getWidth(), 1);
+			}
+		}
+
+		for (int indice = 0; indice < cargaPedra.size(); indice++) {
+			Pedra pedra = cargaPedra.get(indice);
+			Point posicao = getPosicaoPedra(indice);
+			Rectangle superficie = pedra.getHitbox();
+			superficie.translate(posicao.x - pedra.getX(), posicao.y - pedra.getY());
+			if (corpo.x < superficie.x + superficie.width && corpo.x + corpo.width > superficie.x
+					&& superficie.y < apoio.y) {
+				apoio = new Rectangle(superficie.x, superficie.y, superficie.width, 1);
 			}
 		}
 
@@ -502,9 +514,10 @@ public class Carroca extends Veiculo {
 
 	private Point getPosicaoPedra(int indice) {
 		Pedra pedra = cargaPedra.get(indice);
-		int centro = getAreaCarga().x + (int) ((14 + 17 * (indice % 3)) * Game.WORLD_SCALE);
-		int base = getY() + (int) ((19 - 10 * (indice / 3)) * Game.WORLD_SCALE) + getBalancoCarga();
-		return new Point(centro - pedra.getWidth() / 2, base - pedra.getHeight());
+		int centro = getAreaCarga().x + (int) ((14 + 17 * (indice % PEDRAS_POR_CAMADA)) * Game.WORLD_SCALE);
+		int base = getBaseCargaY() - (int) (10 * (indice / PEDRAS_POR_CAMADA) * Game.WORLD_SCALE);
+		int alturaAteBase = (int) pedra.getHitbox().getMaxY() - pedra.getY();
+		return new Point(centro - pedra.getLarguraVisual() / 2, base - alturaAteBase);
 	}
 
 	public Pedra entregarPedra(Player jogador) {
@@ -535,13 +548,16 @@ public class Carroca extends Veiculo {
 		return (int) (BALANCO_CARGA[frameMovimento] * Game.WORLD_SCALE);
 	}
 
+	private int getBaseCargaY() {
+		return getY() + (int) (16 * Game.WORLD_SCALE) + getBalancoCarga();
+	}
+
 	// GET POSIÇÃO DO TRONDO NA CARROÇA
 	private java.awt.Point getPosicaoTronco(int indice) {
 
 		Rectangle cacamba = getAreaCarga();
-		int baseY = getY() + (int) (16 * Game.WORLD_SCALE + getBalancoCarga());
 		return objetos.PilhaMadeira.posicao(cargaMadeira, indice, TRONCOS_POR_CAMADA,
-				(int) (ESPACO_ENTRE_TRONCOS * Game.WORLD_SCALE), cacamba.x, cacamba.width, baseY);
+				(int) (ESPACO_ENTRE_TRONCOS * Game.WORLD_SCALE), cacamba.x, cacamba.width, getBaseCargaY());
 	}
 
 	public ArvoreQuadrada entregarTronco(Player jogador) {
@@ -842,12 +858,19 @@ public class Carroca extends Veiculo {
 		finally { desenho.dispose(); }
 	}
 
+	public void animarConclusaoConstrucao() {
+		iniciarTremor();
+	}
+
 	private java.awt.Graphics2D desenhoInterpolado(Graphics g) {
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D)g.create();
-		if (condutor != null) {
-			double dx = Game.getJogadorVisualX(condutor) - condutor.getXPreciso();
+		Carroca primeira = getPrimeiraCarroca();
+		Player jogador = primeira.condutor;
+		if (jogador != null) {
+			double dx = Game.getJogadorVisualX(jogador) - jogador.getXPreciso();
 			double escala = desenho.getTransform().getScaleX();
-			double tela = (getX() + dx) * escala + desenho.getTransform().getTranslateX();
+			// Usa a mesma referência de pixels para manter a distância visual dos engates.
+			double tela = (primeira.getX() + dx) * escala + desenho.getTransform().getTranslateX();
 			if (escala != 0) dx += (Math.round(tela) - tela) / escala;
 			desenho.translate(dx, 0);
 		}
@@ -857,7 +880,7 @@ public class Carroca extends Veiculo {
 	private void renderCorpoComCarga(Graphics g) {
 		java.awt.Point[] posicoes = objetos.PilhaMadeira.organizar(cargaMadeira, TRONCOS_POR_CAMADA,
 				(int) (ESPACO_ENTRE_TRONCOS * Game.WORLD_SCALE), getAreaCarga().x, getAreaCarga().width,
-				getY() + (int) (16 * Game.WORLD_SCALE + getBalancoCarga()));
+				getBaseCargaY());
 		boolean revelarCarga = !cargaMadeira.isEmpty() || !cargaPedra.isEmpty();
 		for (int indice : objetos.PilhaMadeira.ordemDesenho(posicoes)) {
 			Objeto tronco = cargaMadeira.get(indice);

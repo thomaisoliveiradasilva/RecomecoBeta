@@ -25,8 +25,10 @@ public final class MenuFornalha {
         TipoItem.MINERIO_FERRO, TipoItem.MINERIO_COBRE, TipoItem.BARRA_FERRO, TipoItem.BARRA_COBRE };
     private final InventoryMenu dono;
     private final BufferedImage fundo = new Spritsheet("/res/menus/inventario.png").getSprite(0,704,LARGURA,ALTURA);
-    private Scene cena;
-    private Fornalha fornalha;
+    private record Sessao(Scene cena, Fornalha fornalha) {
+        boolean estaNaChuva() { return cena != null && cena.estaNaChuva(fornalha.getHitbox()); }
+    }
+    private volatile Sessao sessao;
     private int foco;
     private enum Area { MOCHILA, FORNALHA, HOTBAR }
     private Area areaAtiva;
@@ -35,17 +37,24 @@ public final class MenuFornalha {
     private volatile Point ponteiro;
     private String aviso = "";
     public MenuFornalha(InventoryMenu dono) { this.dono = dono; }
-    public boolean estaAberto() { return fornalha != null; }
+    public boolean estaAberto() { return sessao != null; }
     public void abrir(Scene cena, Fornalha fornalha) {
-        this.cena = cena; this.fornalha = fornalha;
         foco = fornalha.getSaida(0) > 0 ? 4 : fornalha.getSaida(1) > 0 ? 5 : 0;
         areaAtiva = Area.FORNALHA;
         indiceMochila = 0;
         origemArrasto = null;
         ponteiro = null;
         aviso = "";
+        sessao = new Sessao(cena, fornalha);
     }
-    public void fechar() { cena = null; fornalha = null; }
+    public void fechar() { sessao = null; }
+
+    void atualizarFornalha() {
+        Sessao aberta = sessao;
+        if (aberta == null) return;
+        aberta.fornalha().atualizarUmidade(aberta.estaNaChuva());
+        aberta.fornalha().tick();
+    }
     private int x() { return (Game.CANVASWIDTH - LARGURA) / 2; }
     private int y() { return (Game.CANVASHEIGHT - ALTURA) / 2; }
     private Rectangle slot(int i) {
@@ -187,14 +196,16 @@ public final class MenuFornalha {
     }
 
     private void acionarSlot() {
-        if (!estaAberto()) return;
-        if (cena!=Game.sceneManager.getCurrentScene() || !fornalha.estaPronta()
+        Sessao aberta = sessao;
+        if (aberta == null) return;
+        Fornalha fornalha = aberta.fornalha();
+        if (aberta.cena() != Game.sceneManager.getCurrentScene() || !fornalha.estaPronta()
                 || fornalha.estaDestruido() || fornalha.estaQuebrando() || fornalha.estaMarcadoParaDesmontar()) {
             dono.alternar(); return;
         }
         aviso = "";
         if (dono.temItemNoCursor()) {
-            abastecer();
+            abastecer(aberta);
             return;
         }
         int recebidos=foco<4 ? fornalha.recolherEntrada(foco,dono.getHotbar())
@@ -202,15 +213,12 @@ public final class MenuFornalha {
         if(recebidos>0) Audio.tocarConfirmar();
     }
 
-    private boolean estaNaChuva() {
-        return cena.estaNaChuva(fornalha.getHitbox());
-    }
-
-    private void abastecer() {
+    private void abastecer(Sessao aberta) {
+        Fornalha fornalha = aberta.fornalha();
         ItemStack pilha = dono.itemNoCursor();
         if (pilha == null || foco >= 4 || pilha.getTipo() != ITENS[foco]) {
             aviso = "Coloque o item na entrada correspondente.";
-        } else if (estaNaChuva()) {
+        } else if (aberta.estaNaChuva()) {
             aviso = "Cubra a fornalha antes de abastecer.";
         } else if (fornalha.molhada()) {
             aviso = "Espere a fornalha secar.";
@@ -231,7 +239,7 @@ public final class MenuFornalha {
         return imagens;
     }
 
-    private void renderReceitas(Graphics g, boolean molhada) {
+    private void renderReceitas(Graphics g, Fornalha fornalha, boolean molhada) {
         int px = x() + 405;
         g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
         g.setColor(TINTA);
@@ -258,12 +266,14 @@ public final class MenuFornalha {
     }
 
     public void render(Graphics g) {
-        if (!estaAberto()) return;
+        Sessao aberta = sessao;
+        if (aberta == null) return;
+        Fornalha fornalha = aberta.fornalha();
         Graphics desenho=g.create();
         try {
-            boolean molhada = estaNaChuva() || fornalha.molhada();
+            boolean molhada = aberta.estaNaChuva() || fornalha.molhada();
             desenho.drawImage(fundo,x(),y(),null);
-            renderReceitas(desenho, molhada);
+            renderReceitas(desenho, fornalha, molhada);
             desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
             desenho.setColor(TINTA);
             String titulo = "Fornalha";
@@ -315,12 +325,11 @@ public final class MenuFornalha {
                 case FORNALHA -> null;
             };
             if (destacado != null) {
-                InventoryMenu.desenharDescricaoItem(desenho, destacado, destacado.getTipo().getDescricao(), x() + 16, y() + 296);
+                InventoryMenu.desenharDescricaoItem(desenho, destacado.getTipo(), destacado.getTipo().getDescricao(), x() + 16, y() + 292);
             } else if (areaAtiva == Area.FORNALHA) {
                 TipoItem tipo = ITENS[foco];
-                int quantidade = foco < 4 ? fornalha.getEntrada(foco) : fornalha.getSaida(foco - 4);
-                InventoryMenu.desenharDescricaoItem(desenho, tipo, quantidade,
-                        aviso.isEmpty() ? tipo.getDescricao() : aviso, x() + 16, y() + 296);
+                InventoryMenu.desenharDescricaoItem(desenho, tipo,
+                        aviso.isEmpty() ? tipo.getDescricao() : aviso, x() + 16, y() + 292);
             } else desenho.drawString(instrucao, x() + 16, y() + 313);
         } finally { desenho.dispose(); }
     }

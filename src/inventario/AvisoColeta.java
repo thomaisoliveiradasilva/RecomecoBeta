@@ -17,30 +17,45 @@ public class AvisoColeta {
 	private final BufferedImage fundo = new Spritsheet("/res/menus/hotbar.png").getSprite(192, 0, 96, 32);
 
 	private static final long DURACAO_VISIVEL = 2_000_000_000L;
-	private TipoItem item;
+	private static final int LARGURA_ICONE_INVENTARIO = 20;
+	private static final int LARGURA_ICONE_CARGA = 48;
+	private String nomeItem;
+	private BufferedImage iconeItem;
+	private int limiteLarguraIcone = LARGURA_ICONE_INVENTARIO;
 	private String avisoSemEspaco;
 	private int quantidade;
 	private long inicio;
 	private long ultimaColeta;
 
-	// MOSTRA O ITEM SOMENTE DEPOIS DE ELE ENTRAR NO INVENTÁRIO.
 	public void mostrar(TipoItem novoItem) {
 		mostrar(novoItem, 1);
 	}
 
 	public void mostrar(TipoItem novoItem, int coletados) {
+		mostrar(novoItem.getNome(), novoItem.getSprite(), coletados, LARGURA_ICONE_INVENTARIO);
+	}
+
+	public void mostrarCarga(String nome, BufferedImage icone) {
+		mostrar(nome, icone, 1, LARGURA_ICONE_CARGA);
+	}
+
+	private void mostrar(String nome, BufferedImage icone, int coletados, int larguraMaxima) {
 		if (coletados <= 0) {
 			return;
 		}
 
 		long agora = System.nanoTime();
 
-		if (avisoSemEspaco == null && item == novoItem && agora - ultimaColeta < DURACAO_VISIVEL) {
+		if (avisoSemEspaco == null && nome.equals(nomeItem) && icone == iconeItem
+				&& limiteLarguraIcone == larguraMaxima
+				&& agora - ultimaColeta < DURACAO_VISIVEL) {
 
 			quantidade += coletados;
 
 		} else {
-			item = novoItem;
+			nomeItem = nome;
+			iconeItem = icone;
+			limiteLarguraIcone = larguraMaxima;
 			quantidade = coletados;
 			inicio = agora;
 		}
@@ -61,13 +76,14 @@ public class AvisoColeta {
 		long agora = System.nanoTime();
 		if (aviso.equals(avisoSemEspaco) && agora - ultimaColeta < DURACAO_VISIVEL) return false;
 		avisoSemEspaco = aviso;
-		item = icone;
+		iconeItem = icone.getSprite();
+		limiteLarguraIcone = LARGURA_ICONE_INVENTARIO;
 		inicio = ultimaColeta = agora;
 		return true;
 	}
 
 	public void render(Graphics graphics) {
-		if (item == null)
+		if (iconeItem == null)
 			return;
 
 		long agora = System.nanoTime();
@@ -114,9 +130,16 @@ public class AvisoColeta {
 			Font fonte = new Font(Font.SANS_SERIF, Font.PLAIN, 9);
 			g.setFont(fonte);
 
-			String titulo = avisoSemEspaco == null ? item.getNome() : avisoSemEspaco;
+			String titulo = avisoSemEspaco == null ? nomeItem : avisoSemEspaco;
+			BufferedImage icone = iconeItem;
+			double proporcao = Math.min(1.0,
+					Math.min((double) limiteLarguraIcone / icone.getWidth(), 20.0 / icone.getHeight()));
+			int largura = Math.max(1, (int) Math.round(icone.getWidth() * proporcao));
+			int altura = Math.max(1, (int) Math.round(icone.getHeight() * proporcao));
+			int espacoIcone = Math.max(LARGURA_ICONE_INVENTARIO, largura);
+			int textoX = 7 + espacoIcone;
 			int larguraNome = g.getFontMetrics().stringWidth(titulo);
-			int larguraFundo = Math.max(96, 27 + larguraNome + 8);
+			int larguraFundo = Math.max(96, textoX + larguraNome + 8);
 
 			// PRESERVA AS BORDAS E AMPLIA SOMENTE O CENTRO DO FUNDO.
 			int borda = 3;
@@ -127,27 +150,18 @@ public class AvisoColeta {
 
 			g.drawImage(fundo, larguraFundo - borda, 0, larguraFundo, 32, 96 - borda, 0, 96, 32, null);
 
-			// DESENHA O ÍCONE SEM DEFORMAR SUAS PROPORÇÕES.
-			BufferedImage icone = item.getSprite();
-			// MANTÉM O TAMANHO ORIGINAL DOS ÍCONES PEQUENOS.
-			// REDUZ SOMENTE OS ÍCONES QUE NÃO CABEM NO ESPAÇO.
-			double proporcao = Math.min(1.0, Math.min(20.0 / icone.getWidth(), 20.0 / icone.getHeight()));
-
-			int largura = Math.max(1, (int) Math.round(icone.getWidth() * proporcao));
-			int altura = Math.max(1, (int) Math.round(icone.getHeight() * proporcao));
-
-			g.drawImage(icone, 4 + (20 - largura) / 2, (32 - altura) / 2, largura, altura, null);
+			g.drawImage(icone, 4 + (espacoIcone - largura) / 2, (32 - altura) / 2, largura, altura, null);
 
 			g.setColor(Color.BLACK);
-			g.drawString(titulo, 27, 14);
+			g.drawString(titulo, textoX, 14);
 			if (avisoSemEspaco != null) {
-				g.drawString("Sem espaço", 27, 26);
+				g.drawString("Sem espaço", textoX, 26);
 				return;
 			}
 
 			// MOSTRA A QUANTIDADE COLETADA.
 			g.setFont(fonte);
-			graficos.NumerosPixel.desenharTexto(g, "+" + quantidade, 27, 26);
+			graficos.NumerosPixel.desenharTexto(g, "+" + quantidade, textoX, 26);
 		} finally {
 			g.dispose();
 		}

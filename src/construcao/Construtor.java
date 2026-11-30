@@ -123,7 +123,7 @@ public class Construtor {
 	// 0 = BAÚ; 1 = LONGARINA.
 	public synchronized boolean iniciar(Scene destino, int receita) {
 		if (posicionando || destino == null || !destino.permiteReceitaConstrucao(receita) || receita < 0
-				|| receita > plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR
+				|| receita > plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR
 				|| !inventario.MenuInventarioEstudar.receitaAprendida(receita)) {
 			return false;
 		}
@@ -152,11 +152,12 @@ public class Construtor {
 		Objeto projeto = switch (receitaSelecionada) {
 		case plataformaTiles.BlocoMadeira.RECEITA_CONSTRUTOR -> new plataformaTiles.BlocoMadeira(0, 0, cena);
 		case plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR -> new plataformaTiles.CoberturaMaquinas(0, 0, cena);
+		case plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR -> new plataformaTiles.BombaDagua(0, 0, cena);
         case PortaInterior.RECEITA_CONSTRUTOR -> new PortaInterior(0, 0);
         case Alcapao.RECEITA_CONSTRUTOR -> new Alcapao(0, 0);
         case ArmarioLivros.RECEITA_CONSTRUTOR -> new ArmarioLivros(0, 0);
         case 0 -> new Bau(0, 0);
-		case 1 -> new Longarina(0, 0);
+		case Longarina.RECEITA_CONSTRUTOR -> new Longarina(0, 0);
 		case SerraCircular.RECEITA_CONSTRUTOR -> new SerraCircular(0, 0);
 		case 3 -> new ProjetoCarroca(0, 0);
 		case CasaDeMadeiraRustica.RECEITA_CONSTRUTOR -> new CasaDeMadeiraRustica(0, 0);
@@ -166,6 +167,8 @@ public class Construtor {
 		case MesaFerreiro.RECEITA_CONSTRUTOR -> new MesaFerreiro(0, 0);
 
 		case Fornalha.RECEITA_CONSTRUTOR -> new Fornalha(0, 0);
+		case Triturador.RECEITA_PEQUENO -> new Triturador(0, 0, false);
+		case Triturador.RECEITA_GRANDE -> new Triturador(0, 0, true);
 		default -> throw new IllegalStateException("Receita inválida");
 		};
 		inventario.Experiencia.aplicarDominioAtual(projeto);
@@ -266,10 +269,18 @@ public class Construtor {
 						    cena.adicionarMesaFerreiro(mesa);
 						} else if (previa instanceof Fornalha fornalha) {
 						    cena.adicionarFornalha(fornalha);
+						} else if (previa instanceof Triturador triturador) {
+						    cena.adicionarTriturador(triturador);
 						}
 
 						inventario.Experiencia.conceder(1);
 						Audio.tocarColeta();
+
+						// Após colocar a cobertura, devolve o próximo clique ao cenário.
+						if (previa instanceof plataformaTiles.CoberturaMaquinas) {
+							encerrar();
+							continue;
+						}
 
 						// GUARDA A POSIÇÃO DO PROJETO QUE ACABOU DE SER COLOCADO.
 						int x = previa.getX();

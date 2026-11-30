@@ -1,7 +1,5 @@
 package inventario;
 
-import java.awt.Color;
-import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
@@ -14,7 +12,6 @@ import items.TipoItem;
 
 final class CatalogoEstudos {
 	private static final TipoItem[] ITENS = TipoItem.values();
-	private static final Color TINTA = new Color(0x412b21);
 	private static final int COLUNAS = 10, SLOTS_POR_PAGINA = 60;
 	private static final int COLUNAS_POR_PAGINA_DO_LIVRO = 5;
 	private static final int PASSO = 27, TAMANHO_ICONE = 20;
@@ -94,7 +91,7 @@ final class CatalogoEstudos {
 	private static Map<TipoItem, BufferedImage> prepararIcones() {
 		Map<TipoItem, BufferedImage> icones = new EnumMap<>(TipoItem.class);
 		for (TipoItem tipo : ITENS) {
-			BufferedImage sprite = InventoryMenu.spriteInventario(tipo);
+			BufferedImage sprite = tipo.getSprite();
 			Rectangle visivel = new Rectangle();
 			for (int y = 0; y < sprite.getHeight(); y++) {
 				for (int x = 0; x < sprite.getWidth(); x++) {
@@ -132,24 +129,7 @@ final class CatalogoEstudos {
 	void renderDetalhes(Graphics g, int x, int y, int largura) {
 		if (itens.length == 0) return;
 		TipoItem tipo = itens[indice];
-		
-		g.setColor(TINTA);
-		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
-		g.drawString(tipo.getNome(), x, y);
-		g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
-		y += 15;
-		String linha = "";
-		for (String palavra : tipo.getDescricao().split("\\s+")) {
-			String trecho = linha.isEmpty() ? palavra : linha + " " + palavra;
-			if (g.getFontMetrics().stringWidth(trecho) > largura) {
-				g.drawString(linha, x, y);
-				y += 12;
-				linha = palavra;
-			} else {
-				linha = trecho;
-			}
-		}
-		g.drawString(linha, x, y);
+		InventoryMenu.desenharDescricaoItem(g, tipo, tipo.getDescricao(), x, y, largura);
 	}
 }
 

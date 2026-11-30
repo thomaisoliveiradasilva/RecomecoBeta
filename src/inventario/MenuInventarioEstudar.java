@@ -23,21 +23,25 @@ public final class MenuInventarioEstudar {
 	private static final int BASE_CADEIRA_Y = 32;
 
 	private static final Spritsheet FOLHA_MENU = new Spritsheet("/res/menus/inventario.png");
+	private static final BufferedImage LIVRO_NO_ENCAIXE =
+			new Spritsheet("/res/items/livro-marceneiro.png").getSprite(0, 0, 32, 32);
 	private final BufferedImage imagemMenu = FOLHA_MENU.getSprite(1120, 0, 560, 336);
 	private final BufferedImage imagemEstudar = FOLHA_MENU.getSprite(1680, 0, 560, 336);
-	private static final Rectangle BARRA_RESERVA_XP = new Rectangle(227, 96, 113, 10);
-	private static final int SLOT_BARRAS_X = 197;
+	private static final Rectangle BARRA_RESERVA_XP = new Rectangle(229, 65, 105, 7);
+	private static final int CONTADOR_RESERVA_X = 204, LARGURA_CONTADOR_RESERVA = 18;
 	private static final int NIVEL_Y = 218;
 	private static final int PASSO_NIVEL = 23;
-	private static final Rectangle BARRA_LEITURA = new Rectangle(234, 133, 59, 10);
-	private static final Rectangle SLOT_ESTUDO = new Rectangle(194, 122, 32, 32);
-	private static final int HOTBAR_PASSO = 31;
+	private static final Rectangle BARRA_LEITURA = new Rectangle(237, 101, 57, 8);
+	private static final Rectangle SLOT_ESTUDO = new Rectangle(200, 89, 32, 32);
 	private static final int TABULEIRO_X = 402, TABULEIRO_Y = 65;
 	private static final int SLOTS_MOCHILA = BackpackGrid.COLUNAS * BackpackGrid.LINHAS;
 	private static final String[] ABAS = {"Ler", "Estudar", "Enigma"};
+	private static final String[] RECEITAS_PRIMEIRO_VOLUME = {
+			"Bancada do marceneiro", "Armário de livros", "Bloco de madeira"
+	};
 	static final boolean EXIGIR_LEITURA_PARA_RECEITAS = false;
 	private static final int CENTRO_ESTUDO = 269;
-	private static final Rectangle BOTAO_ESTUDO = new Rectangle(199, 195, 140, 17);
+	private static final Rectangle BOTAO_ESTUDO = new Rectangle(199, 163, 140, 17);
 	private static final int BRILHO_NIVEL_TICKS = 12;
 	private static final int BRILHOS_NIVEL = 5;
 	private static final int COMETA_XP_TICKS = 18;
@@ -240,7 +244,7 @@ public final class MenuInventarioEstudar {
 	}
 
 	private static boolean livroCorreto(ItemStack livro) {
-		return ehLivro(livro) && !livro.isEstudoConcluido();
+		return ehLivro(livro) && !livro.isEstudoConcluido() && experiencia().podeLerLivro(livro.getTipo());
 	}
 
 	private void prepararLivro(ItemStack livro) {
@@ -270,10 +274,10 @@ public final class MenuInventarioEstudar {
 	static int nivelReceita(int receita) {
 		if (!EXIGIR_LEITURA_PARA_RECEITAS) return 0;
 		return switch (receita) {
-			case construcao.MesaMarceneiro.RECEITA_CONSTRUTOR, construcao.ArmarioLivros.RECEITA_CONSTRUTOR -> 1;
+			case construcao.MesaMarceneiro.RECEITA_CONSTRUTOR, construcao.ArmarioLivros.RECEITA_CONSTRUTOR,
+					plataformaTiles.BlocoMadeira.RECEITA_CONSTRUTOR -> 1;
 			case 0, 1, 3 -> 2;
-			case plataformaTiles.BlocoMadeira.RECEITA_CONSTRUTOR,
-					construcao.PortaInterior.RECEITA_CONSTRUTOR, construcao.Alcapao.RECEITA_CONSTRUTOR -> 3;
+			case construcao.PortaInterior.RECEITA_CONSTRUTOR, construcao.Alcapao.RECEITA_CONSTRUTOR -> 3;
 			case 2 -> Integer.MAX_VALUE; // Serra circular ainda não tem nível de desbloqueio.
 			case plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR -> 0;
 			default -> 0;
@@ -396,21 +400,18 @@ public final class MenuInventarioEstudar {
 		};
 		boolean confirmar = tecla == KeyEvent.VK_J || tecla == KeyEvent.VK_ENTER;
 		if (dx != 0 || dy != 0 || confirmar) mouseLivro = null;
-		if (dx < 0 && estaNaAbaInventario() && !focoEnigma && estaNaBordaEsquerda()) {
-			solicitarFechar();
-			return;
-		}
 		if (focoEnigma) {
 			if (confirmar) enigma.confirmar();
 			else if (dx != 0 || dy != 0) enigma.mover(dx, dy);
 		} else if (focoAbas) {
-			if (dx > 0 && abaApontada == totalAbasVisiveis() - 1 && (aba == 1 || aba == 0 && leituraPortatil)) {
-				focoAbas = false;
-				focoSlotEstudo = true;
-			} else if (dx != 0) abaApontada = Math.clamp(abaApontada + dx, 0, totalAbasVisiveis() - 1);
+			if (dx < 0 && abaApontada == 0 && aba != 2) focarMochilaPelaDireita(0);
+			else if (dx != 0) abaApontada = Math.clamp(abaApontada + dx, 0, totalAbasVisiveis() - 1);
 			else if (confirmar) selecionarAba(abaApontada);
 			else if (dy < 0 && estaNaAbaInventario()) sairDaAbaInventario();
-			else if (dy > 0) focoAbas = false;
+			else if (dy > 0) {
+				focoAbas = false;
+				focoSlotEstudo = aba != 2;
+			}
 		} else if (tecla == KeyEvent.VK_U) {
 			if (aba == 2) abrirEnigma();
 			else estudar();
@@ -419,10 +420,13 @@ public final class MenuInventarioEstudar {
 			else if (dy < 0) focoAbas = true;
 		} else if (focoSlotEstudo) {
 			if (confirmar) confirmarSlotEstudo();
-			else if (dx > 0 || dy < 0 || dx < 0 && aba == 1 && !Game.inventoryMenuAtivo.temItemNoCursor()) {
+			else if (dy < 0) {
 				focoSlotEstudo = false;
 				focarSubmenu();
-			} else if (dx < 0 || dy > 0) focoSlotEstudo = false;
+			} else if (dx < 0) {
+				int linha = focoHotbar ? BackpackGrid.LINHAS - 1 : slotMochila / BackpackGrid.COLUNAS;
+				focarMochilaPelaDireita(linha);
+			} else if (dy > 0) focoSlotEstudo = false;
 		} else if (confirmar) {
 			confirmarOrigem(focoHotbar, focoHotbar ? slotHotbar : slotMochila, itemSobSeletor());
 		} else if (dx != 0 || dy != 0) {
@@ -431,43 +435,44 @@ public final class MenuInventarioEstudar {
 		}
 	}
 
-	private boolean estaNaBordaEsquerda() {
-		if (focoSlotEstudo) return false;
-		if (focoAbas) return aba != 1 && abaApontada == 0;
-		if (focoHotbar) return slotHotbar == 0;
-		return aba == 2 || slotMochila % BackpackGrid.COLUNAS == 0;
-	}
-
 	private void moverInventario(int dx, int dy) {
-		int coluna = slotMochila % BackpackGrid.COLUNAS;
-		if (dx > 0
-				&& (focoHotbar ? slotHotbar == Hotbar.TOTAL_SLOTS - 1 : coluna == BackpackGrid.COLUNAS - 1)) {
-			if ((aba == 1 || leituraPortatil) && Game.inventoryMenuAtivo.temItemNoCursor()) focoSlotEstudo = true;
-			else focarSubmenu();
-			return;
-		}
 		if (focoHotbar) {
-			slotHotbar = Math.floorMod(slotHotbar + dx, Hotbar.TOTAL_SLOTS);
-			if (dy < 0) {
+			if (dy < 0 && slotHotbar < BackpackGrid.COLUNAS) {
+				slotMochila = (BackpackGrid.LINHAS - 1) * BackpackGrid.COLUNAS + slotHotbar;
 				focoHotbar = false;
-				coluna = Math.min(BackpackGrid.COLUNAS - 1, (slotHotbar * HOTBAR_PASSO + HOTBAR_PASSO / 2) / 27);
-				slotMochila = (BackpackGrid.LINHAS - 1) * BackpackGrid.COLUNAS + coluna;
+			} else if (dy < 0 || dx > 0 && slotHotbar == Hotbar.TOTAL_SLOTS - 1) {
+				focoSlotEstudo = true;
+			} else {
+				slotHotbar = Math.clamp(slotHotbar + dx, 0, Hotbar.TOTAL_SLOTS - 1);
 			}
 			return;
 		}
-		int linha = slotMochila / BackpackGrid.COLUNAS + dy;
-		coluna = Math.floorMod(coluna + dx, BackpackGrid.COLUNAS);
+
+		int coluna = slotMochila % BackpackGrid.COLUNAS;
+		int linha = slotMochila / BackpackGrid.COLUNAS;
+		if (dx > 0 && coluna == BackpackGrid.COLUNAS - 1) {
+			if (linha == 0) focarSubmenu();
+			else focoSlotEstudo = true;
+			return;
+		}
+		linha += dy;
+		coluna = Math.clamp(coluna + dx, 0, BackpackGrid.COLUNAS - 1);
 		if (linha < 0 && estaNaAbaInventario()) sairDaAbaInventario();
 		else if (linha < 0) focarSubmenu();
 		else if (linha >= BackpackGrid.LINHAS) {
 			focoHotbar = true;
-			slotHotbar = (coluna * 27 + 13) / HOTBAR_PASSO;
+			slotHotbar = coluna;
 		} else slotMochila = linha * BackpackGrid.COLUNAS + coluna;
+	}
+
+	private void focarMochilaPelaDireita(int linha) {
+		focoAbas = focoSlotEstudo = focoHotbar = false;
+		slotMochila = linha * BackpackGrid.COLUNAS + BackpackGrid.COLUNAS - 1;
 	}
 
 	private void focarSubmenu() {
 		focoAbas = true;
-		abaApontada = 0;
+		abaApontada = aba;
 	}
 
 	private void concluirEnigmaPendente() {
@@ -498,7 +503,7 @@ public final class MenuInventarioEstudar {
 
 	private Rectangle areaAba(int indice) {
 		return indice == 2 ? new Rectangle(433, 43, 66, 17)
-				: new Rectangle(196 + indice * 73, 39, 73, 13);
+				: new Rectangle(197 + indice * 73, 40, 72, 12);
 	}
 
 	public synchronized void clicar(int x, int y) {
@@ -541,9 +546,11 @@ public final class MenuInventarioEstudar {
 			return;
 		}
 		if (SLOT_ESTUDO.contains(x, y)) {
+			boolean apenasFocarLivro = aba == 0 && livroSelecionado != null && !focoSlotEstudo
+					&& !Game.inventoryMenuAtivo.temItemNoCursor();
 			focoAbas = false;
-			focoSlotEstudo = aba == 1 || leituraPortatil;
-			confirmarSlotEstudo();
+			focoSlotEstudo = aba == 1 || leituraPortatil || livroSelecionado != null;
+			if (!apenasFocarLivro) confirmarSlotEstudo();
 			mouseLivro = new java.awt.Point(x, y);
 			return;
 		}
@@ -595,8 +602,7 @@ public final class MenuInventarioEstudar {
 		if (aba == 1) {
 			Game.inventoryMenuAtivo.confirmarSlotEstudoItem(area, indice);
 		} else if (leituraPortatil) {
-			if (ehLivro(pilha) || Game.inventoryMenuAtivo.temItemNoCursor())
-				confirmarMovimentoLivro(area, indice);
+			confirmarMovimentoLivro(area, indice);
 		} else if (ehLivro(pilha)) {
 			if (pilha != livroSelecionado) prepararLivro(pilha);
 			audios.Audio.tocarConfirmar();
@@ -690,39 +696,45 @@ public final class MenuInventarioEstudar {
 		} else g.drawImage(fundo, 0, 0, null);
 		Experiencia xp = inventario.getExperiencia();
 		long reserva = xp.xpParaEstudo();
-		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9));
 		Experiencia.desenharReserva(g, reserva, BARRA_RESERVA_XP.x, BARRA_RESERVA_XP.y,
-				BARRA_RESERVA_XP.width, BARRA_RESERVA_XP.height, SLOT_BARRAS_X, BARRA_RESERVA_XP.y, 19);
+				BARRA_RESERVA_XP.width, BARRA_RESERVA_XP.height, CONTADOR_RESERVA_X,
+				BARRA_RESERVA_XP.y, LARGURA_CONTADOR_RESERVA);
+		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 8));
 		g.setColor(Color.WHITE);
-		centralizar(g, "Reserva de XP", CENTRO_ESTUDO, 37);
+		centralizar(g, "Reserva de XP", CENTRO_ESTUDO, 36);
 		desenharAbas(g);
 		desenharInventario(g, inventario);
 
+		boolean focoItens = foco && !focoAbas && aba != 2;
+		ItemStack itemNaMao = foco && (leituraPortatil || aba == 1) ? Game.inventoryMenuAtivo.getItemNaMao() : null;
+		ItemStack origemSelecionada = focoItens && !focoSlotEstudo ? itemSobSeletor() : null;
+		ItemStack destinoPrevisto = itemNaMao != null ? itemNaMao : origemSelecionada;
+
 		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9));
 		g.setColor(TINTA);
-		centralizar(g, aba == 1 ? "Estude itens e ganhe XP" : "Use XP para ler livros", CENTRO_ESTUDO, 76);
 		if (dentroDoInventario && aba == 2) centralizar(g, "Enigma", 467, 55);
+		if (aba == 0 && ehLivro(destinoPrevisto) || aba == 1 && destinoPrevisto != null) {
+			desenharDestaqueSlotEstudo(g);
+		}
 		desenharEstudo(g, xp);
-		if (aba != 1) desenharNivelMarcenaria(g, xp.etapasMarcenaria());
+		if (aba != 1) desenharNivelMarcenaria(g, xp);
 		if (foco && aba != 2) desenharAcaoEstudo(g, xp);
 		if (aba == 2 && enigma != null) enigma.render(g, TABULEIRO_X, TABULEIRO_Y, focoEnigma);
 
-		ItemStack destacado = null;
-		if (foco && !focoAbas && aba != 2) {
-			destacado = focoSlotEstudo ? aba == 1 ? Game.inventoryMenuAtivo.getPilhaEmEstudo() : livroSelecionado
-					: itemSobSeletor();
+		ItemStack destacado = origemSelecionada;
+		if (focoItens && focoSlotEstudo) {
+			destacado = aba == 1 ? Game.inventoryMenuAtivo.getPilhaEmEstudo() : livroSelecionado;
 		}
 		if (destacado != null) {
-			InventoryMenu.desenharDescricaoItem(g, destacado, destacado.getTipo().getDescricao(), 12, 296);
-		} else {
+			InventoryMenu.desenharDescricaoItem(g, destacado.getTipo(), destacado.getTipo().getDescricao(), 12, 292);
+		} else if (foco) {
 			g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
 			g.setColor(TINTA);
-			g.drawString(foco ? ajuda(xp) : "J / A, ↓ ou clique em Ler ou Estudar.", 17, 308);
-			if (foco) g.drawString(estaNaAbaInventario() ? "↑ no topo: abas superiores   J/A: acessar"
+			g.drawString(ajuda(xp), 17, 308);
+			g.drawString(estaNaAbaInventario() ? "↑ no topo: abas superiores   J/A: acessar"
 					: "↑ no topo: Ler e Estudar   K / B: voltar", 12, 324);
 		}
-		if (foco && !focoAbas && aba != 2) {
-			ItemStack itemNaMao = leituraPortatil || aba == 1 ? Game.inventoryMenuAtivo.getItemNaMao() : null;
+		if (focoItens) {
 			Rectangle selecao = focoSlotEstudo ? SLOT_ESTUDO
 					: focoHotbar ? slotHotbar(slotHotbar) : slotMochila(slotMochila);
 			if (itemNaMao != null && mouseLivro != null) {
@@ -776,21 +788,37 @@ public final class MenuInventarioEstudar {
 	}
 
 	private static void desenharIcone(Graphics g, TipoItem tipo, Rectangle area) {
-		BufferedImage imagem = InventoryMenu.spriteInventario(tipo);
+		BufferedImage imagem = tipo.getSprite();
 		int x = area.x + (area.width - imagem.getWidth()) / 2;
 		int y = area.y + (area.height - imagem.getHeight()) / 2 - 1
 				- (tipo.getNivelLivroMarceneiro() > 0 ? 1 : 0);
 		graficos.SpritePixel.desenhar(g, imagem, x, y, null);
 	}
 
+	private void desenharDestaqueSlotEstudo(Graphics g) {
+		long periodo = 1_200_000_000L;
+		double fase = Math.floorMod(System.nanoTime(), periodo) / (double) periodo;
+		double pulso = (1 + Math.sin(fase * 2 * Math.PI)) / 2;
+		int x = SLOT_ESTUDO.x + 1;
+		int y = SLOT_ESTUDO.y + 1;
+		int largura = SLOT_ESTUDO.width - 2;
+		int altura = SLOT_ESTUDO.height - 2;
+		g.setColor(new Color(255, 200, 83, 35 + (int) (pulso * 65)));
+		g.fillRect(x, y, largura, altura);
+		g.setColor(new Color(255, 222, 129, 125 + (int) (pulso * 130)));
+		g.drawRect(x, y, largura - 1, altura - 1);
+	}
+
 	private void desenharEstudo(Graphics g, Experiencia xp) {
 		ItemStack pilha = aba == 1 ? null : livroSelecionado;
 		TipoItem tipo = aba == 1 ? itemEstudado : pilha == null ? null : pilha.getTipo();
-		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9));
-		g.setColor(TINTA);
+		g.setFont(InventoryMenu.FONTE_DETALHES_ITEM);
+		g.setColor(InventoryMenu.TINTA_DETALHES_ITEM);
 		if (tipo == null) {
-			centralizar(g, aba == 1 ? "Pegue um item e coloque" : "Escolha um livro na mochila", CENTRO_ESTUDO, 174);
-			centralizar(g, aba == 1 ? "no espaço de estudo." : "ou na barra de atalhos.", CENTRO_ESTUDO, 188);
+			if (aba == 1) {
+				centralizar(g, "Pegue um item e coloque", CENTRO_ESTUDO, 149);
+				centralizar(g, "no espaço de estudo.", CENTRO_ESTUDO, 163);
+			}
 			return;
 		}
 		if (pilha == null) {
@@ -800,39 +828,49 @@ public final class MenuInventarioEstudar {
 				g.fillOval(SLOT_ESTUDO.x + 2, SLOT_ESTUDO.y + 2, 28, 28);
 			}
 			desenharIcone(g, tipo, SLOT_ESTUDO);
+		} else {
+			graficos.SpritePixel.desenhar(g, LIVRO_NO_ENCAIXE, SLOT_ESTUDO.x, SLOT_ESTUDO.y + 1, null);
 		}
-		else graficos.SpritePixel.desenhar(g, InventoryMenu.spriteInventario(tipo), SLOT_ESTUDO.x, SLOT_ESTUDO.y - 3, null);
 		long progresso = pilha == null ? xp.progressoEstudoItem(tipo) : pilha.getXpEstudo();
 		long meta = pilha == null ? Experiencia.metaEstudoItem(tipo) : pilha.getMetaEstudo();
 		desenharBarraXp(g, BARRA_LEITURA, progresso, meta);
 		desenharXp(g, BARRA_LEITURA, progresso + "/" + meta);
-		g.setColor(TINTA);
-		centralizar(g, tipo.getNome(), CENTRO_ESTUDO, 174);
+		g.setColor(InventoryMenu.TINTA_DETALHES_ITEM);
 		if (pilha == null) {
+			centralizar(g, tipo.getNome(), CENTRO_ESTUDO, 143);
 			if (xp.estudoItemConcluido(tipo)) {
 				g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
-				centralizar(g, "Item estudado", CENTRO_ESTUDO, 200);
+				centralizar(g, "Item estudado", CENTRO_ESTUDO, 165);
 			}
 			desenharTransferenciaXp(g, SLOT_ESTUDO, BARRA_RESERVA_XP);
 		} else {
-			String estado = pilha.isEstudoConcluido() ? "Livro concluído."
-					: xp.enigmaMarcenariaDisponivel() ? "Enigma disponível."
-					: xp.xpParaEstudo() == 0 ? "Vá em Estudar para ganhar XP." : "XP investido no livro";
-			centralizar(g, estado, CENTRO_ESTUDO, 188);
+			if (tipo == TipoItem.LIVRO_MARCENEIRO_I) {
+				for (int i = 0; i < RECEITAS_PRIMEIRO_VOLUME.length; i++) {
+					centralizar(g, RECEITAS_PRIMEIRO_VOLUME[i], CENTRO_ESTUDO, 138 + i * 11);
+				}
+			} else if (tipo.ehLivroSecretoMarceneiro()) {
+				centralizar(g, "Receitas supremas", CENTRO_ESTUDO, 150);
+			}
 			desenharTransferenciaXp(g, BARRA_RESERVA_XP, BARRA_LEITURA);
 		}
 	}
 
-	private void desenharNivelMarcenaria(Graphics g, int nivel) {
+	private void desenharNivelMarcenaria(Graphics g, Experiencia xp) {
 		int inicio = 467 - (Experiencia.NIVEIS_MARCENARIA * PASSO_NIVEL - 3) / 2;
 		g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 9));
 		for (int i = 0; i < Experiencia.NIVEIS_MARCENARIA; i++) {
 			int x = inicio + i * PASSO_NIVEL;
-			g.setColor(i < nivel ? new Color(0xffda52) : new Color(0x69432e));
+			boolean concluido = xp.volumeConcluido(i + 1);
+			g.setColor(concluido ? new Color(0xffda52) : new Color(0x69432e));
 			g.fillRoundRect(x, NIVEL_Y, PASSO_NIVEL - 3, 13, 4, 4);
-			g.setColor(i < nivel ? TINTA : Color.WHITE);
+			g.setColor(concluido ? TINTA : Color.WHITE);
 			centralizar(g, Integer.toString(i + 1), x + (PASSO_NIVEL - 3) / 2, NIVEL_Y + 10);
 		}
+		if (xp.livroSecretoDesbloqueado()) {
+			g.setColor(TINTA);
+			centralizar(g, "Livro secreto desbloqueado", 467, NIVEL_Y + 27);
+		}
+		int nivel = xp.etapasMarcenaria();
 		if (comemoracaoNivel > 0 && nivel > 0)
 			desenharBrilhoNivel(g, inicio + (nivel - 1) * PASSO_NIVEL + (PASSO_NIVEL - 3) / 2, NIVEL_Y + 6);
 	}
@@ -851,11 +889,12 @@ public final class MenuInventarioEstudar {
 		g.setColor(transferindo ? new Color(0x513220) : new Color(0x69432e));
 		g.fillRoundRect(BOTAO_ESTUDO.x, BOTAO_ESTUDO.y, BOTAO_ESTUDO.width, BOTAO_ESTUDO.height, 5, 5);
 		g.setColor(Color.WHITE);
+		g.setFont(InventoryMenu.FONTE_DETALHES_ITEM);
 		centralizar(g, acao, CENTRO_ESTUDO, BOTAO_ESTUDO.y + 13);
 	}
 
 	private String ajuda(Experiencia xp) {
-		if (focoAbas) return "←/→: escolher aba   J/A: abrir   ↓: voltar à grade";
+		if (focoAbas) return "←/→: escolher aba   J/A: abrir   ↓: voltar à página";
 		if (focoEnigma) return "Ligue a entrada à saída   J/A ou clique: mover peça";
 		if (aba == 2) {
 			if (mostrandoResultado) return "Enigma resolvido. Livro concluído.";
@@ -869,9 +908,12 @@ public final class MenuInventarioEstudar {
 				: xp.estudoItemConcluido(itemEstudado) ? "Escolha outro tipo de item para ganhar mais XP."
 				: "Segure U / Y ou o botão do mouse para estudar";
 		if (leituraPortatil && Game.inventoryMenuAtivo.temItemNoCursor())
-			return "Vá até o slot de leitura e confirme com J ou clique";
+			return ehLivro(Game.inventoryMenuAtivo.getItemNaMao())
+					? "Vá até o slot de leitura e confirme com J/A ou clique"
+					: "J/A ou clique: guardar item na mochila ou na barra";
 		if (livroSelecionado == null) return "J/A ou clique: pegar livro";
 		if (livroSelecionado.isEstudoConcluido()) return "Escolha outro livro na mochila ou na barra.";
+		if (!xp.podeLerLivro(livroSelecionado.getTipo())) return "Conclua os cinco volumes para ler o livro secreto.";
 		if (xp.enigmaMarcenariaDisponivel()) return "U / Y ou clique em Resolver enigma";
 		return xp.xpParaEstudo() == 0 ? "Estude um item para encher a reserva de XP."
 				: "Segure U / Y ou o botão Ler livro para investir XP";

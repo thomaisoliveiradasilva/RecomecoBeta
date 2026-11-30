@@ -19,6 +19,9 @@ public class CicloDiaNoite {
 	private static final int RAIO_LAMPIAO = 260;
 	private static final int RAIO_LAMPIAO_SUBSOLO = 375;
 	private static final int DIAMETRO_LUZ_JOGADOR = RAIO_LUZ_JOGADOR * 2;
+	private static final int OPACIDADE_NOTURNA_JOGADOR = 220;
+	private static final int OPACIDADE_NOTURNA_AMBIENTE = 252;
+	private static final Color COR_NOTURNA = new Color(2, 3, 8);
 	private static final int TAMANHO_SOL = 34;
 	private static final int TAMANHO_LUA = 30;
 	private static final int TOTAL_PINGOS = 180;
@@ -46,6 +49,7 @@ public class CicloDiaNoite {
 
 	// COMEÇA ÀS 08:00.
 	private long tempo = TICKS_POR_DIA / 3;
+	private long faseChuva;
 	private int dia;
 	private int sementeChuva = ThreadLocalRandom.current().nextInt();
 	private int diasDeChuva = sortearDiasDeChuva();
@@ -53,7 +57,7 @@ public class CicloDiaNoite {
 	private int sortearDiasDeChuva() {
 		long semana = dia / DIAS.length;
 		SplittableRandom sorteio = new SplittableRandom(((long) sementeChuva << 32) | semana);
-		int diasSorteados = 0;
+		int diasSorteados = semana == 0 ? 1 : 0;
 		while (Integer.bitCount(diasSorteados) < DIAS_DE_CHUVA_POR_SEMANA)
 			diasSorteados |= 1 << sorteio.nextInt(DIAS.length);
 		return diasSorteados;
@@ -77,15 +81,20 @@ public class CicloDiaNoite {
 		}
 	}
 
+	public void atualizarAnimacaoChuva() {
+		faseChuva++;
+	}
+
 	public boolean estaChovendo() {
 		return intensidadeChuva() > 0f;
 	}
 
 	public float intensidadeChuva() {
 		if ((diasDeChuva & (1 << (dia % DIAS.length))) == 0) return 0f;
-		long inicio = (14 - (dia / 2 % 3) * 2) * TICKS_POR_DIA / 24;
+		long horarioNormal = (14 - (dia / 2 % 3) * 2) * TICKS_POR_DIA / 24;
+		long inicio = dia == 0 ? TICKS_POR_DIA / 3 : horarioNormal;
 		if (tempo < inicio) return 0f;
-		return intensidadeAte(inicio + TICKS_POR_DIA / 6);
+		return intensidadeAte(horarioNormal + TICKS_POR_DIA / 6);
 	}
 
 	private float intensidadeAte(long fim) {
@@ -113,8 +122,8 @@ public class CicloDiaNoite {
 					faseY = fase.y;
 				}
 				int velocidade = 6 + i % 5;
-				int x = Math.floorMod(faseX - tempo * 2, Game.CANVASWIDTH + 16);
-				int y = Math.floorMod(faseY + tempo * velocidade, Game.CANVASHEIGHT + 18) - 18;
+				int x = Math.floorMod(faseX - faseChuva * 2, Game.CANVASWIDTH + 16);
+				int y = Math.floorMod(faseY + faseChuva * velocidade, Game.CANVASHEIGHT + 18) - 18;
 				chuva.setColor(i % 3 == 0 ? PINGO_CLARO : PINGO_ESCURO);
 				chuva.drawLine(x, y, x - 4, y + 11 + i % 5);
 			}
@@ -280,10 +289,10 @@ public class CicloDiaNoite {
 		try {
 			desenho.setComposite(AlphaComposite.Src);
 			// MENOR OPACIDADE PERTO DO JOGADOR.
-			int alfaCentro = (int) Math.round(155 * noite);
-			int alfaFora = (int) Math.round(220 * noite);
+			int alfaCentro = (int) Math.round(OPACIDADE_NOTURNA_JOGADOR * noite);
+			int alfaFora = (int) Math.round(OPACIDADE_NOTURNA_AMBIENTE * noite);
 
-			Color fora = new Color(8, 12, 28, alfaFora);
+			Color fora = new Color(COR_NOTURNA.getRed(), COR_NOTURNA.getGreen(), COR_NOTURNA.getBlue(), alfaFora);
 
 			desenho.setColor(fora);
 			desenho.fillRect(0, 0, Game.CANVASWIDTH, Game.CANVASHEIGHT);
@@ -342,7 +351,7 @@ public class CicloDiaNoite {
 	private void atualizarLuzJogador(int alfaCentro, Color fora) {
 		if (alfaCentro == alfaCentroAnterior && fora.getAlpha() == alfaForaAnterior) return;
 
-		Color centro = new Color(8, 12, 28, alfaCentro);
+		Color centro = new Color(fora.getRed(), fora.getGreen(), fora.getBlue(), alfaCentro);
 		Graphics2D desenho = luzJogador.createGraphics();
 		try {
 			desenho.setComposite(AlphaComposite.Src);

@@ -1,6 +1,5 @@
 package items;
 
-import java.awt.RenderingHints;
 import java.awt.Color;
 import java.awt.image.BufferedImage;
 
@@ -49,12 +48,23 @@ public enum TipoItem {
 	LIVRO_MARCENEIRO_III(3, "III"),
 	LIVRO_MARCENEIRO_IV(4, "IV"),
 	LIVRO_MARCENEIRO_V(5, "V"),
-	LIVRO_MARCENEIRO_VI(6, "VI"),
+	LIVRO_MARCENEIRO_VI("LIVRO SECRETO DO MARCENEIRO",
+			"Desbloqueado após concluir os cinco volumes. Reservado para receitas supremas.",
+			1, Imagens.ICONE_LIVRO, 6),
 	PERGAMINHO("PERGAMINHO", "Documento que pode ser guardado no armário de livros.", 1, Imagens.pergaminho()),
 	MOTOR_SERRA("MOTOR DA SERRA", "Motor padrão da serra circular, com 100% de potência.", 99, 208, 48),
 	MOTOR_SERRA_REFORCADO("MOTOR REFORÇADO", "A serra circular corta a 1,5× da velocidade padrão.", 99, 240, 48),
 	MOTOR_SERRA_INDUSTRIAL("MOTOR INDUSTRIAL", "A serra circular corta ao dobro da velocidade padrão.", 99, 224, 48),
-	LAMPIAO("LAMPIÃO", "Resiste à chuva. Use J para pendurar na altura do rosto. Pule para colocar mais alto.", 999, 192, 48);
+	LAMPIAO("LAMPIÃO", "Resiste à chuva. Use J para pendurar na altura do rosto. Pule para colocar mais alto.", 999, 192, 48),
+	PO_DE_PEDRA("PÓ DE PEDRA", "Resultado de triturar pedras.", 999, Imagens.po(0x85848d, 0xc6c4c9)),
+	PO_DE_CARVAO("PÓ DE CARVÃO", "Resultado de triturar carvão.", 999, Imagens.po(0x282531, 0x696373)),
+	SERRAGEM("SERRAGEM", "Resultado de triturar madeira.", 999, Imagens.po(0x9a653b, 0xeac38a)),
+	RESIDUO_TRITURADO("RESÍDUO TRITURADO", "Mistura de partículas produzida pelo triturador.", 999,
+			Imagens.po(0x55496e, 0xa79bb6)),
+	BALDE_DAGUA("BALDE D’ÁGUA", "Água coletada na bomba manual.", 99,
+			new Spritsheet("/res/balde-dagua.png").spritsheet),
+	BALDE_MADEIRA("BALDE DE MADEIRA", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIcone()),
+	BALDE_METAL("BALDE DE METAL", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIcone());
 
 	public int getPrecoCompraLivro() {
 		return getNivelLivroMarceneiro() == 0 ? 0 : 15 + 5 * (getNivelLivroMarceneiro() - 1);
@@ -62,7 +72,10 @@ public enum TipoItem {
 
 	public int getValorVenda() {
 		return switch (this) {
-			case PEDRA, MADEIRA_FINA, BAMBU, LENHA -> 1;
+			case BALDE_DAGUA -> 0;
+			case BALDE_MADEIRA -> 6;
+			case BALDE_METAL -> 20;
+			case PEDRA, MADEIRA_FINA, BAMBU, LENHA, PO_DE_PEDRA, PO_DE_CARVAO, SERRAGEM, RESIDUO_TRITURADO -> 1;
 			case CARVAO, MADEIRA, BARROTE_PEQUENO -> 2;
 			case BARROTE, TABUA, TOCHA, MINERIO_COBRE -> 3;
 			case BARROTE_GRANDE, LINHA, MINERIO_FERRO, PERGAMINHO -> 4;
@@ -88,11 +101,16 @@ public enum TipoItem {
 
 	TipoItem(int nivel, String romano) {
 		this("LIVRO DO MARCENEIRO " + romano,
-				"Volume " + romano + ". Use na mesa de estudos para aprender Marcenaria.", 1, Imagens.livro(romano), nivel);
+				"Volume " + romano + ". Leia na aba Livros do inventário para aprender Marcenaria.",
+				1, Imagens.ICONE_LIVRO, nivel);
 	}
 
 	public int getNivelLivroMarceneiro() {
 		return nivelLivroMarceneiro;
+	}
+
+	public boolean ehLivroSecretoMarceneiro() {
+		return this == LIVRO_MARCENEIRO_VI;
 	}
 
 	// CONTRUTOR MANTÉM OS ITENS EXISTENTES COM RECORTE DE 16 X 16.
@@ -104,8 +122,8 @@ public enum TipoItem {
 		this.nome = nome;
 		this.descricao = descricao;
 		this.limitePilha = limitePilha;
-		this.sprite = nivelLivroMarceneiro == 0 ? sprite : Imagens.iconeLivro(sprite);
-		this.spriteColetavel = sprite;
+		this.sprite = sprite;
+		this.spriteColetavel = nivelLivroMarceneiro == 0 ? sprite : Imagens.livroColetavel(sprite);
 		this.nivelLivroMarceneiro = nivelLivroMarceneiro;
 	}
 	TipoItem(String nome, String descricao, int limitePilha, int spriteX, int spriteY) {
@@ -130,35 +148,37 @@ public enum TipoItem {
 	private static class Imagens {
 
 		private static final Spritsheet FOLHA = new Spritsheet("/res/items/TODOS OS ITENS-.png");
-		// Recorte de 32 x 32 da folha do Aseprite, em (496, 0).
-		private static final BufferedImage CAPA_MARCENEIRO =
-				new Spritsheet("/res/items/livro-marceneiro.png").getSprite(0, 0, 32, 32);
+		private static final BufferedImage ICONE_LIVRO = recortarLivroDaAbaEstudar();
 
-		private static BufferedImage livro(String romano) {
-			BufferedImage volume = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
-			var g = volume.createGraphics();
-			// O recorte original tem três linhas transparentes sob o livro.
-			int baseCapa = 3;
-			g.drawImage(CAPA_MARCENEIRO, 0, baseCapa, null);
+		private static BufferedImage po(int base, int luz) {
+			var imagem = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+			var g = imagem.createGraphics();
+			try {
+				g.setColor(new Color(base));
+				g.fillPolygon(new int[] {1, 4, 7, 11, 15, 13, 3}, new int[] {12, 9, 6, 8, 12, 14, 14}, 7);
+				g.setColor(new Color(luz));
+				g.fillRect(6, 8, 3, 1);
+				g.fillRect(10, 10, 2, 1);
+				g.fillRect(4, 11, 2, 1);
+				g.fillRect(2, 5, 1, 1);
+				g.fillRect(12, 6, 1, 1);
+			} finally {
+				g.dispose();
+			}
+			return imagem;
+		}
 
-			// A marca dourada ocupa apenas a capa. Os contornos e as páginas vêm da folha.
-			int largura = romano.length() * 2 - 1 + (romano.contains("V") ? 2 : 0);
-			int x = 16 - largura;
-			int y = baseCapa + 8;
-			g.setColor(new Color(0xffe398));
-			for (char letra : romano.toCharArray()) {
-				if (letra == 'I') {
-					g.fillRect(x, y, 2, 10);
-					x += 4;
-				} else {
-					g.fillRect(x, y, 2, 6);
-					g.fillRect(x + 4, y, 2, 6);
-					g.fillRect(x + 2, y + 6, 2, 4);
-					x += 8;
+		private static BufferedImage recortarLivroDaAbaEstudar() {
+			BufferedImage aba = new Spritsheet("/res/menus/inventario.png").getSprite(107, 3, 24, 24);
+			BufferedImage icone = new BufferedImage(aba.getWidth(), aba.getHeight(), BufferedImage.TYPE_INT_ARGB);
+			for (int y = 0; y < aba.getHeight(); y++) {
+				for (int x = 0; x < aba.getWidth(); x++) {
+					int pixel = aba.getRGB(x, y);
+					// Remove o fundo turquesa e a borda clara da aba.
+					if (pixel != 0xff00ecdc && pixel != 0xff79fff6) icone.setRGB(x, y, pixel);
 				}
 			}
-			g.dispose();
-			return volume;
+			return icone;
 		}
 
 		private static BufferedImage pergaminho() {
@@ -182,13 +202,14 @@ public enum TipoItem {
 			return imagem;
 		}
 
-		private static BufferedImage iconeLivro(BufferedImage volume) {
-			BufferedImage icone = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-			var g = icone.createGraphics();
-			g.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-			g.drawImage(volume, 0, 0, 16, 16, null);
+		private static BufferedImage livroColetavel(BufferedImage volume) {
+			// Mantém a área de colisão do livro no chão e alinha a arte à base.
+			BufferedImage imagem = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
+			var g = imagem.createGraphics();
+			g.drawImage(volume, (imagem.getWidth() - volume.getWidth()) / 2,
+					imagem.getHeight() - volume.getHeight(), null);
 			g.dispose();
-			return icone;
+			return imagem;
 		}
 	}
 

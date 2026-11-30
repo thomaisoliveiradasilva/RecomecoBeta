@@ -214,6 +214,10 @@ public class Objeto extends Entity {
 	}
 
 	// RENDERIZA OS OBJETOS
+	public BufferedImage getImagemDoObjeto() {
+		return sprite;
+	}
+
 	public void render(Graphics g) {
 		if (destruido)
 			return;

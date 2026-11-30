@@ -115,7 +115,7 @@ public class Inventory {
 	}
 
 	synchronized String comprarLivro(TipoItem tipo) {
-		if (tipo.getNivelLivroMarceneiro() == 0) return "Produto indisponível.";
+		if (tipo.getNivelLivroMarceneiro() == 0 || !experiencia.podeLerLivro(tipo)) return "Produto indisponível.";
 		if (temExemplar(tipo)) return "Você já tem um exemplar deste volume.";
 		int preco = tipo.getPrecoCompraLivro();
 		if (economia.saldo() < preco) return "Moedas insuficientes.";

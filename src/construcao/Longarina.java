@@ -19,7 +19,9 @@ import objetos.Objeto;
 import objetos.arvores.ArvoreQuadrada;
 
 public class Longarina extends MoverConstrucao {
-	public static final int MATERIAL_NECESSARIO = 30;
+	public static final int RECEITA_CONSTRUTOR = 1;
+	public static final int LINHAS_NECESSARIAS = 4;
+	public static final int TABUAS_NECESSARIAS = 2;
 	public static final int GOLPES_NECESSARIOS = 10;
 	public static final int CAPACIDADE = 28;
 	private static final int TRONCOS_POR_CAMADA = 7;// ORGANIZA A CARGA EM SETE TRONCOS POR CAMADA.
@@ -40,7 +42,9 @@ public class Longarina extends MoverConstrucao {
 	}
  
 	private Estado estado = Estado.RECEBENDO_MATERIAL;
-	private int materiaisRecebidos;
+	private int linhasRecebidas;
+	private int tabuasRecebidas;
+	private int troncosDaReceitaAnterior;
 	private int golpesRecebidos;
 	private final List<Objeto> troncos = new ArrayList<>();
 
@@ -66,7 +70,8 @@ public class Longarina extends MoverConstrucao {
 		Longarina longarina = new Longarina(x, y);
 
 		// PREENCHE OS CONTADORES DA CONSTRUÇÃO.
-		longarina.materiaisRecebidos = MATERIAL_NECESSARIO;
+		longarina.linhasRecebidas = LINHAS_NECESSARIAS;
+		longarina.tabuasRecebidas = TABUAS_NECESSARIAS;
 		longarina.golpesRecebidos = GOLPES_NECESSARIOS;
 
 		// LIBERA O ARMAZENAMENTO E MOSTRA A ARTE CONCLUÍDA.
@@ -81,7 +86,11 @@ public class Longarina extends MoverConstrucao {
 	}
 
 	public int getMateriaisRecebidos() {
-		return materiaisRecebidos;
+		return linhasRecebidas + tabuasRecebidas;
+	}
+
+	public int getTroncosDaReceitaAnterior() {
+		return troncosDaReceitaAnterior;
 	}
 
 	public int getGolpesRecebidos() {
@@ -148,30 +157,47 @@ public class Longarina extends MoverConstrucao {
         }
         return apoios;
     }
-	// RECEBE OS PEQUENOS TRONCOS QUE POUSARAM DENTRO DO PROJETO.
 	public void receberMateriais(ColetorItens coletor) {
-		if (estado != Estado.RECEBENDO_MATERIAL) {
-			return;
+		if (!podeReceberMateriais()) return;
+		if (troncosDaReceitaAnterior > 0) {
+			var devolucao = new items.ItemColetavel(getX() + getWidth() / 2, getY() + getHeight() - 12,
+					new ItemStack(TipoItem.MADEIRA, troncosDaReceitaAnterior));
+			devolucao.bloquearEntregaAutomatica();
+			coletor.adicionar(devolucao);
+			troncosDaReceitaAnterior = 0;
 		}
 
-		int faltando = custoMaterial(TipoItem.MADEIRA, MATERIAL_NECESSARIO) - materiaisRecebidos;
+		TipoItem material = materialDaEtapa();
+		int recebidos = coletor.entregarMateriais(getHitbox(), material, getQuantidadeFaltante(material));
+		if (recebidos > 0) confirmarEntrega(material, recebidos);
+	}
 
-		int recebidos = coletor.entregarMateriais(getHitbox(), TipoItem.MADEIRA, faltando);
+	public boolean receberPecaMadeira(objetos.PecaMadeira peca) {
+		if (!podeReceberMateriais() || peca.getTipo() != materialDaEtapa() || !peca.estaApoiada()
+				|| getQuantidadeFaltante(peca.getTipo()) == 0 || !getHitbox().intersects(peca.getHitbox())) return false;
+		inventario.Experiencia.conceder(1);
+		confirmarEntrega(peca.getTipo(), 1);
+		return true;
+	}
 
-		// NÃO TOCA O SOM SE NENHUM MATERIAL FOR ACEITO.
-		if (recebidos == 0) {
-			return;
-		}
+	private boolean podeReceberMateriais() {
+		return estado == Estado.RECEBENDO_MATERIAL && !estaDestruido() && !estaQuebrando()
+				&& !estaMarcadoParaDesmontar();
+	}
 
-		materiaisRecebidos += recebidos;
+	private boolean temTodosMateriais() {
+		return linhasRecebidas == LINHAS_NECESSARIAS && tabuasRecebidas == TABUAS_NECESSARIAS;
+	}
 
-		// TOCA A CONFIRMAÇÃO NO MOMENTO EM QUE O MATERIAL DESAPARECE.
+	private TipoItem materialDaEtapa() {
+		return linhasRecebidas < LINHAS_NECESSARIAS ? TipoItem.LINHA : TipoItem.TABUA;
+	}
+
+	private void confirmarEntrega(TipoItem material, int quantidade) {
+		if (material == TipoItem.LINHA) linhasRecebidas += quantidade;
+		else tabuasRecebidas += quantidade;
 		Audio.tocarConfirmarMaterial();
-
-		// LIBERA AS MARRETADAS APÓS RECEBER OS 30 MATERIAIS.
-		if (materiaisRecebidos == custoMaterial(TipoItem.MADEIRA, MATERIAL_NECESSARIO)) {
-			estado = Estado.CONSTRUINDO;
-		}
+		if (temTodosMateriais()) estado = Estado.CONSTRUINDO;
 	}
 
 	@Override
@@ -321,30 +347,26 @@ public class Longarina extends MoverConstrucao {
 		String texto;
 
 		if (estado == Estado.RECEBENDO_MATERIAL) {
-			icone = TipoItem.MADEIRA;
-			texto = materiaisRecebidos + "/" + custoMaterial(TipoItem.MADEIRA, MATERIAL_NECESSARIO);
+			icone = materialDaEtapa();
+			texto = icone == TipoItem.LINHA ? linhasRecebidas + "/" + LINHAS_NECESSARIAS
+					: tabuasRecebidas + "/" + TABUAS_NECESSARIAS;
 		} else {
 			icone = TipoItem.MARRETA;
 			texto = golpesRecebidos + "/" + GOLPES_NECESSARIOS;
 		}
 
-		// CENTRALIZA O FUNDO ACIMA DA LONGARINA.
-		int ix = getX() + 50;
-		// POSICIONA O INDICADOR UM POUCO MAIS ABAIXO.
 		int iy = getY() - 32;
 
 		Graphics desenho = g.create();
 
 		try {
-			// DESENHA O FUNDO RECORTADO DA HOTBAR.
-
-			// DESENHA O ITEM DENTRO DA METADE ESQUERDA.
-			desenho.drawImage(icone.getSprite(), ix + 10, iy + 5, 16, 16, null);
-
-			// CENTRALIZA A QUANTIDADE NA METADE DIREITA.
 			desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
-
-			int textoX = ix + 32 + (32 - desenho.getFontMetrics().stringWidth(texto)) / 2;
+			BufferedImage imagem = icone.getSprite();
+			int espaco = 6;
+			int largura = imagem.getWidth() + espaco + desenho.getFontMetrics().stringWidth(texto);
+			int ix = getX() + (getWidth() - largura) / 2;
+			desenho.drawImage(imagem, ix, iy + 13 - imagem.getHeight() / 2, null);
+			int textoX = ix + imagem.getWidth() + espaco;
 
 			// SOMBRA PARA FACILITAR A LEITURA.
 			desenho.setColor(Color.BLACK);
@@ -364,7 +386,11 @@ public class Longarina extends MoverConstrucao {
 
 	@Override
 	public int getQuantidadeFaltante(TipoItem tipo) {
-		return tipo == TipoItem.MADEIRA ? Math.max(0, custoMaterial(TipoItem.MADEIRA, MATERIAL_NECESSARIO) - materiaisRecebidos) : -1;
+		return switch (tipo) {
+			case LINHA -> LINHAS_NECESSARIAS - linhasRecebidas;
+			case TABUA -> TABUAS_NECESSARIAS - tabuasRecebidas;
+			default -> -1;
+		};
 	}
 
 
@@ -374,7 +400,9 @@ public class Longarina extends MoverConstrucao {
         super.salvarEstado(d, c);
 
         d.texto(c + ".estado", estado.name());
-        d.inteiro(c + ".materiaisRecebidos", materiaisRecebidos);
+        d.inteiro(c + ".linhasRecebidas", linhasRecebidas);
+        d.inteiro(c + ".tabuasRecebidas", tabuasRecebidas);
+        d.inteiro(c + ".troncosDaReceitaAnterior", troncosDaReceitaAnterior);
         d.inteiro(c + ".golpesRecebidos", golpesRecebidos);
         save.ObjetosSave.salvarLista(d, c + ".troncos", troncos);
     }
@@ -383,9 +411,24 @@ public class Longarina extends MoverConstrucao {
         super.carregarEstado(d, c, cena, contexto);
 
         estado = Estado.valueOf(d.texto(c + ".estado"));
-        materiaisRecebidos = d.intervalo(c + ".materiaisRecebidos", 0, custoMaterial(TipoItem.MADEIRA, MATERIAL_NECESSARIO));
-        golpesRecebidos = d.intervalo(c + ".golpesRecebidos", 0, 10);
-        save.ObjetosSave.validarConstrucao(estado.name(), materiaisRecebidos == custoMaterial(TipoItem.MADEIRA, MATERIAL_NECESSARIO), golpesRecebidos, GOLPES_NECESSARIOS);
+        golpesRecebidos = d.intervalo(c + ".golpesRecebidos", 0, GOLPES_NECESSARIOS);
+        if (d.contem(c + ".linhasRecebidas")) {
+            linhasRecebidas = d.intervalo(c + ".linhasRecebidas", 0, LINHAS_NECESSARIAS);
+            tabuasRecebidas = d.intervalo(c + ".tabuasRecebidas", 0, TABUAS_NECESSARIAS);
+            troncosDaReceitaAnterior = d.intervalo(c + ".troncosDaReceitaAnterior", 0, 30);
+        } else {
+            int custoAnterior = custoMaterial(TipoItem.MADEIRA, 30);
+            int troncosRecebidos = d.intervalo(c + ".materiaisRecebidos", 0, custoAnterior);
+            save.ObjetosSave.validarConstrucao(estado.name(), troncosRecebidos == custoAnterior,
+                    golpesRecebidos, GOLPES_NECESSARIOS);
+            if (estado == Estado.RECEBENDO_MATERIAL) {
+                troncosDaReceitaAnterior = troncosRecebidos;
+            } else {
+                linhasRecebidas = LINHAS_NECESSARIAS;
+                tabuasRecebidas = TABUAS_NECESSARIAS;
+            }
+        }
+        save.ObjetosSave.validarConstrucao(estado.name(), temTodosMateriais(), golpesRecebidos, GOLPES_NECESSARIOS);
         troncos.clear();
         troncos.addAll(save.ObjetosSave.lerLista(d, c + ".troncos", Objeto.class, cena, contexto, TRONCOS_POR_CAMADA * (64 / 5)));
         for (Objeto tronco : troncos) if (!objetos.PilhaMadeira.aceita(tronco))

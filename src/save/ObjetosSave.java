@@ -23,6 +23,8 @@ public final class ObjetosSave {
         if (o.getClass() == plataformaTiles.BlocoMadeira.class) return "BLOCO_MADEIRA";
         if (o.getClass() == plataformaTiles.CoberturaMadeira.class) return "COBERTURA_MADEIRA";
         if (o.getClass() == plataformaTiles.CoberturaMaquinas.class) return "COBERTURA_MAQUINAS";
+        if (o.getClass() == plataformaTiles.BombaDagua.class) return "BOMBA_DAGUA";
+        if (o instanceof Triturador triturador) return triturador.ehGrande() ? "TRITURADOR_GRANDE" : "TRITURADOR_PEQUENO";
         if (o.getClass() == PecaMadeira.class)
 			return "PECA_MADEIRA";
 		if (o.getClass() == ArvoreQuadrada.class)
@@ -104,6 +106,9 @@ public final class ObjetosSave {
 			case "BLOCO_MADEIRA" -> new plataformaTiles.BlocoMadeira(0, 0, cena);
 			case "COBERTURA_MADEIRA" -> new plataformaTiles.CoberturaMadeira(0, 0, cena);
 			case "COBERTURA_MAQUINAS" -> new plataformaTiles.CoberturaMaquinas(0, 0, cena);
+			case "BOMBA_DAGUA" -> new plataformaTiles.BombaDagua(0, 0, cena);
+			case "TRITURADOR_PEQUENO" -> new Triturador(0, 0, false);
+			case "TRITURADOR_GRANDE" -> new Triturador(0, 0, true);
             case "PORTA_INTERIOR" -> new PortaInterior(0, 0);
             case "ALCAPAO" -> new Alcapao(0, 0);
             case "TOCHA" -> new Tocha(0, 0);

@@ -37,10 +37,6 @@ final class MenuMissoes {
         return confirmandoResgate;
     }
 
-    boolean estaNaPrimeiraColuna() {
-        return !confirmandoResgate && selecionada < 5;
-    }
-
     private void abrirResgate() {
         if (!inventory.getEconomia().podeResgatar(MISSOES[selecionada])) return;
         confirmandoResgate = true;
@@ -231,11 +227,12 @@ final class MenuMissoes {
                 desenho.drawString(progresso == missao.meta ? "Resgatada" : "Em andamento", px, y() + 255);
             }
 
-            desenho.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
-            desenho.drawString(missao.descricao, x() + 12, y() + 307);
-            String ajuda = !foco ? "J / A ou ↓ para acessar as missões"
-                    : pendente ? "J / A ou clique para resgatar" : "K / B para voltar";
-            desenho.drawString(ajuda, x() + 12, y() + 322);
+            if (foco) {
+                desenho.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
+                desenho.drawString(missao.descricao, x() + 12, y() + 307);
+                String ajuda = pendente ? "J / A ou clique para resgatar" : "K / B para voltar";
+                desenho.drawString(ajuda, x() + 12, y() + 322);
+            }
             if (confirmandoResgate) renderResgate(desenho, missao);
         } finally {
             desenho.dispose();

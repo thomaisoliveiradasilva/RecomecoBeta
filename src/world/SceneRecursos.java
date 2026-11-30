@@ -284,14 +284,25 @@ public abstract class SceneRecursos extends Scene {
 	public List<Plataforma> getPlataformasConstrucao() {
 		var pisos = new ArrayList<Plataforma>(plataformas);
         for (var bloco : getPlataformasTiles())
-            if (bloco.estaPronta() && !bloco.estaDestruido()) pisos.add(bloco.getColisao());
+            if (!(bloco instanceof plataformaTiles.BombaDagua) && bloco.estaPronta() && !bloco.estaDestruido())
+                pisos.add(bloco.getColisao());
         return pisos;
+	}
+
+	@Override
+	public int alturaSoloNatural(int x) {
+		if (ambienteFechado()) return Integer.MAX_VALUE;
+		int altura = Integer.MAX_VALUE;
+		for (Plataforma piso : plataformas) {
+			if (x >= piso.getX() && x < piso.getX() + piso.getWidth()) altura = Math.min(altura, piso.getY());
+		}
+		return altura;
 	}
 
 	@Override
 	public void tick() {
 		// Converte também produtos de saves antigos e peças largadas do inventário.
-		coletorItens.converterPecasMadeira(this::receberProdutoSerra);
+		coletorItens.converterObjetosFisicos(this::receberObjetoFisico);
 
 		// Move o barco e transporta quem estava apoiado nele.
 		for (Objeto obj : objetos) {
@@ -470,7 +481,7 @@ public abstract class SceneRecursos extends Scene {
 				&& !(obj instanceof objetos.Tocha)
 				&& (!(obj instanceof Lampiao lampiao) || (lampiao.estaSolto() && !lampiao.estaDestruido()))
 				&& !(obj instanceof Ponte) && !(obj instanceof Barco)
-				&& (!(obj instanceof ArvoreQuadrada arvore) || arvore.podeCarregar());
+				&& (!(obj instanceof ArvoreQuadrada arvore) || arvore.podeCarregar() || arvore.estaInteiraCaida());
 	}
 
 	// PROCESA O IMPACTO NOS OBJETOS
@@ -642,8 +653,6 @@ public abstract class SceneRecursos extends Scene {
 			return;
 		}
 
-		if (entregarEscadaAoAlcapao(player)) return;
-
 		// Na escada, direcionar e confirmar guarda antes de outras interações próximas.
 		if (player.estaNaEscada() && player.temTransporteTroncos() && player.left != player.right
 				&& interagirLongarina(player))
@@ -659,6 +668,24 @@ public abstract class SceneRecursos extends Scene {
 		if (player.segurando && player.objetoSegurando instanceof Pedra && interagirCargaCarroca())
 			return;
 
+		Balde balde = encontrarBaldeAoAlcance(player);
+		if (balde != null) {
+			if (!balde.estaCheio()) {
+				player.iniciarPegarObjetoSolto(balde);
+				return;
+			}
+			var pilha = new inventario.ItemStack(items.TipoItem.BALDE_DAGUA, 1);
+			if (hotbar.receberPilhaColetada(pilha) == 0) {
+				if (Game.avisoColeta.mostrarInventarioCheio(pilha.getTipo())) audios.Audio.tocarColocarObjeto();
+				return;
+			}
+			objetos.remove(balde);
+			player.iniciarAnimacaoPegarItem();
+			Game.avisoColeta.mostrar(pilha.getTipo());
+			audios.Audio.tocarColeta();
+			return;
+		}
+
 		Lampiao lampiao = encontrarLampiaoNoChao(player);
 		if (lampiao != null) {
 			if (hotbar.receberColeta(items.TipoItem.LAMPIAO)) {
@@ -666,6 +693,12 @@ public abstract class SceneRecursos extends Scene {
 				player.iniciarAnimacaoPegarItem();
 				audios.Audio.tocarColeta();
 			}
+			return;
+		}
+
+		// No puxador, mover a carroça vem antes de materiais e depósitos.
+		if (interagirComCarroca()) {
+			encerrarCicloTroncos();
 			return;
 		}
 
@@ -697,12 +730,6 @@ public abstract class SceneRecursos extends Scene {
 			return;
 		}
 
-
-		// No puxador, mover a carroça vem antes de materiais e depósitos.
-		if (interagirComCarroca()) {
-			encerrarCicloTroncos();
-			return;
-		}
 
 		// Fora do puxador, mantém a prioridade das cargas no chão.
 		if (tentarPegarTroncoDoChao()) {
@@ -739,8 +766,7 @@ public abstract class SceneRecursos extends Scene {
 
 	private void iniciarColocacaoNoChao() {
 		encerrarCicloTroncos();
-		boolean ombroCheio = player.ombroComCapacidadeMaxima();
-		if (colocarTroncoNoChao() && ombroCheio) acaoCarga = AcaoCarga.SOLTAR;
+		if (colocarTroncoNoChao()) acaoCarga = AcaoCarga.SOLTAR;
 	}
 
 	private boolean colocarTroncoNoChao() {
@@ -761,7 +787,7 @@ public abstract class SceneRecursos extends Scene {
 				continue;
 			}
 
-			if (!(obj instanceof Pedra) && !(obj instanceof Balde) && !(obj instanceof Caixa)) {
+			if (!(obj instanceof Pedra) && !(obj instanceof Caixa)) {
 				continue;
 			}
 
@@ -846,6 +872,18 @@ public abstract class SceneRecursos extends Scene {
 		}
 		for (int i = 0; i < produto.getPilha().getQuantidade(); i++) {
 			objetos.add(new PecaMadeira(produto.getX(), produto.getY(), produto.getTipo()));
+		}
+	}
+
+	private void receberObjetoFisico(items.ItemColetavel item) {
+		if (!Balde.ehBaldeVazio(item.getTipo())) {
+			receberProdutoSerra(item);
+			return;
+		}
+		for (int i = 0; i < item.getQuantidade(); i++) {
+			Balde balde = new Balde(item.getX(), item.getY(), item.getTipo());
+			posicionarBaldeSobBomba(balde, player);
+			objetos.add(balde);
 		}
 	}
 

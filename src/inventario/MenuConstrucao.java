@@ -128,6 +128,8 @@ public final class MenuConstrucao {
 			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> TipoItem.MOTOR_SERRA_REFORCADO;
 			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> TipoItem.MOTOR_SERRA_INDUSTRIAL;
 			case ConstructionGrid.SLOT_LAMPIAO -> TipoItem.LAMPIAO;
+			case ConstructionGrid.SLOT_BALDE_MADEIRA -> TipoItem.BALDE_MADEIRA;
+			case ConstructionGrid.SLOT_BALDE_METAL -> TipoItem.BALDE_METAL;
 			default -> null;
 		};
 	}
@@ -141,6 +143,10 @@ public final class MenuConstrucao {
 			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> "Precisa de 2 lingotes de ferro, 2 de cobre e espaço.";
 			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> "Precisa de 4 lingotes de ferro, 3 de cobre e espaço.";
 			case ConstructionGrid.SLOT_LAMPIAO -> "Precisa de 4 gravetos, 2 minérios de cobre e espaço.";
+			case ConstructionGrid.SLOT_BALDE_MADEIRA -> "Precisa de " + ConstructionGrid.MADEIRA_POR_BALDE
+					+ " troncos cortados e espaço no inventário.";
+			case ConstructionGrid.SLOT_BALDE_METAL -> "Precisa de " + ConstructionGrid.FERRO_POR_BALDE
+					+ " lingotes de ferro e espaço no inventário.";
 			default -> "Precisa de 1 carvão, 1 tronco cortado e espaço no inventário.";
 		};
 	}
@@ -507,8 +513,11 @@ public final class MenuConstrucao {
 
 	private int custoMaterial(ItemStack material) {
 		int base = material.getQuantidade();
+		int id = receitas.getIdConstrutor(receita);
 		return produtoFabricado(receita) != null
-				|| receitas.getIdConstrutor(receita) == plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR ? base
+				|| id == plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR
+				|| id == plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR
+				|| id == construcao.Longarina.RECEITA_CONSTRUTOR ? base
 				: inventario.getInventory().getExperiencia().custoProjeto(material.getTipo(), base);
 	}
 
@@ -533,6 +542,8 @@ public final class MenuConstrucao {
 					detalhe += " Construa em área aberta.";
 				if (receitas.getIdConstrutor(receita) == plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR)
 					detalhe += " Encoste as peças no projeto e dê 10 marteladas.";
+				if (receitas.getIdConstrutor(receita) == plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR)
+					detalhe += " Deixe um balde sob o bocal e aperte J várias vezes na alavanca.";
 				yield new DescricaoSelecao(receitas.getReceita(receita), detalhe);
 			}
 		};
@@ -545,20 +556,20 @@ public final class MenuConstrucao {
 
 	private void renderDescricao(Graphics g) {
 		DescricaoSelecao descricao = descricaoDoSeletor();
-		Graphics texto = g.create(x + 20, y + 289, 350, 37);
+		Graphics texto = g.create(x + 20, y + 289, 350, 39);
 		try {
-			texto.setColor(TINTA);
-			texto.setFont(fonte.deriveFont(Font.BOLD));
-			texto.drawString(descricao.nome(), 0, 10);
-			texto.setFont(fonte);
+			texto.setColor(InventoryMenu.TINTA_DETALHES_ITEM);
+			texto.setFont(InventoryMenu.FONTE_TITULO);
+			texto.drawString(descricao.nome(), 0, 11);
+			texto.setFont(InventoryMenu.FONTE_DETALHES_ITEM);
 			var medidas = texto.getFontMetrics();
-			int linhaY = 21;
-			int fim = aviso.isEmpty() ? 32 : 21;
+			int linhaY = 23;
+			int fim = aviso.isEmpty() ? 35 : 23;
 			var linha = new StringBuilder();
 			for (String palavra : descricao.detalhes().split("\\s+")) {
 				if (!linha.isEmpty() && medidas.stringWidth(linha + " " + palavra) > 350) {
 					texto.drawString(linha.toString(), 0, linhaY);
-					linhaY += 11;
+					linhaY += InventoryMenu.ESPACAMENTO_DETALHES_ITEM;
 					linha.setLength(0);
 					if (linhaY > fim) break;
 				}
@@ -566,7 +577,7 @@ public final class MenuConstrucao {
 				linha.append(palavra);
 			}
 			if (linhaY <= fim) texto.drawString(linha.toString(), 0, linhaY);
-			if (!aviso.isEmpty()) texto.drawString(aviso, 0, 32);
+			if (!aviso.isEmpty()) texto.drawString(aviso, 0, 35);
 		} finally {
 			texto.dispose();
 		}
@@ -599,7 +610,7 @@ public final class MenuConstrucao {
 			renderDetalhes(desenho);
 			renderCometaFabricacao(desenho, cometa, tempoCometa);
 			inventario.desenharItemEmMovimento(desenho, seletor);
-			renderDescricao(desenho);
+			if (focado) renderDescricao(desenho);
 		} finally {
 			desenho.dispose();
 		}

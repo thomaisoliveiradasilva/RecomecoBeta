@@ -20,8 +20,8 @@ enum Missao {
             "Abra a construção com Tab.", "Escolha Tocha artesanal.", "Cada tocha usa 1 carvão", "e 1 tronco cortado."),
     CARROCA("Construa uma carroça", 1, 150, ProjetoCarroca::getPrevia,
             "Conclua uma carroça no cenário.",
-            "Posicione o projeto.", "Entregue " + ProjetoCarroca.MADEIRAS_NECESSARIAS + " gravetos e",
-            ProjetoCarroca.TRONCOS_NECESSARIOS + " troncos cortados.", "Finalize com a marreta."),
+            "Posicione o projeto.", "Entregue " + ProjetoCarroca.MADEIRAS_NECESSARIAS + " gravetos.",
+            "Finalize com a marreta."),
     FORNALHA("Construa uma fornalha", 1, 120, Fornalha::getPrevia,
             "Conclua uma fornalha no cenário.",
             "Posicione o projeto.", "Entregue " + Fornalha.MATERIAL_NECESSARIO + " pedras e", "finalize com a marreta."),
@@ -37,7 +37,8 @@ enum Missao {
             "Posicione o projeto.", "Entregue os troncos", "cortados, gravetos e", "pedras indicados.", "Finalize com a marreta."),
     LONGARINA("Construa uma longarina", 1, 90, Longarina::getPrevia,
             "Conclua uma longarina no cenário.",
-            "Posicione o projeto.", "Entregue " + Longarina.MATERIAL_NECESSARIO + " troncos cortados.", "Finalize com a marreta."),
+            "Posicione o projeto.", "Entregue " + Longarina.LINHAS_NECESSARIAS + " linhas e "
+                    + Longarina.TABUAS_NECESSARIAS + " tábuas.", "Finalize com a marreta."),
     RECEITA("Aprenda uma receita", 1, 80, ArmarioLivros::getPrevia,
             "Aprenda a receita do armário de livros.",
             "Compre o primeiro volume", "com a vovó no píer.", "Leia na mesa de estudos", "e resolva o enigma."),
@@ -86,7 +87,7 @@ enum Missao {
             case FORNALHA -> new TipoItem[] {Fornalha.MATERIAL};
             case BAU -> new TipoItem[] {TipoItem.MADEIRA_FINA};
             case CASA -> new TipoItem[] {TipoItem.MADEIRA, TipoItem.MADEIRA_FINA, TipoItem.PEDRA};
-            case LONGARINA -> new TipoItem[] {TipoItem.MADEIRA};
+            case LONGARINA -> new TipoItem[] {TipoItem.LINHA, TipoItem.TABUA};
             case RECEITA -> new TipoItem[] {TipoItem.LIVRO_MARCENEIRO_I};
             case OBJETO -> new TipoItem[0];
             case MESA -> new TipoItem[] {MesaEstudos.MATERIAL};

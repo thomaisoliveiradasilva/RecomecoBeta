@@ -7,6 +7,7 @@ import main.Game;
 /** Uma peça serrada física; a altura do sprite determina o espaço no ombro. */
 public final class PecaMadeira extends Objeto {
     private final TipoItem tipo;
+    private boolean apoiada;
 
     public static boolean aceita(TipoItem tipo) {
         return tipo == TipoItem.TABUA || tipo == TipoItem.LINHA || tipo == TipoItem.COLUNA;
@@ -29,6 +30,19 @@ public final class PecaMadeira extends Objeto {
     }
 
     public TipoItem getTipo() { return tipo; }
+
+    @Override public void tick() {
+        super.tick();
+        // A colisão com o piso confirma novamente o apoio a cada atualização.
+        apoiada = false;
+    }
+
+    @Override public void confirmarPouso() {
+        super.confirmarPouso();
+        apoiada = true;
+    }
+
+    public boolean estaApoiada() { return apoiada; }
 
     @Override public boolean podeReceberGolpe(ItemStack ferramenta) { return false; }
     @Override public boolean receberGolpe(ItemStack ferramenta) { return false; }

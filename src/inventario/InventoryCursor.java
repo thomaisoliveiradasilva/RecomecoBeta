@@ -298,10 +298,6 @@ public class InventoryCursor {
 
 				mochila.esquerda();
 
-			} else {
-
-				area = InventoryArea.CATEGORIAS;
-
 			}
 
 			break;

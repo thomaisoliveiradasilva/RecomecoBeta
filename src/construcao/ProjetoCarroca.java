@@ -25,7 +25,7 @@ public class ProjetoCarroca extends MoverConstrucao {
 
     // QUANTIDADES NECESSÁRIAS PARA CONSTRUIR A CARROÇA.
     public static final int MADEIRAS_NECESSARIAS = 50;
-    public static final int TRONCOS_NECESSARIOS = 20;
+    private static final int TRONCOS_RECEITA_ANTIGA = 20;
     public static final int GOLPES_NECESSARIOS = 15;
 
     // USA AS MESMAS MEDIDAS DA HITBOX DA CARROÇA EXISTENTE.
@@ -52,7 +52,7 @@ public class ProjetoCarroca extends MoverConstrucao {
 
     private Estado estado = Estado.RECEBENDO_MATERIAL;
     private int madeirasRecebidas;
-    private int troncosRecebidos;
+    private int troncosDaReceitaAntiga;
     private int golpesRecebidos;
 
     public ProjetoCarroca(int x, int y) {
@@ -77,22 +77,14 @@ public class ProjetoCarroca extends MoverConstrucao {
                 TipoItem.MADEIRA_FINA,
                 custoMaterial(TipoItem.MADEIRA_FINA, MADEIRAS_NECESSARIAS) - madeirasRecebidas);
 
-        int troncos = coletor.entregarMateriais(
-                getHitbox(),
-                TipoItem.MADEIRA,
-                custoMaterial(TipoItem.MADEIRA, TRONCOS_NECESSARIOS) - troncosRecebidos);
-
-        if (madeiras + troncos == 0) {
+        if (madeiras == 0) {
             return;
         }
 
         madeirasRecebidas += madeiras;
-        troncosRecebidos += troncos;
         Audio.tocarConfirmarMaterial();
 
-        // LIBERA AS MARTELADAS SOMENTE APÓS RECEBER OS DOIS MATERIAIS.
-        if (madeirasRecebidas == custoMaterial(TipoItem.MADEIRA_FINA, MADEIRAS_NECESSARIAS)
-                && troncosRecebidos == custoMaterial(TipoItem.MADEIRA, TRONCOS_NECESSARIOS)) {
+        if (getQuantidadeFaltante(TipoItem.MADEIRA_FINA) == 0) {
             estado = Estado.CONSTRUINDO;
         }
     }
@@ -129,8 +121,9 @@ public class ProjetoCarroca extends MoverConstrucao {
         }
 
         // MANTÉM A HITBOX NA MESMA POSIÇÃO DO PROJETO.
-        return new veiculos.Carroca(
-                getX(), getY() + DESLOCAMENTO_CARROCA_Y);
+        var carroca = new veiculos.Carroca(getX(), getY() + DESLOCAMENTO_CARROCA_Y);
+        carroca.animarConclusaoConstrucao();
+        return carroca;
     }
 
     @Override
@@ -162,8 +155,7 @@ public class ProjetoCarroca extends MoverConstrucao {
             return;
         }
 
-        int quantidade = estado == Estado.RECEBENDO_MATERIAL ? 2 : 1;
-        int ix = getX() + (LARGURA - quantidade * 64) / 2;
+        int ix = getX() + (LARGURA - 64) / 2;
         int iy = getY() - 35;
 
         if (estado == Estado.RECEBENDO_MATERIAL) {
@@ -172,10 +164,6 @@ public class ProjetoCarroca extends MoverConstrucao {
                 madeirasRecebidas, custoMaterial(TipoItem.MADEIRA_FINA, MADEIRAS_NECESSARIAS)
             );
 
-            renderIndicador(
-                g, ix + 64, iy, TipoItem.MADEIRA,
-                troncosRecebidos, custoMaterial(TipoItem.MADEIRA, TRONCOS_NECESSARIOS)
-            );
         } else {
             renderIndicador(
                 g, ix, iy, TipoItem.MARRETA,
@@ -215,15 +203,15 @@ public class ProjetoCarroca extends MoverConstrucao {
     
     @Override
     public int getQuantidadeFaltante(TipoItem tipo) {
-        if (tipo == TipoItem.MADEIRA) {
-            return Math.max(0, custoMaterial(TipoItem.MADEIRA, TRONCOS_NECESSARIOS) - troncosRecebidos);
-        }
-
         if (tipo == TipoItem.MADEIRA_FINA) {
             return Math.max(0, custoMaterial(TipoItem.MADEIRA_FINA, MADEIRAS_NECESSARIAS) - madeirasRecebidas);
         }
 
         return -1;
+    }
+
+    public int getTroncosDaReceitaAntiga() {
+        return troncosDaReceitaAntiga;
     }
     
 
@@ -234,7 +222,7 @@ public class ProjetoCarroca extends MoverConstrucao {
 
         d.texto(c + ".estado", estado.name());
         d.inteiro(c + ".madeirasRecebidas", madeirasRecebidas);
-        d.inteiro(c + ".troncosRecebidos", troncosRecebidos);
+        if (troncosDaReceitaAntiga > 0) d.inteiro(c + ".troncosRecebidos", troncosDaReceitaAntiga);
         d.inteiro(c + ".golpesRecebidos", golpesRecebidos);
 
     }
@@ -244,9 +232,17 @@ public class ProjetoCarroca extends MoverConstrucao {
 
         estado = Estado.valueOf(d.texto(c + ".estado"));
         madeirasRecebidas = d.intervalo(c + ".madeirasRecebidas", 0, custoMaterial(TipoItem.MADEIRA_FINA, MADEIRAS_NECESSARIAS));
-        troncosRecebidos = d.intervalo(c + ".troncosRecebidos", 0, custoMaterial(TipoItem.MADEIRA, TRONCOS_NECESSARIOS));
-        golpesRecebidos = d.intervalo(c + ".golpesRecebidos", 0, 15);
-        save.ObjetosSave.validarConstrucao(estado.name(), madeirasRecebidas == custoMaterial(TipoItem.MADEIRA_FINA, MADEIRAS_NECESSARIAS) && troncosRecebidos == custoMaterial(TipoItem.MADEIRA, TRONCOS_NECESSARIOS), golpesRecebidos, GOLPES_NECESSARIOS);
+        boolean temTroncosAntigos = d.contem(c + ".troncosRecebidos");
+        troncosDaReceitaAntiga = temTroncosAntigos
+                ? d.intervalo(c + ".troncosRecebidos", 0, custoMaterial(TipoItem.MADEIRA, TRONCOS_RECEITA_ANTIGA))
+                : 0;
+        golpesRecebidos = d.intervalo(c + ".golpesRecebidos", 0, GOLPES_NECESSARIOS);
+        boolean materiaisCompletos = getQuantidadeFaltante(TipoItem.MADEIRA_FINA) == 0;
+        // Projetos antigos que só aguardavam troncos passam para as marteladas.
+        if (temTroncosAntigos && materiaisCompletos && estado == Estado.RECEBENDO_MATERIAL && golpesRecebidos == 0) {
+            estado = Estado.CONSTRUINDO;
+        }
+        save.ObjetosSave.validarConstrucao(estado.name(), materiaisCompletos, golpesRecebidos, GOLPES_NECESSARIOS);
     }
 
 }

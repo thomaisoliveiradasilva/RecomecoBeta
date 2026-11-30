@@ -17,6 +17,28 @@ import veiculos.Carroca;
 import world.Scene;
 
 public class Player extends Entity {
+	private volatile plataformaTiles.BombaDagua bombaEmUso;
+
+	public boolean estaBombeando() {
+		var bomba = bombaEmUso;
+		return bomba != null && bomba.animandoAlavanca();
+	}
+
+	public void repetirBombeamento() {
+		var bomba = bombaEmUso;
+		if (bomba != null) bomba.enfileirarBombeada();
+	}
+
+	public void iniciarBombeamento(plataformaTiles.BombaDagua bomba) {
+		var corpo = getHitbox();
+		direcaoAtual = direita;
+		setX(bomba.getX() + (int) (4 * Game.WORLD_SCALE));
+		setY(bomba.getY() + bomba.getHeight() - (corpo.y - getY() + corpo.height));
+		vy = 0;
+		setPuloPressionado(false);
+		setUsoFerramentaContinuo(false);
+		bombaEmUso = bomba;
+	}
 	public static final int VIDA_MAXIMA = 100;
 	private static final int TEMPO_PINGANDO = 3 * engine.GameLoop.FREQUENCIA;
 	private int umidadeDaChuva;
@@ -80,6 +102,7 @@ public class Player extends Entity {
 		segurando = true;
 		naEscada = false;
 		walkIndex = walkFrames = 0;
+		mostrarColetaDeObjeto(escada);
 	}
 
 	public void soltarEscada() {
@@ -137,6 +160,20 @@ public class Player extends Entity {
 			return false;
 		}
 
+		java.awt.Rectangle corpo = getHitbox();
+		int offsetX = corpo.x - getX();
+		int offsetPes = corpo.y - getY() + corpo.height;
+		double velocidadeEscalada = 1.5 / (1.0 + 0.15 * getPesoCargaEquivalente());
+		int sentidoHorizontal = left == right ? 0 : (left ? -1 : 1);
+		double xAntes = x;
+		double xDepois = naEscada ? x + sentidoHorizontal * velocidadeEscalada
+				: faixa.x + (faixa.width - corpo.width) / 2 - offsetX - 8;
+		double centroDepois = xDepois + offsetX + corpo.width / 2.0;
+		if (sentidoHorizontal != 0 && (centroDepois < faixa.x || centroDepois >= faixa.getMaxX())) {
+			naEscada = false;
+			return false;
+		}
+
 		naEscada = true;
 		pulando = false;
 		noChao = false;
@@ -145,22 +182,16 @@ public class Player extends Entity {
 		movimentacao = 0;
 		ajusteIdleAposTroncoX = 0;
 
-		java.awt.Rectangle corpo = getHitbox();
-		int offsetX = corpo.x - getX();
-		int offsetPes = corpo.y - getY() + corpo.height;
-		// AJUSTE HORIZONTAL DO JOGADOR NA ESCADA.
-		// NEGATIVO: ESQUERDA. POSITIVO: DIREITA.
-		int ajusteEscaladaX = -8;
-
-		x = faixa.x + (faixa.width - corpo.width) / 2 - offsetX + ajusteEscaladaX;
+		x = xDepois;
+		if (sentidoHorizontal != 0) direcaoAtual = sentidoHorizontal < 0 ? esquerda : direita;
 		double pesAntes = y + offsetPes;
 		int sentido = up == down ? 0 : (up ? -1 : 1);
 		double pesDepois = Math.max(faixa.y,
-				Math.min(faixa.getMaxY(), pesAntes + sentido * 1.5 / (1.0 + 0.15 * getPesoCargaEquivalente())));
+				Math.min(faixa.getMaxY(), pesAntes + sentido * velocidadeEscalada));
 		y = pesDepois - offsetPes;
 		posicionarCargaNoOmbro();
 
-		if (pesDepois != pesAntes) {
+		if (pesDepois != pesAntes || xDepois != xAntes) {
 			// MANTÉM A VELOCIDADE ATUAL DA ANIMAÇÃO.
 			if (++tempoEscada >= 8) {
 				tempoEscada = 0;
@@ -604,20 +635,21 @@ public class Player extends Entity {
 	public int getQuantidadeTroncos() {
 		int total = 0;
 		for (var carga : troncos)
-			if (carga instanceof ArvoreQuadrada)
+			if (carga instanceof ArvoreQuadrada arvore && arvore.podeCarregar())
 				total++;
 		return total;
 	}
 
 	public static boolean aceitaCargaOmbro(objetos.Objeto objeto) {
 		return (objeto instanceof objetos.PecaMadeira peca && objetos.PecaMadeira.aceita(peca.getTipo()))
-				|| (objeto instanceof ArvoreQuadrada arvore && arvore.podeCarregar());
+				|| (objeto instanceof ArvoreQuadrada arvore && (arvore.podeCarregar() || arvore.estaInteiraCaida()));
 	}
 
 	public int getAlturaCargaOmbro() {
 		int altura = 0;
 		for (var carga : troncos)
-			altura += carga.getHeight();
+			altura += carga instanceof ArvoreQuadrada arvore && arvore.estaInteiraCaida()
+					? (int) (64 * Game.WORLD_SCALE) : carga.getHeight();
 		return altura;
 	}
 
@@ -633,14 +665,15 @@ public class Player extends Entity {
 		for (int i = 0; i < troncos.size(); i++) {
 			objetos.Objeto carga = troncos.get(i);
 			carga.setX(troncoOmbroX(carga));
-			carga.setY(troncoOmbroY(i, carga.getHeight()));
+			carga.setY(troncoOmbroY(i, alturaApoioNoOmbro(carga)));
 			carga.vy = 0;
 		}
 	}
 
 	public boolean cabeCargaOmbro(objetos.Objeto carga) {
-		return aceitaCargaOmbro(carga) && !carga.estaDestruido() && !carga.estaQuebrando()
-				&& getAlturaCargaOmbro() + carga.getHeight() <= (int) (ALTURA_MAXIMA_CARGA_PX * Game.WORLD_SCALE);
+		if (!aceitaCargaOmbro(carga) || carga.estaDestruido() || carga.estaQuebrando()) return false;
+		if (carga instanceof ArvoreQuadrada arvore && arvore.estaInteiraCaida()) return troncos.isEmpty();
+		return getAlturaCargaOmbro() + carga.getHeight() <= (int) (ALTURA_MAXIMA_CARGA_PX * Game.WORLD_SCALE);
 	}
 
 	public boolean ombroComCapacidadeMaxima() {
@@ -649,24 +682,6 @@ public class Player extends Entity {
 
 	public boolean transportaObjeto(Object obj) {
 		return obj == objetoSegurando || troncos.contains(obj) || obj == troncoEmMovimento;
-	}
-
-	public boolean estaPegandoCarga(objetos.PecaMadeira peca) {
-		return pegando && peca == troncoEmMovimento;
-	}
-
-	public void concluirEntregaPeca(objetos.PecaMadeira peca) {
-		if (peca == troncoEmMovimento) {
-			troncoEmMovimento = null;
-			colocando = false;
-		} else if (!troncos.remove(peca)) {
-			return;
-		}
-
-		segurando = !troncos.isEmpty();
-		objetoSegurando = troncoEmMovimento != null ? troncoEmMovimento : getCargaOmbroNoTopo();
-		if (troncoEmMovimento == null) alinharIdleAposDepositoTronco();
-		posicionarCargaNoOmbro();
 	}
 
 	public java.util.List<objetos.Objeto> getObjetosTransportados() {
@@ -702,14 +717,16 @@ public class Player extends Entity {
 			return new Rectangle();
 		}
 
-		Entity tronco = troncos.get(troncos.size() - 1);
-
-		int destinoX = getX() + (direcaoAtual == direita ? 34 : -tronco.getWidth() - 2);
-
-		destinoX = limitarXObjeto(tronco, destinoX);
-
-		return new Rectangle(destinoX, getHitbox().y + getHitbox().height - tronco.getHeight(), tronco.getWidth(),
-				tronco.getHeight());
+		objetos.Objeto tronco = troncos.get(troncos.size() - 1);
+		Rectangle corpo = tronco.getHitbox();
+		int offsetX = corpo.x - tronco.getX();
+		int destinoX = getX() + (direcaoAtual == direita ? 34 : -corpo.width - 2);
+		destinoX = limitarXObjeto(tronco, destinoX - offsetX) + offsetX;
+		int pes = (int) getHitbox().getMaxY();
+		Rectangle destino = new Rectangle(destinoX, pes - corpo.height, corpo.width, corpo.height);
+		Integer entrada = Game.sceneManager.getCurrentScene().alturaEntradaTriturador(destino, pes, tronco);
+		if (entrada != null) destino.y = entrada - corpo.height + 1;
+		return destino;
 	}
 
 	public boolean iniciarPegarTronco(objetos.arvores.ArvoreQuadrada tronco) {
@@ -822,15 +839,25 @@ public class Player extends Entity {
 		troncoEmMovimento = troncos.remove(troncos.size() - 1);
 		objetoColocarInicioX = troncoEmMovimento.getX();
 		objetoColocarInicioY = troncoEmMovimento.getY();
-		objetoColocarFinalX = destino.x;
-		objetoColocarFinalY = destino.y;
+		Rectangle corpo = troncoEmMovimento.getHitbox();
+		objetoColocarFinalX = destino.x - (corpo.x - troncoEmMovimento.getX());
+		objetoColocarFinalY = destino.y - (corpo.y - troncoEmMovimento.getY());
 		tempoTronco = 0;
 		colocando = true;
 	}
 
 	private int troncoOmbroX(Entity tronco) {
 		// CENTRALIZA O TRONCO NO OMBRO DO SPRITE E ESPELHA O APOIO PARA A ESQUERDA.
+		if (tronco instanceof ArvoreQuadrada arvore && arvore.estaInteiraCaida()) {
+			Rectangle corpo = arvore.getHitbox();
+			return getX() + (direcaoAtual == direita ? 24 : 8) - ((int) corpo.getCenterX() - arvore.getX());
+		}
 		return getX() + (direcaoAtual == direita ? 24 : 8) - tronco.getWidth() / 2;
+	}
+
+	private int alturaApoioNoOmbro(Entity carga) {
+		return carga instanceof ArvoreQuadrada arvore && arvore.estaInteiraCaida()
+				? (int) carga.getHitbox().getMaxY() - carga.getY() : carga.getHeight();
 	}
 
 	private int troncoOmbroY(int nivel, int alturaPeca) {
@@ -849,13 +876,13 @@ public class Player extends Entity {
 			double progresso = Math.min(1.0, tempoTronco / (double) duracao);
 			if (pegando)
 				moverObjetoEmArco(troncoEmMovimento, objetoPegarX, objetoPegarY, troncoOmbroX(troncoEmMovimento),
-						troncoOmbroY(troncos.size(), troncoEmMovimento.getHeight()), progresso, 8);
+						troncoOmbroY(troncos.size(), alturaApoioNoOmbro(troncoEmMovimento)), progresso, 8);
 			else {
 				Rectangle contato = new Rectangle(troncoEmMovimento.getHitbox());
 				moverObjetoEmArco(troncoEmMovimento, objetoColocarInicioX, objetoColocarInicioY, objetoColocarFinalX,
 						objetoColocarFinalY, progresso, 0);
 				Scene cena = Game.sceneManager == null ? null : Game.sceneManager.getCurrentScene();
-				construcao.Longarina longarina = cena == null ? null
+				construcao.Longarina longarina = cena == null || !objetos.PilhaMadeira.aceita(troncoEmMovimento) ? null
 						: cena.encontrarLongarinaTocada(contato.union(troncoEmMovimento.getHitbox()));
 				if (longarina != null) {
 					if (!cena.guardarCargaEmColocacao(longarina, troncoEmMovimento)) {
@@ -871,6 +898,7 @@ public class Player extends Entity {
 			if (tempoTronco >= duracao) {
 				if (pegando) {
 					troncos.add(troncoEmMovimento);
+					mostrarColetaDeObjeto(troncoEmMovimento);
 				} else if (colocando && troncoEmMovimento != null) {
 					Audio.tocarColocarObjeto();
 				}
@@ -928,7 +956,7 @@ public class Player extends Entity {
 			Entity tronco = troncos.get(i);
 
 			tronco.setX(troncoOmbroX(tronco));
-			tronco.setY(troncoOmbroY(i, tronco.getHeight()));
+			tronco.setY(troncoOmbroY(i, alturaApoioNoOmbro(tronco)));
 			tronco.vy = 0;
 		}
 
@@ -1346,6 +1374,7 @@ public class Player extends Entity {
 
 	// REINICIA A ANIMAÇÃO AO ENTRAR EM UM CENÁRIO.
 	public void iniciarIdleAoEntrar() {
+		bombaEmUso = null;
 // NÃO CONSERVA O ESTADO DE ESCALADA AO TROCAR DE CENÁRIO.
 		bloquearReentradaEscada = false;
 		postura = Postura.EM_PE;
@@ -1660,9 +1689,34 @@ public class Player extends Entity {
 				segurando = true;
 
 				atualizarPosicaoObjeto();
+				if (objetoSegurando instanceof objetos.Objeto objeto) mostrarColetaDeObjeto(objeto);
 
 			}
 		}
+	}
+
+	private void mostrarColetaDeObjeto(objetos.Objeto objeto) {
+		String nome = switch (objeto) {
+			case ArvoreQuadrada tronco -> "TRONCO GRANDE";
+			case objetos.PecaMadeira peca -> peca.getTipo().getNome();
+			case objetos.Pedra pedra -> switch (pedra.getVeio()) {
+				case COMUM -> "PEDRA";
+				case FERRO -> "PEDRA DE FERRO";
+				case COBRE -> "PEDRA DE COBRE";
+			};
+			case objetos.Balde balde -> balde.getNome();
+			case objetos.Caixa caixa -> "CAIXA";
+			case construcao.Escada escada -> "ESCADA";
+			case null, default -> null;
+		};
+		if (nome == null) return;
+		BufferedImage icone = switch (objeto) {
+			case objetos.PecaMadeira peca -> peca.getTipo().getSprite();
+			case construcao.Escada escada -> TipoItem.ESCADA.getSprite();
+			case objetos.Pedra pedra when pedra.getVeio() == objetos.Pedra.Veio.COMUM -> TipoItem.PEDRA.getSprite();
+			default -> objeto.getImagemDoObjeto();
+		};
+		Game.avisoColeta.mostrarCarga(nome, icone);
 	}
 
 	// METODO ESTA USANDO FERRAMENTA
@@ -1780,7 +1834,7 @@ public class Player extends Entity {
 		}
 
 		for (int i = troncos.size() - 1; i >= 0 && retirados.size() < quantidade; i--) {
-			if (troncos.get(i) instanceof ArvoreQuadrada bruto) {
+			if (troncos.get(i) instanceof ArvoreQuadrada bruto && bruto.podeCarregar()) {
 				retirados.add(bruto);
 				troncos.remove(i);
 			}
@@ -1930,9 +1984,15 @@ public class Player extends Entity {
 
 		Entity objeto = (Entity) objetoSegurando;
 		objeto.setX(limitarXObjeto(objeto, objeto.getX()));
-		if (objeto instanceof objetos.Objeto carga)
+		if (objeto instanceof objetos.Objeto carga) {
+			Scene cena = Game.sceneManager.getCurrentScene();
+			Rectangle corpo = carga.getHitbox();
+			if (!(carga instanceof objetos.Balde balde) || !cena.posicionarBaldeSobBomba(balde, this)) {
+				Integer entrada = cena.alturaEntradaTriturador(corpo, (int) getHitbox().getMaxY(), carga);
+				if (entrada != null) carga.setY(carga.getY() + entrada - (int) corpo.getMaxY() + 1);
+			}
 			carga.iniciarQuedaSolto();
-		else
+		} else
 			objeto.vy = 0;
 		// A queda passa imediatamente à física do cenário; a animação move somente os
 		// braços.
@@ -2214,6 +2274,11 @@ public class Player extends Entity {
 
 	// UPDATE
 	public void tick() {
+		if (estaBombeando()) {
+			movimentacao = 0;
+			return;
+		}
+		bombaEmUso = null;
 		if (tempoCombo > 0) tempoCombo--;
 		if (intervaloVertical > 0) {
 			intervaloVertical--;
@@ -2434,6 +2499,11 @@ public class Player extends Entity {
 
 	private int limitarXObjeto(Entity objeto, int destinoX) {
 		int larguraCenario = Game.sceneManager.getCurrentScene().getLarguraCenario();
+		if (objeto instanceof ArvoreQuadrada arvore && arvore.estaInteiraCaida()) {
+			Rectangle arte = arvore.getAreaAtaque();
+			int offset = arte.x - arvore.getX();
+			return Math.max(-offset, Math.min(destinoX, larguraCenario - arte.width - offset));
+		}
 
 		int limiteDireito = Math.max(0, larguraCenario - objeto.getLarguraVisual());
 
@@ -2475,6 +2545,8 @@ public class Player extends Entity {
 
 	@Override
 	public void render(Graphics g) {
+		var bomba = bombaEmUso;
+		if (bomba != null && bomba.desenharJogador(g)) return;
 		java.awt.Graphics2D desenho = criarDesenhoPreciso(g);
 		try {
 			renderCorpo(desenho);

@@ -16,7 +16,7 @@ public class BarroteGrandeCheck extends MenusPrioridadeCheck {
             SerraCircular serra=new SerraCircular(300,200);
             campo(SerraCircular.class,"estado").set(serra,SerraCircular.Estado.PRONTA);cena.adicionarSerraCircular(serra);
             BackpackGrid mochila=Game.inventoryMenu.getInventory().getCursor().getMochila();mochila.setItem(0,new ItemStack(TipoItem.MADEIRA,2));
-            MenuSerraCircular menu=new MenuSerraCircular(Game.inventoryMenu.getInventory());menu.abrir(cena,serra,null);
+            MenuSerraCircular menu=new MenuSerraCircular(Game.inventoryMenu);menu.abrir(cena,serra,null);
             menu.mover(0,1);imagem("serra-seta-tronco",menu::render);
             menu.mover(1,0);menu.mover(1,0);menu.mover(1,0);
             check(inteiro(menu,"corteSelecionado")==6,"Barrote grande ausente");

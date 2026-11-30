@@ -555,7 +555,7 @@ public class Hotbar {
 			g.drawImage(imagem, imagemX, imagemY, null);
 
 			if (pilha.getMetaEstudo() > 0)
-				Experiencia.desenharProgressoLivro(g, pilha, slotX + 6, y + 26, 20);
+				Experiencia.desenharProgressoLivro(g, pilha, imagemX, imagemY + imagem.getHeight() + 1, imagem.getWidth());
 			else
 				graficos.NumerosPixel.desenharQuantidade(g, pilha.getQuantidade(), slotX + 29, y + 30);
 		}

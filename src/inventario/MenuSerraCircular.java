@@ -39,7 +39,7 @@ public final class MenuSerraCircular {
     private final BufferedImage troncoGrande = new Spritsheet("/res/arvores/arvores_anin.png")
             .getSprite(32 + 20 * 160 + 66, 96, 43, 16);
     private Scene cena;
-    private SerraCircular serra;
+    private volatile SerraCircular serra;
     private Longarina longarina;
     private Area area;
     private int mochilaSelecionada, tipoSelecionado, corteSelecionado, botaoSelecionado;
@@ -51,18 +51,18 @@ public final class MenuSerraCircular {
 
     public void abrir(Scene cena, SerraCircular serra, Longarina longarina) {
         this.cena = cena;
-        this.serra = serra;
         this.longarina = longarina;
-        area = serra.motorOperacional() ? Area.ENTRADA_PEQUENA : Area.MOTOR;
-        tipoSelecionado = 1;
+        area = serra.motorOperacional() && !dono.temItemNoCursor() ? Area.ENTRADA : Area.MOTOR;
+        tipoSelecionado = 0;
         mochilaSelecionada = corteSelecionado = botaoSelecionado = 0;
         origemArrasto = null;
         ponteiro = null;
         aviso = "";
         Arrays.fill(quantidades, 0);
+        this.serra = serra;
     }
 
-    public void fechar() { cena = null; serra = null; longarina = null; }
+    public void fechar() { serra = null; }
     public boolean estaAberto() { return serra != null; }
 
     private int x() { return (Game.CANVASWIDTH - LARGURA) / 2; }
@@ -238,7 +238,6 @@ public final class MenuSerraCircular {
             if (serra.getMotorInstalado() == null) aviso = "Pegue um motor da mochila ou da hotbar.";
             else if (serra.retirarMotor(dono.getHotbar())) {
                 aviso = queimado ? "Motor queimado descartado." : "Motor guardado na hotbar ou na mochila.";
-                Audio.tocarConfirmar();
             } else aviso = "Libere espaço para guardar o motor.";
             return;
         }
@@ -246,7 +245,6 @@ public final class MenuSerraCircular {
         else if (cena.estaNaChuva(serra.getHitbox())) aviso = "Não dá para instalar o motor com a serra na chuva.";
         else if (dono.instalarMotorComCursor(serra, false)) {
             aviso = "Motor instalado.";
-            Audio.tocarConfirmar();
         } else aviso = "Motor igual ou sem espaço para guardar o anterior.";
     }
 
@@ -342,7 +340,8 @@ public final class MenuSerraCircular {
     }
 
     public void render(Graphics g) {
-        if (!estaAberto()) return;
+        SerraCircular serra = this.serra;
+        if (serra == null) return;
         Graphics desenho = g.create();
         try {
             desenho.translate(x(), y());
@@ -422,10 +421,12 @@ public final class MenuSerraCircular {
                 case HOTBAR -> dono.getHotbar().getItem(dono.getHotbar().getIndice());
                 default -> null;
             };
-            if (destacado != null) {
-                InventoryMenu.desenharDescricaoItem(desenho, destacado, destacado.getTipo().getDescricao(), 16, 296);
+            if (!aviso.isEmpty()) {
+                desenho.drawString(aviso, 16, 313);
+            } else if (destacado != null) {
+                InventoryMenu.desenharDescricaoItem(desenho, destacado.getTipo(), destacado.getTipo().getDescricao(), 16, 292);
             } else if (area == Area.MOTOR && motor != null) {
-                InventoryMenu.desenharDescricaoItem(desenho, motor, 1, motor.getDescricao(), 16, 296);
+                InventoryMenu.desenharDescricaoItem(desenho, motor, motor.getDescricao(), 16, 292);
             } else if (area == Area.CORTES) {
                 desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
                 desenho.drawString(nomeCorte(CORTES[tipoSelecionado][corteSelecionado]), 16, 305);

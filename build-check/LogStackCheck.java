@@ -11,8 +11,8 @@ import java.io.File;
 
 class LogStackCheck {
     static void check(boolean b,String s){if(!b)throw new AssertionError(s);}
-    static arvoreQuadrada log(int x) {
-        var a=new arvoreQuadrada(x,61,160,112,null);
+    static ArvoreQuadrada log(int x) {
+        var a=new ArvoreQuadrada(x,61,160,112,null);
         var m=new ItemStack(TipoItem.MACHADO,1);
         for(int i=0;i<5;i++)a.receberGolpe(m);
         for(int i=0;i<110;i++)a.tick();
@@ -25,7 +25,7 @@ class LogStackCheck {
         Game.sprite=new Spritsheet("/res/Spritesheetudo1.0.png");
         Player p=new Player(220,221,16,32,null);Hotbar h=new Hotbar();p.setHotbar(h);
         PraiaCoqueiral cena=new PraiaCoqueiral(p,h);cena.objetos.clear();
-        var logs=new arvoreQuadrada[]{log(80),log(180),log(280),log(380)};
+        var logs=new ArvoreQuadrada[]{log(80),log(180),log(280),log(380)};
         for(var a:logs)cena.objetos.add(a);
         int ultimoDeslocamento=100;
         for(int i=0;i<3;i++) {

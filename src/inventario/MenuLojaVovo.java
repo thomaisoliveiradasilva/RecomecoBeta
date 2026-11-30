@@ -41,7 +41,7 @@ final class MenuLojaVovo {
     }
 
     private List<TipoItem> itens() {
-        if (!vendendo) return LIVROS;
+        if (!vendendo) return LIVROS.stream().filter(inventario.getExperiencia()::podeLerLivro).toList();
         return Arrays.stream(TipoItem.values()).filter(tipo -> inventario.contarItensParaVenda(tipo) > 0).toList();
     }
 
@@ -188,7 +188,7 @@ final class MenuLojaVovo {
                     exemplarSelecionado = exemplar;
                     if (!focoAbas) MenuMissoes.desenharSeta(desenho, linha.x + 5, centroY);
                 }
-                MenuMissoes.desenharImagem(desenho, InventoryMenu.spriteInventario(tipo), linha.x + 17, centroY - 10, 21, 20);
+                MenuMissoes.desenharImagem(desenho, tipo.getSprite(), linha.x + 17, centroY - 10, 21, 20);
                 desenho.setColor(MenuMissoes.OURO);
                 desenharNome(desenho, tipo.getNome(), linha.x + 42, linha.y + 13, 101);
                 desenho.setFont(FONTE_ITEM);
@@ -206,7 +206,7 @@ final class MenuLojaVovo {
             if (!lista.isEmpty()) {
                 TipoItem tipo = lista.get(selecao);
                 if (tipo.getNivelLivroMarceneiro() > 0) {
-                    SpritePixel.desenhar(desenho, InventoryMenu.spriteInventario(tipo), 457, 71, null);
+                    SpritePixel.desenhar(desenho, tipo.getSprite(), 457, 71, null);
                 } else {
                     MenuMissoes.desenharImagem(desenho, tipo.getSprite(), 410, 51, 126, 72);
                 }
@@ -218,7 +218,8 @@ final class MenuLojaVovo {
                     desenho.drawString("Total  " + Economia.formatarMoedas(quantidade * tipo.getValorVenda()), 410, 187);
                     desenho.drawString("U ou Y muda a quantidade", 410, 209);
                 } else {
-                    desenho.drawString("Volume " + tipo.getNivelLivroMarceneiro(), 410, 148);
+                    desenho.drawString(tipo.ehLivroSecretoMarceneiro() ? "Edição secreta"
+                            : "Volume " + tipo.getNivelLivroMarceneiro(), 410, 148);
                     desenho.drawString(exemplarSelecionado ? "Você já tem este volume."
                             : "Preço  " + tipo.getPrecoCompraLivro() + " moedas", 410, 170);
                 }
@@ -234,7 +235,7 @@ final class MenuLojaVovo {
                     : "Setas: mover   ↓ na última linha: abas   K / B sair";
             if (!focoAbas && !lista.isEmpty() && aviso.isEmpty()) {
                 TipoItem destacado = lista.get(selecao);
-                InventoryMenu.desenharDescricaoItem(desenho, destacado, 0, destacado.getDescricao(), 18, 296);
+                InventoryMenu.desenharDescricaoItem(desenho, destacado, destacado.getDescricao(), 18, 292);
             } else desenho.drawString(aviso.isEmpty() ? ajuda : aviso, 18, 313);
         } finally {
             desenho.dispose();

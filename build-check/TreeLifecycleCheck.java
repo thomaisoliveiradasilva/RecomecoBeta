@@ -3,7 +3,7 @@ import graficos.Spritsheet;
 import inventario.*;
 import items.*;
 import objetos.*;
-import objetos.arvores.arvoreQuadrada;
+import objetos.arvores.ArvoreQuadrada;
 import world.*;
 import main.Game;
 import java.util.*;
@@ -16,12 +16,12 @@ class TreeLifecycleCheck {
     static void golpe(Player p, PraiaCoqueiral c) {
         p.iniciarUsoFerramenta(); for(int i=0;i<20;i++) c.tick();
     }
-    static BufferedImage desenhar(arvoreQuadrada a) {
+    static BufferedImage desenhar(ArvoreQuadrada a) {
         BufferedImage img=new BufferedImage(400,300,BufferedImage.TYPE_INT_ARGB);
         var g=img.createGraphics();a.render(g);g.dispose();return img;
     }
     static void verificarTremor() {
-        arvoreQuadrada a=new arvoreQuadrada(0,0,160,112,null);
+        ArvoreQuadrada a=new ArvoreQuadrada(0,0,160,112,null);
         ItemStack machado=new ItemStack(TipoItem.MACHADO,1);
         for(int fase=0;fase<2;fase++) {
             BufferedImage antes=desenhar(a);
@@ -47,18 +47,18 @@ class TreeLifecycleCheck {
         Player p=new Player(140,221,16,32,null);
         Hotbar h=new Hotbar(); p.setHotbar(h); h.setItem(0,new ItemStack(TipoItem.MACHADO,1));
         PraiaCoqueiral c=new PraiaCoqueiral(p,h);
-        check(c.objetos.stream().filter(o -> o instanceof arvoreQuadrada).count()==10,"Arvores");
+        check(c.objetos.stream().filter(o -> o instanceof ArvoreQuadrada).count()==10,"Arvores");
         check(c.objetos.stream().filter(o -> o instanceof Pedra).count()==20,"Pedras");
-        arvoreQuadrada a=(arvoreQuadrada)c.objetos.get(0);
+        ArvoreQuadrada a=(ArvoreQuadrada)c.objetos.get(0);
         check(!a.receberGolpe(new ItemStack(TipoItem.PICARRETA,1)),"Picareta cortou arvore");
         BufferedImage preview=new BufferedImage(960,320,BufferedImage.TYPE_INT_RGB);
         var g=preview.createGraphics(); g.setColor(new java.awt.Color(80,110,135));g.fillRect(0,0,960,320);
         a.render(g);
         for(int i=0;i<5;i++) golpe(p,c);
-        check(a.getEstado()==arvoreQuadrada.Estado.CAINDO,"Nao caiu");
+        check(a.getEstado()==ArvoreQuadrada.Estado.CAINDO,"Nao caiu");
         check(!a.podeCarregar(),"Carregavel durante queda");
         for(int i=0;i<110;i++) c.tick();
-        check(a.getEstado()==arvoreQuadrada.Estado.NO_CHAO,"Nao terminou queda");
+        check(a.getEstado()==ArvoreQuadrada.Estado.NO_CHAO,"Nao terminou queda");
         var cell=g.create();cell.translate(320,0);a.render(cell);cell.dispose();
         var field=Scene.class.getDeclaredField("coletorItens"); field.setAccessible(true);
         var coletor=(ColetorItens)field.get(c);
@@ -68,11 +68,11 @@ class TreeLifecycleCheck {
         p.setX(176);
         for(int i=0;i<4;i++) {
             golpe(p,c);
-            check(a.getEstado()==arvoreQuadrada.Estado.NO_CHAO,"Separacao antes do quinto golpe");
+            check(a.getEstado()==ArvoreQuadrada.Estado.NO_CHAO,"Separacao antes do quinto golpe");
             check(itens.isEmpty(),"Drop antes do quinto golpe");
         }
         golpe(p,c);
-        check(a.getEstado()==arvoreQuadrada.Estado.SEPARANDO,"Quinto golpe nao iniciou separacao");
+        check(a.getEstado()==ArvoreQuadrada.Estado.SEPARANDO,"Quinto golpe nao iniciou separacao");
         check(!a.podeCarregar() && itens.isEmpty(),"Recursos liberados durante animacao");
         check(!a.receberGolpe(new ItemStack(TipoItem.MACHADO,1)),"Golpe interrompeu separacao");
         for(int i=0;i<20;i++)c.tick();

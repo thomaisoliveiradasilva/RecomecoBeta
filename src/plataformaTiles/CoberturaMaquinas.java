@@ -1,5 +1,6 @@
 package plataformaTiles;
 
+import java.awt.Font;
 import java.awt.Graphics;
 import java.awt.Rectangle;
 import java.awt.geom.Path2D;
@@ -19,7 +20,7 @@ import world.Scene;
 
 public final class CoberturaMaquinas extends PlataformaTiles {
     public static final int RECEITA_CONSTRUTOR = 14;
-    public static final int LINHAS_NECESSARIAS = 16;
+    public static final int LINHAS_NECESSARIAS = 6;
     public static final int GOLPES_NECESSARIOS = 10;
 
     private static final BufferedImage IMAGEM = new Spritsheet("/res/COSTRUÇAO/CASAS/cuberta.png").spritsheet;
@@ -123,6 +124,7 @@ public final class CoberturaMaquinas extends PlataformaTiles {
     @Override public boolean receberGolpe(ItemStack ferramenta) {
         if (!podeReceberGolpe(ferramenta)) return false;
         golpesRecebidos++;
+        iniciarTremor();
         Audio.tocarImpactoFerramenta(TipoItem.MARRETA);
         if (estaPronta()) Audio.tocarConstrucaoConcluida();
         return true;
@@ -130,11 +132,21 @@ public final class CoberturaMaquinas extends PlataformaTiles {
 
     @Override public void renderIndicador(Graphics g) {
         if (estaPronta()) return;
-        if (temTodosMateriais()) {
-            desenharProgresso(g, TipoItem.MARRETA, golpesRecebidos, GOLPES_NECESSARIOS, getX());
-            return;
+        Graphics indicador = g.create();
+        try {
+            boolean martelando = temTodosMateriais();
+            BufferedImage icone = (martelando ? TipoItem.MARRETA : TipoItem.LINHA).getSprite();
+            int largura = martelando ? 16 : icone.getWidth();
+            int altura = martelando ? 16 : icone.getHeight();
+            int recebido = martelando ? golpesRecebidos : getMateriaisInvestidos();
+            int total = martelando ? GOLPES_NECESSARIOS : LINHAS_NECESSARIAS;
+            indicador.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
+            int larguraTexto = indicador.getFontMetrics().stringWidth(recebido + "/" + total);
+            int x = getX() + (getWidth() - largura - larguraTexto) / 2;
+            desenharProgresso(indicador, icone, largura, altura, recebido, total, x);
+        } finally {
+            indicador.dispose();
         }
-        super.renderIndicador(g);
     }
 
     @Override public TipoItem getFerramentaDesmontagem() {
@@ -150,10 +162,16 @@ public final class CoberturaMaquinas extends PlataformaTiles {
 
     @Override protected int restaurarMaterialPrincipal(DadosSave dados, String chave) {
         String material = dados.texto(chave + ".materialConstrucao");
-        if (TipoItem.TABUA.name().equals(material)) return dados.intervalo(chave + ".linhasRecebidas", 0, 6);
+        if (TipoItem.TABUA.name().equals(material)) {
+            return dados.intervalo(chave + ".linhasRecebidas", 0, LINHAS_NECESSARIAS);
+        }
         if (TipoItem.BARROTE_GRANDE.name().equals(material)) {
-            return dados.intervalo(chave + ".linhasRecebidas", 0, 10)
-                    + dados.intervalo(chave + ".materiaisRecebidos", 0, 6);
+            int linhas = dados.intervalo(chave + ".linhasRecebidas", 0, 10);
+            int barrotes = dados.intervalo(chave + ".materiaisRecebidos", 0, 6);
+            return Math.min(LINHAS_NECESSARIAS, linhas + barrotes);
+        }
+        if (TipoItem.LINHA.name().equals(material)) {
+            return Math.min(LINHAS_NECESSARIAS, dados.intervalo(chave + ".materiaisRecebidos", 0, 16));
         }
         return super.restaurarMaterialPrincipal(dados, chave);
     }
@@ -166,7 +184,7 @@ public final class CoberturaMaquinas extends PlataformaTiles {
         super.carregarEstado(dados, chave, cena, contexto);
         if (receitaAnterior(dados, chave)) {
             tabuasAntigas = dados.intervalo(chave + ".materiaisRecebidos", 0, 10);
-            concluidaNaReceitaAnterior = tabuasAntigas == 10 && getMateriaisInvestidos() == 6;
+            concluidaNaReceitaAnterior = tabuasAntigas == 10 && temTodosMateriais();
             return;
         }
         golpesRecebidos = dados.intervalo(chave + ".golpesRecebidos", 0, temTodosMateriais() ? GOLPES_NECESSARIOS : 0);

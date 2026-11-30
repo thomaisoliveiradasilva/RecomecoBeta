@@ -2,13 +2,13 @@ package inventario;
 
 public enum InventoryCategory {
 
-	MOCHILA("MOCHILA"),
-	CONTRUIR("CONSTRUÇÃO"),
-	ESTUDOS("LIVROS"),
-	CRIAR("TODOS OS ITENS"),
-	MELHORAR("ITENS ESTUDADOS"),
-	MISSOES("MISSÕES"),
-	OPCAO("SAVE");
+	MOCHILA("Mochila"),
+	CONTRUIR("Construção"),
+	ESTUDOS("Ler e Estudar"),
+	CRIAR("Itens"),
+	MELHORAR("Profissões"),
+	MISSOES("Missões"),
+	OPCAO("Opções");
 	
 	private final String nome;
 	

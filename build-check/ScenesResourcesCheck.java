@@ -17,14 +17,14 @@ class ScenesResourcesCheck {
             Hotbar h=new Hotbar();p.setHotbar(h);
             SceneRecursos c=n==0?new PraiaCoqueiral(p,h):n==1?new PraiaPequena(p,h):new PontaDePedra(p,h);
             int arvores=n==0?10:6;
-            check(c.objetos.stream().filter(o -> o instanceof arvoreQuadrada).count()==arvores,"Arvores");
+            check(c.objetos.stream().filter(o -> o instanceof ArvoreQuadrada).count()==arvores,"Arvores");
             check(c.objetos.stream().filter(o -> o instanceof Pedra).count()==arvores*2,"Pedras");
             for(Objeto o:c.objetos)check(o.getHitbox().getMaxX()<c.getLarguraCenario() && o.getHitbox().getMaxY()==chao,"Posicao");
             h.setItem(0,new ItemStack(TipoItem.MACHADO,1));
-            arvoreQuadrada a=(arvoreQuadrada)c.objetos.get(0);
+            ArvoreQuadrada a=(ArvoreQuadrada)c.objetos.get(0);
             for(int g=0;g<5;g++){p.iniciarUsoFerramenta();for(int t=0;t<20;t++)c.tick();}
             for(int t=0;t<90;t++)c.tick();
-            check(a.getEstado()==arvoreQuadrada.Estado.NO_CHAO,"Queda");
+            check(a.getEstado()==ArvoreQuadrada.Estado.NO_CHAO,"Queda");
             check(c.objetos.stream().filter(o -> o instanceof Toco).count()==1,"Toco");
             p.setX(294);h.setItem(0,new ItemStack(TipoItem.MARRETA,1));
             for(int g=0;g<3;g++){p.iniciarUsoFerramenta();for(int t=0;t<20;t++)c.tick();}

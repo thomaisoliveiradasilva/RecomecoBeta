@@ -254,6 +254,9 @@ public class ColetorItens {
         if (alturaProjeto == null) {
             alturaProjeto = cenaAtual.encontrarAlturaEntregaPlataformaTile(pilha.getTipo(), x, item.getWidth(), pes);
         }
+		if (alturaProjeto == null) {
+			alturaProjeto = cenaAtual.alturaEntradaTriturador(new Rectangle(x, 0, item.getWidth(), item.getHeight()), pes, null);
+		}
 
 		// SEM PROJETO OU CHÃO VÁLIDO, MANTÉM O ITEM NA HOTBAR.
 		if (alturaProjeto == null && apoio == null) {
@@ -468,6 +471,19 @@ public class ColetorItens {
 		itens.add(item);
 	}
 
+	public List<ItemStack> triturarDescartes(construcao.Triturador triturador) {
+		List<ItemStack> produtos = new java.util.ArrayList<>();
+		var iterator = itens.iterator();
+		while (iterator.hasNext()) {
+			ItemColetavel item = iterator.next();
+			if (item == itemEmColeta || coletasRapidas.contains(item) || !item.foiDescartadoPeloJogador()
+					|| item.estaEmLancamento() || !triturador.naEntrada(item.getHitbox())) continue;
+			produtos.add(triturador.triturar(item.getTipo(), item.getQuantidade()));
+			iterator.remove();
+		}
+		return produtos;
+	}
+
 	public boolean recuperarBarroteLegado(objetos.Objeto objeto, int x, int y) {
 		if (!(objeto instanceof objetos.PecaMadeira peca) || peca.getTipo() != TipoItem.BARROTE_GRANDE) return false;
 		adicionar(new ItemColetavel(x, y, TipoItem.BARROTE_GRANDE));
@@ -478,12 +494,12 @@ public class ColetorItens {
 		return itens.stream().anyMatch(item -> item.getTipo() == tipo);
 	}
 
-	public void converterPecasMadeira(java.util.function.Consumer<ItemColetavel> destino) {
+	public void converterObjetosFisicos(java.util.function.Consumer<ItemColetavel> destino) {
 		java.util.Iterator<ItemColetavel> iterador = itens.iterator();
 		while (iterador.hasNext()) {
 			ItemColetavel item = iterador.next();
 			if (item != itemEmColeta && !item.estaEmLancamento()
-					&& objetos.PecaMadeira.aceita(item.getTipo())) {
+					&& (objetos.PecaMadeira.aceita(item.getTipo()) || objetos.Balde.ehBaldeVazio(item.getTipo()))) {
 				destino.accept(item);
 				iterador.remove();
 			}

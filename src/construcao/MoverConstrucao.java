@@ -17,9 +17,6 @@ public abstract class MoverConstrucao extends Objeto {
 	private boolean marcadoParaDesmontar;
 	private int golpesDesmontagem;
 
-	private static final BufferedImage ICONE_DESMONTAR = new graficos.Spritsheet("/res/menus/inventario.png")
-			.getSprite(1088, 288, 16, 16);
-
 	public void marcarParaDesmontar() {
 		if (marcadoParaDesmontar) {
 			return;
@@ -115,7 +112,7 @@ public abstract class MoverConstrucao extends Objeto {
 			desenho.setColor(java.awt.Color.WHITE);
 			desenho.drawString(restantes + "/" + getTotalGolpesDesmontagem(), ix + 26, iy + 20);
 			// Símbolo de desmontar à direita da quantidade.
-			desenho.drawImage(ICONE_DESMONTAR, ix + largura - 22, iy + (altura - 16) / 2, 16, 16, null);
+			desenho.drawImage(EditorBau.SELETOR_DESMONTAR, ix + largura - 22, iy + (altura - 16) / 2, 16, 16, null);
 
 		} finally {
 			desenho.dispose();

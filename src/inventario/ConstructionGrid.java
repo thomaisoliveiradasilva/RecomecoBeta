@@ -26,6 +26,10 @@ public class ConstructionGrid {
 	static final int SLOT_LAMPIAO = 17;
 	static final int SLOT_MOTOR_REFORCADO = 18;
 	static final int SLOT_MOTOR_INDUSTRIAL = 19;
+	static final int SLOT_BALDE_MADEIRA = 23;
+	static final int SLOT_BALDE_METAL = 24;
+	static final int MADEIRA_POR_BALDE = 3;
+	static final int FERRO_POR_BALDE = 2;
 
 	private final BufferedImage[] icones = new BufferedImage[TOTAL_SLOTS];
 
@@ -98,6 +102,24 @@ public class ConstructionGrid {
 		definir(SLOT_LAMPIAO, -1, "Lampião", TipoItem.LAMPIAO.getSprite(), TipoItem.LAMPIAO.getSprite(),
 				new ItemStack(TipoItem.MADEIRA_FINA, objetos.Lampiao.GRAVETOS),
 				new ItemStack(TipoItem.MINERIO_COBRE, objetos.Lampiao.MINERIOS_COBRE));
+		definirTriturador(20, false);
+		definirTriturador(21, true);
+		BufferedImage bomba = plataformaTiles.BombaDagua.getPrevia();
+		definir(22, plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR, "Bomba d’água manual",
+				miniatura(bomba, 16), bomba, new ItemStack(TipoItem.BARRA_FERRO, plataformaTiles.BombaDagua.BARRAS_NECESSARIAS));
+		BufferedImage balde = objetos.Balde.getIcone();
+		definir(SLOT_BALDE_MADEIRA, -1, "Balde de madeira", balde, balde,
+				new ItemStack(TipoItem.MADEIRA, MADEIRA_POR_BALDE));
+		definir(SLOT_BALDE_METAL, -1, "Balde de metal", balde, balde,
+				new ItemStack(TipoItem.BARRA_FERRO, FERRO_POR_BALDE));
+	}
+
+	private void definirTriturador(int slot, boolean grande) {
+		int id = grande ? construcao.Triturador.RECEITA_GRANDE : construcao.Triturador.RECEITA_PEQUENO;
+		var arte = construcao.Triturador.getArte();
+		definir(slot, id, grande ? "Triturador grande" : "Triturador pequeno", miniatura(arte, 16), arte,
+				construcao.Triturador.materiais(grande).stream()
+						.map(material -> new ItemStack(material.tipo(), material.quantidade())).toArray(ItemStack[]::new));
 	}
 
 	private void definirMotor(int slot, TipoItem tipo, String nome, int ferro, int cobre) {
@@ -115,8 +137,9 @@ public class ConstructionGrid {
 		definir(inicio + 0, 0, "Baú", ITENS.getSprite(128, 48, 16, 16), construcao.Bau.getPrevia(),
 				new ItemStack(TipoItem.MADEIRA_FINA, construcao.Bau.MATERIAL_NECESSARIO));
 
-		definir(inicio + 1, 1, "Longarina", ITENS.getSprite(96, 48, 16, 16), construcao.Longarina.getPrevia(),
-				new ItemStack(TipoItem.MADEIRA, construcao.Longarina.MATERIAL_NECESSARIO));
+		definir(inicio + 1, construcao.Longarina.RECEITA_CONSTRUTOR, "Longarina", ITENS.getSprite(96, 48, 16, 16), construcao.Longarina.getPrevia(),
+				new ItemStack(TipoItem.LINHA, construcao.Longarina.LINHAS_NECESSARIAS),
+				new ItemStack(TipoItem.TABUA, construcao.Longarina.TABUAS_NECESSARIAS));
 
 		definir(inicio + 2, construcao.SerraCircular.RECEITA_CONSTRUTOR, "Serra circular",
 				ITENS.getSprite(112, 48, 16, 16), construcao.SerraCircular.getPrevia(),
@@ -125,8 +148,7 @@ public class ConstructionGrid {
 
 		definir(inicio + 3, 3, "Carroça", ITENS.getSprite(144, 48, 16, 16),
 				construcao.ProjetoCarroca.getPrevia(),
-				new ItemStack(TipoItem.MADEIRA_FINA, construcao.ProjetoCarroca.MADEIRAS_NECESSARIAS),
-				new ItemStack(TipoItem.MADEIRA, construcao.ProjetoCarroca.TRONCOS_NECESSARIOS));
+				new ItemStack(TipoItem.MADEIRA_FINA, construcao.ProjetoCarroca.MADEIRAS_NECESSARIAS));
 
 		definir(inicio + SLOT_ARMARIO_LIVROS, construcao.ArmarioLivros.RECEITA_CONSTRUTOR, "Armário de livros",
 				construcao.ArmarioLivros.getIcone(), construcao.ArmarioLivros.getPrevia(),

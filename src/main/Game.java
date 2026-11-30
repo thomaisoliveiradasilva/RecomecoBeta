@@ -245,7 +245,7 @@ public class Game extends Canvas {
 	private void configurarPixels(Graphics2D desenho) {
 		desenho.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
 		desenho.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_OFF);
-		desenho.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF);
+		desenho.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
 		desenho.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS, RenderingHints.VALUE_FRACTIONALMETRICS_OFF);
 	}
 
@@ -390,7 +390,7 @@ public class Game extends Canvas {
 				// Mantém o botão direito cancelando o editor.
 				if (evento.getButton() == java.awt.event.MouseEvent.BUTTON3) {
 
-					if (editorBau != null && editorBau.estaAtivo()) {
+					if (!inventoryMenu.estaAberto() && editorBau != null && editorBau.estaAtivo()) {
 
 						editorBau.cancelar();
 					}
@@ -408,14 +408,14 @@ public class Game extends Canvas {
 					return;
 				}
 
-				if (construtor != null && construtor.estaPosicionando()) {
+				if (!inventoryMenu.estaAberto() && construtor != null && construtor.estaPosicionando()) {
 					construtor.moverMouse(ponto.x, ponto.y);
 					keyboard.comandoMouse(true);
 					return;
 				}
 
 				// No editor, o clique confirma na posição do mouse.
-				if (editorBau != null && editorBau.estaAtivo()) {
+				if (!inventoryMenu.estaAberto() && editorBau != null && editorBau.estaAtivo()) {
 
 					editorBau.clicar(ponto.x, ponto.y);
 					return;
@@ -485,8 +485,8 @@ public class Game extends Canvas {
 					return;
 				}
 
-				if ((editorBau == null || !editorBau.estaAtivo())
-						&& (construtor == null || !construtor.estaPosicionando())) {
+				if (inventoryMenu.estaAberto() || ((editorBau == null || !editorBau.estaAtivo())
+						&& (construtor == null || !construtor.estaPosicionando()))) {
 					return;
 				}
 
@@ -575,6 +575,9 @@ public class Game extends Canvas {
 			return;
 		}
 
+		// A animação da chuva avança também enquanto a simulação do cenário está pausada.
+		cicloDiaNoite.atualizarAnimacaoChuva();
+
 		// ATUALIZA O EFEITO E CONGELA O CENÁRIO DURANTE A TROCA.
 		if (sceneManager.estaEmTransicao()) {
 			inventoryMenu.cancelarAnimacaoBau();
@@ -594,6 +597,7 @@ public class Game extends Canvas {
 		// O menu controla sua animação enquanto o mundo fica pausado.
 		if (estudoMesa.estaAtivo()) {
 			Audio.definirPausado(true);
+			atualizarChuva(sceneManager.getCurrentScene(), false);
 			return;
 		}
 
@@ -610,6 +614,7 @@ public class Game extends Canvas {
 		inventoryMenu.atualizarFabricacao();
 
 		if (pausado) {
+			inventoryMenu.atualizarFornalhaAberta();
 			atualizarChuva(sceneManager.getCurrentScene(), false);
 			return;
 		}
@@ -747,6 +752,7 @@ public class Game extends Canvas {
 			desenharMundo(editorBau::renderPrevia);
 			desenharCamada(g -> cicloDiaNoite.renderChuva(g, cena));
 			desenharMundo(cena::renderFagulhasNoExterior);
+			desenharCamada(editorBau::renderSeletor);
 
 			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo() && !(cena instanceof world.WorldMap)) {
 				desenharCamada(inventoryMenu::renderHotbarCenario);

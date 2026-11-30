@@ -270,6 +270,13 @@ public class ArvoreQuadrada extends Objeto {
 		return estado == Estado.TRONCO && madeirasExtraidas < MADEIRAS_POR_TRONCO;
 	}
 
+	public boolean estaInteiraCaida() {
+		return estado == Estado.NO_CHAO && larguraRestanteSprite == LARGURA_TRONCO_SPRITE;
+	}
+
+	public static int larguraDaArvore() { return (int) (FRAMES[0].getWidth() * Game.WORLD_SCALE); }
+	public static int alturaDaArvore() { return (int) (FRAMES[0].getHeight() * Game.WORLD_SCALE); }
+
 	@Override
 	public boolean estaDestruido() {
 		return estado == Estado.TRONCO && larguraRestanteSprite == 0;

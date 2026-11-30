@@ -101,6 +101,8 @@ public class ItemColetavel extends Entity {
 		return !descartadoPeloJogador;
 	}
 
+	public boolean foiDescartadoPeloJogador() { return descartadoPeloJogador; }
+
 	// LANÇA COM ALTURA E DURAÇÃO ESPECÍFICAS.
 	public void iniciarLancamento(int inicioX, int inicioY, int destinoX, int destinoY, int duracaoTicks,
 			double altura) {

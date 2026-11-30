@@ -5,12 +5,23 @@ Projeto Java com entrada em `src/main/Game.java` (classe `main.Game`).
 ## Executar no Eclipse
 
 1. Use **File > Import > General > Existing Projects into Workspace**.
-2. Selecione a pasta deste projeto, que contém `.project` e `.classpath`.
+2. Selecione a pasta que contém este README, `.project`, `.classpath` e `src`.
+   Se o Eclipse listar dois projetos, importe apenas `JogoDoCursoUdemy2`.
 3. Se necessário, configure um JDK 21 em **Window > Preferences > Java > Installed JREs**.
 4. Execute **Project > Clean** para recompilar.
 5. Abra `src/main/Game.java` e selecione **Run As > Java Application**.
 
 `src` contém o código e os recursos; `bin` recebe os arquivos compilados.
+
+## Executar no Windows sem Eclipse
+
+Com o JDK 21 no PATH, abra o PowerShell na pasta deste README e execute:
+
+```powershell
+$fontes = (Get-ChildItem src -Recurse -Filter *.java).FullName
+javac --release 21 -encoding UTF-8 -cp 'src/lib/*' -d bin $fontes
+if ($LASTEXITCODE -eq 0) { java -cp 'bin;src;src/lib/*' main.Game }
+```
 
 ## Motor e cenários
 

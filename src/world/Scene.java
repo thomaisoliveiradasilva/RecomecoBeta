@@ -15,6 +15,7 @@ import construcao.MoverConstrucao;
 import construcao.Longarina;
 import entidades.Entity;
 import plataformaTiles.CoberturaMaquinas;
+import plataformaTiles.BombaDagua;
 
 public abstract class Scene {
 	// Cenas sem troncos não mantêm o áudio de serragem ativo.
@@ -29,6 +30,25 @@ public abstract class Scene {
 	private final List<construcao.MesaFerreiro> mesasFerreiro = new ArrayList<>();
 
 	private final List<construcao.Fornalha> fornalhas = new ArrayList<>();
+	private final List<construcao.Triturador> trituradores = new ArrayList<>();
+
+	public void adicionarTriturador(construcao.Triturador triturador) {
+		trituradores.add(triturador);
+	}
+
+	public Integer alturaEntradaTriturador(Rectangle carga, int pes, objetos.Objeto objeto) {
+		construcao.Triturador melhor = null;
+		double distancia = Double.POSITIVE_INFINITY;
+		for (var triturador : trituradores) {
+			if ((objeto != null && !triturador.aceitaObjeto(objeto)) || !triturador.alcancaEntrada(carga, pes)) continue;
+			double atual = Math.abs(carga.getCenterX() - triturador.getHitbox().getCenterX());
+			if (atual < distancia) {
+				melhor = triturador;
+				distancia = atual;
+			}
+		}
+		return melhor == null ? null : melhor.getY();
+	}
 
 	public boolean abrirFornalhaEmContato(Player jogador, inventario.InventoryMenu menu) {
 
@@ -352,6 +372,49 @@ public abstract class Scene {
     }
     protected List<plataformaTiles.PlataformaTiles> getPlataformasTiles() { return plataformasTiles; }
 
+	public boolean acionarBombaDagua(Player jogador) {
+		if (!jogador.podeSentarParaEstudar()) return false;
+		for (var bloco : plataformasTiles) {
+			if (bloco instanceof BombaDagua bomba && bombaApoiadaNaTerra(bomba.getHitbox())
+					&& bomba.acionar(jogador)) return true;
+		}
+		return false;
+	}
+
+	public objetos.Balde encontrarBaldeAoAlcance(Player jogador) {
+		if (!jogador.podeSentarParaEstudar()) return null;
+		for (var objeto : getObjetosConstrucao()) {
+			if (objeto instanceof objetos.Balde balde && !balde.estaDestruido() && !balde.estaQuebrando()
+					&& jogador.podePegarObjeto(balde)) return balde;
+		}
+		return null;
+	}
+
+	public boolean posicionarBaldeSobBomba(objetos.Balde balde, Player jogador) {
+		Rectangle corpo = balde.getHitbox();
+		for (var bloco : plataformasTiles) {
+			if (!(bloco instanceof BombaDagua bomba) || !bomba.estaPronta() || bomba.estaDestruido()
+					|| bomba.estaQuebrando() || bomba.estaMarcadoParaDesmontar()
+					|| !bombaApoiadaNaTerra(bomba.getHitbox())) continue;
+			int piso = bomba.getY() + bomba.getHeight();
+			int bocal = bomba.getBocalX();
+			if (Math.abs(corpo.getCenterX() - bocal) > 12 * Game.WORLD_SCALE
+					|| Math.abs(jogador.getHitbox().getMaxY() - piso) > 4 * Game.WORLD_SCALE) continue;
+			balde.setX(balde.getX() + bocal - (int) corpo.getCenterX());
+			balde.setY(balde.getY() + piso - (int) corpo.getMaxY());
+			return true;
+		}
+		return false;
+	}
+
+	public int alturaSoloNatural(int x) {
+		return Integer.MAX_VALUE;
+	}
+
+	private boolean bombaApoiadaNaTerra(Rectangle area) {
+		return alturaSoloNatural(BombaDagua.xDaCaptacao(area.x)) == area.y + area.height;
+	}
+
     private final java.util.List<construcao.Escada> escadas = new java.util.ArrayList<>();
 
 	public void adicionarEscada(construcao.Escada escada) {
@@ -429,6 +492,7 @@ public abstract class Scene {
 	}
 
 	private boolean projetoInacabado(objetos.Objeto objeto) {
+		if (objeto instanceof construcao.Triturador triturador) return !triturador.estaPronta();
         if (objeto instanceof construcao.PortaInterior porta) return !porta.estaPronta();
         if (objeto instanceof plataformaTiles.PlataformaTiles bloco) return !bloco.estaPronta();
 
@@ -535,6 +599,13 @@ public abstract class Scene {
 	private List<inventario.ItemStack> materiaisDoProjeto(objetos.Objeto projeto) {
 
 		List<inventario.ItemStack> materiais = new ArrayList<>();
+		if (projeto instanceof construcao.Triturador triturador) {
+			for (var material : construcao.Triturador.materiais(triturador.ehGrande())) {
+				int recebido = material.quantidade() - triturador.getQuantidadeFaltante(material.tipo());
+				if (recebido > 0) materiais.add(new inventario.ItemStack(material.tipo(), recebido));
+			}
+			return materiais;
+		}
         if (projeto instanceof construcao.PortaInterior porta) {
             if (porta.getTroncosRecebidos() > 0) materiais.add(new inventario.ItemStack(items.TipoItem.MADEIRA,porta.getTroncosRecebidos()));
             if (porta instanceof construcao.Alcapao alcapao && alcapao.getGravetosNasEscadas() > 0)
@@ -570,9 +641,13 @@ public abstract class Scene {
 				if (bau.getMateriaisInvestidos() > 0)
 					materiais.add(new inventario.ItemStack(bau.getMaterial(), bau.getMateriaisInvestidos()));
 
-			} else if (projeto instanceof construcao.Longarina) {
-				adicionarMaterialInvestido(materiais, projeto, items.TipoItem.MADEIRA,
-						construcao.Longarina.MATERIAL_NECESSARIO);
+			} else if (projeto instanceof Longarina longarina) {
+				int linhas = Longarina.LINHAS_NECESSARIAS - longarina.getQuantidadeFaltante(items.TipoItem.LINHA);
+				int tabuas = Longarina.TABUAS_NECESSARIAS - longarina.getQuantidadeFaltante(items.TipoItem.TABUA);
+				if (linhas > 0) materiais.add(new inventario.ItemStack(items.TipoItem.LINHA, linhas));
+				if (tabuas > 0) materiais.add(new inventario.ItemStack(items.TipoItem.TABUA, tabuas));
+				if (longarina.getTroncosDaReceitaAnterior() > 0)
+					materiais.add(new inventario.ItemStack(items.TipoItem.MADEIRA, longarina.getTroncosDaReceitaAnterior()));
 
 			} else if (projeto instanceof construcao.SerraCircular) {
 				adicionarMaterialInvestido(materiais, projeto, items.TipoItem.MADEIRA,
@@ -581,9 +656,10 @@ public abstract class Scene {
 				adicionarMaterialInvestido(materiais, projeto, items.TipoItem.MADEIRA_FINA,
 						construcao.SerraCircular.MATERIAL_NECESSARIO);
 
-			} else if (projeto instanceof construcao.ProjetoCarroca) {
-				adicionarMaterialInvestido(materiais, projeto, items.TipoItem.MADEIRA,
-						construcao.ProjetoCarroca.TRONCOS_NECESSARIOS);
+			} else if (projeto instanceof construcao.ProjetoCarroca carroca) {
+				if (carroca.getTroncosDaReceitaAntiga() > 0) {
+					materiais.add(new inventario.ItemStack(items.TipoItem.MADEIRA, carroca.getTroncosDaReceitaAntiga()));
+				}
 
 				adicionarMaterialInvestido(materiais, projeto, items.TipoItem.MADEIRA_FINA,
 						construcao.ProjetoCarroca.MADEIRAS_NECESSARIAS);
@@ -651,7 +727,7 @@ public abstract class Scene {
 		boolean removido = portasInteriores.remove(projeto) || plataformasTiles.remove(projeto) || baus.remove(projeto) || longarinas.remove(projeto) || serras.remove(projeto)
 				|| projetosCarroca.remove(projeto) || casas.remove(projeto) || escadas.remove(projeto)
 				|| mesasEstudos.remove(projeto) || bancadasMarceneiro.remove(projeto) || mesasFerreiro.remove(projeto)
-				|| fornalhas.remove(projeto);
+				|| fornalhas.remove(projeto) || trituradores.remove(projeto);
 
 		if (!removido) {
 			return "Não foi possível remover esse projeto.";
@@ -787,11 +863,6 @@ public abstract class Scene {
 
 	public boolean colocarEscadaDaHotbar(Player jogador) {
 		if (!permiteConstrucao()) return false;
-		for (var porta : portasInteriores) {
-			if (porta instanceof construcao.Alcapao alcapao
-					&& jogador.getCorpoParaParede().intersects(alcapao.getHitbox())
-					&& alcapao.receberEscadaDaHotbar()) return true;
-		}
 		Rectangle destino = destinoEscadaPronta(jogador);
 		var escada = construcao.Escada.criarPronta(destino.x, destino.y);
 		if (!podeColocarEscadaPronta(escada, jogador, destino)) return false;
@@ -920,6 +991,7 @@ public abstract class Scene {
 		lista.addAll(bancadasMarceneiro);
 		lista.addAll(mesasFerreiro);
 		lista.addAll(fornalhas);
+		lista.addAll(trituradores);
 
 		return lista;
 	}
@@ -970,7 +1042,7 @@ public abstract class Scene {
 
 	private Rectangle encaixarLongarina(objetos.Objeto selecionada, Rectangle livre) {
 
-		if (selecionada instanceof CoberturaMaquinas) return livre;
+		if (selecionada instanceof CoberturaMaquinas || selecionada instanceof BombaDagua) return livre;
         boolean bloco = selecionada instanceof plataformaTiles.PlataformaTiles;
 		if (!bloco && !(selecionada instanceof construcao.Longarina) && !(selecionada instanceof construcao.Escada)) {
 			return livre;
@@ -983,7 +1055,8 @@ public abstract class Scene {
 		double menorDistancia = Double.MAX_VALUE;
 
 		for (MoverConstrucao outra : construcoesEdicao()) {
-            boolean mesmoTipo = bloco ? outra instanceof plataformaTiles.PlataformaTiles && !(outra instanceof CoberturaMaquinas)
+            boolean mesmoTipo = bloco ? outra instanceof plataformaTiles.PlataformaTiles
+					&& !(outra instanceof CoberturaMaquinas) && !(outra instanceof BombaDagua)
                     : selecionada instanceof construcao.Escada ? outra instanceof construcao.Escada
                     : outra instanceof construcao.Longarina;
 			if (outra == selecionada || !mesmoTipo || outra.estaDestruido()
@@ -1055,6 +1128,10 @@ public abstract class Scene {
 		int altura = corpo.height;
 
 		int px = limitarXConstrucao(mouseX - largura / 2, largura);
+		if (selecionada instanceof BombaDagua) {
+			int solo = alturaSoloNatural(BombaDagua.xDaCaptacao(px));
+			if (solo != Integer.MAX_VALUE) return new Rectangle(px, solo - altura, largura, altura);
+		}
 		if (selecionada instanceof construcao.Alcapao alcapao)
 			return apoiarAlcapao(alcapao, new Rectangle(px, mouseY - altura / 2, largura, altura));
 
@@ -1117,7 +1194,8 @@ public abstract class Scene {
 	}
 
 	public Rectangle destinoMovimentoConstrucao(MoverConstrucao selecionada, int mouseX, int mouseY) {
-		if (selecionada instanceof construcao.Alcapao) return destinoConstrucaoEdicao(selecionada, mouseX, mouseY);
+		if (selecionada instanceof construcao.Alcapao || selecionada instanceof BombaDagua)
+			return destinoConstrucaoEdicao(selecionada, mouseX, mouseY);
 		Rectangle corpo = selecionada.getHitbox();
 		int x = limitarXConstrucao(mouseX - corpo.width / 2, corpo.width);
 		int y = Math.max(getLimiteSuperiorConstrucao(),
@@ -1321,7 +1399,7 @@ public abstract class Scene {
 					|| objeto instanceof construcao.MesaEstudos || objeto instanceof construcao.MesaMarceneiro
 					|| objeto instanceof veiculos.Carroca || objeto instanceof construcao.MesaFerreiro
 					|| objeto instanceof construcao.Fornalha || objeto instanceof plataformaTiles.PlataformaTiles
-                    || objeto instanceof construcao.PortaInterior) {
+                    || objeto instanceof construcao.PortaInterior || objeto instanceof construcao.Triturador) {
 
 				lista.add(objeto);
 			}
@@ -1411,9 +1489,6 @@ public abstract class Scene {
 
 		// O projeto da carroça é substituído por uma Carroca pronta.
 		if (objeto instanceof veiculos.Carroca) {
-			devolucao.add(
-					new inventario.ItemStack(items.TipoItem.MADEIRA, construcao.ProjetoCarroca.TRONCOS_NECESSARIOS));
-
 			devolucao.add(new inventario.ItemStack(items.TipoItem.MADEIRA_FINA,
 					construcao.ProjetoCarroca.MADEIRAS_NECESSARIAS));
 		}
@@ -1454,7 +1529,7 @@ public abstract class Scene {
 				|| projetosCarroca.remove(objeto) || casas.remove(objeto) || escadas.remove(objeto)
 				|| mesasEstudos.remove(objeto) || bancadasMarceneiro.remove(objeto)
 				|| getObjetosConstrucao().remove(objeto) || getEntidadesConstrucao().remove(objeto)
-				|| mesasFerreiro.remove(objeto) || fornalhas.remove(objeto);
+				|| mesasFerreiro.remove(objeto) || fornalhas.remove(objeto) || trituradores.remove(objeto);
 
 		if (!removido) {
 			return "Esse objeto não está mais no cenário.";
@@ -1591,6 +1666,7 @@ public abstract class Scene {
 		}
 
 		if (ignorado instanceof CoberturaMaquinas cobertura) area = cobertura.areaTelhado(area.x, area.y);
+		if (ignorado instanceof BombaDagua && !bombaApoiadaNaTerra(area)) return false;
 
 		if (!permitirSobreporJogador && area.intersects(jogador.getHitbox())) {
 
@@ -1828,19 +1904,6 @@ public abstract class Scene {
 		return jogador.getHitbox().intersects(porta.getHitbox());
 	}
 
-	protected boolean entregarEscadaAoAlcapao(Player jogador) {
-		if (!jogador.estaCarregandoEscada()) return false;
-		for (var porta : portasInteriores) {
-			if (porta instanceof construcao.Alcapao alcapao
-					&& jogador.getCorpoParaParede().intersects(alcapao.getHitbox())
-					&& alcapao.receberEscada(jogador.getEscadaNoOmbro())) {
-				jogador.soltarEscada();
-				return true;
-			}
-		}
-		return false;
-	}
-
     public boolean temObjetoSoltoParaPegar(Player jogador) {
         return temCargaSoltaParaPegar(jogador) || temInteracaoEscada(jogador);
     }
@@ -1950,7 +2013,8 @@ public abstract class Scene {
                 && receita != construcao.Alcapao.RECEITA_CONSTRUTOR) || ambienteFechado());
 	}
 	public static boolean receitaExigeAreaAberta(int receita) {
-		return receita == construcao.Fornalha.RECEITA_CONSTRUTOR || receita == construcao.SerraCircular.RECEITA_CONSTRUTOR;
+		return receita == construcao.Fornalha.RECEITA_CONSTRUTOR || receita == construcao.SerraCircular.RECEITA_CONSTRUTOR
+				|| receita == BombaDagua.RECEITA_CONSTRUTOR;
 	}
 	protected boolean processarImpactoEspecial(inventario.ItemStack ferramenta, Player jogador) { return false; }
 	public boolean apoiarTochaNoChao(objetos.Tocha tocha) {
@@ -2077,7 +2141,6 @@ public abstract class Scene {
 
 		java.awt.Rectangle contato = new java.awt.Rectangle(jogador.getX(), jogador.getY(),
 				(int) (16 * main.Game.WORLD_SCALE), (int) (32 * main.Game.WORLD_SCALE));
-
 		contato.grow(1, 1);
 		return contato.intersects(area);
 	}
@@ -2427,26 +2490,49 @@ public abstract class Scene {
 
 	// SEGUE A MESMA VERIFICAÇÃO DE CONTATO USADA PARA ABRIR O BAÚ.
 	public boolean abrirSerraEmContato(Player jogador, inventario.InventoryMenu menu) {
+		return abrirSerraEmContato(jogador, menu, false, false);
+	}
 
+	public boolean abrirSerraParaManutencao(Player jogador, inventario.InventoryMenu menu) {
+		return abrirSerraEmContato(jogador, menu, true, false);
+	}
+
+	public boolean abrirSerraSobCoberturaEmContato(Player jogador, inventario.InventoryMenu menu) {
+		return abrirSerraEmContato(jogador, menu, false, true);
+	}
+
+	public boolean temSerraSobCoberturaEmContato(Player jogador) {
+		return encontrarSerraEmContato(jogador, false, true) != null;
+	}
+
+	private boolean abrirSerraEmContato(Player jogador, inventario.InventoryMenu menu, boolean manutencao,
+			boolean sobCobertura) {
+		var serra = encontrarSerraEmContato(jogador, manutencao, sobCobertura);
+		return serra != null && menu.abrirSerra(this, serra, procurarLongarina(serra));
+	}
+
+	private construcao.SerraCircular encontrarSerraEmContato(Player jogador, boolean manutencao, boolean sobCobertura) {
 		if (jogador.estaUsandoFerramenta()
 		        || jogador.pegando || jogador.colocando
 		        || jogador.pegandoItem
 		        || (jogador.segurando && !jogador.temTransporteTroncos())
 		        || jogador.estaPuxandoCarroca()) {
-		    return false;
+		    return null;
 		}
 
 		// USA O TAMANHO VISUAL DO JOGADOR PARA A INTERAÇÃO.
 		// A HITBOX DOS PÉS CONTINUA SENDO USADA NO MOVIMENTO.
 		java.awt.Rectangle contato = new java.awt.Rectangle(jogador.getX(), jogador.getY(),
 				(int) (16 * main.Game.WORLD_SCALE), (int) (32 * main.Game.WORLD_SCALE));
+		contato.add(jogador.getHitbox());
 
+		contato.grow(2, 2);
 		for (construcao.SerraCircular serra : serras) {
-
-			// SOMENTE A SERRA CONCLUÍDA PODE ABRIR O MENU.
-			if (!serra.estaPronta()) {
+			if (!serra.estaPronta() || serra.estaDestruido() || serra.estaQuebrando()
+					|| serra.estaMarcadoParaDesmontar()) {
 				continue;
 			}
+			if (manutencao && serra.motorOperacional()) continue;
 
 			// A HITBOX DA SERRA JÁ CORRESPONDE AO SEU TAMANHO COMPLETO.
 			java.awt.Rectangle areaSerra = serra.getHitbox();
@@ -2459,11 +2545,23 @@ public abstract class Scene {
 			boolean contatoVertical = contato.getMaxY() > areaSerra.getMinY()
 					&& contato.getMinY() < areaSerra.getMaxY();
 
-			if (contatoHorizontal && contatoVertical) {
-				return menu.abrirSerra(this, serra, procurarLongarina(serra));
-			}
+			if (contatoHorizontal && contatoVertical && (!sobCobertura || compartilhaCobertura(contato, areaSerra)))
+				return serra;
 		}
 
+		return null;
+	}
+
+	private boolean compartilhaCobertura(Rectangle jogador, Rectangle serra) {
+		for (var bloco : plataformasTiles) {
+			if (bloco instanceof CoberturaMaquinas cobertura && bloco.estaPronta() && !bloco.estaDestruido()) {
+				Rectangle telhado = cobertura.areaTelhado();
+				double esquerda = Math.max(jogador.getMinX(), serra.getMinX());
+				double direita = Math.min(jogador.getMaxX(), serra.getMaxX());
+				if (telhado.getMinY() < serra.getMaxY() && telhado.getMinY() < jogador.getMaxY()
+						&& telhado.getMaxX() >= esquerda && telhado.getMinX() <= direita) return true;
+			}
+		}
 		return false;
 	}
 
@@ -2747,6 +2845,7 @@ public abstract class Scene {
 		projetosEntrega.addAll(plataformasTiles);
 		projetosEntrega.addAll(mesasFerreiro);
 		projetosEntrega.addAll(fornalhas);
+		projetosEntrega.addAll(trituradores);
 		projetosEntrega.addAll(bancadasMarceneiro);
 		projetosEntrega.addAll(mesasEstudos);
 		projetosEntrega.addAll(escadas);
@@ -2757,13 +2856,19 @@ public abstract class Scene {
 		projetosEntrega.addAll(projetosCarroca);
 		List<objetos.Objeto> projetosInacabados = projetosEntrega.stream().filter(this::projetoInacabado).toList();
 		coletorItens.aproximarMateriaisDeProjetos(projetosEntrega);
+		atualizarTrituradores();
 		entregarPecasAosProjetosDeMadeira();
         for (var porta : portasInteriores) {
-            if (porta instanceof construcao.Alcapao alcapao) alcapao.moverPara(apoiarAlcapao(alcapao, alcapao.getHitbox()));
+            if (porta instanceof construcao.Alcapao alcapao) {
+                alcapao.moverPara(apoiarAlcapao(alcapao, alcapao.getHitbox()));
+                entregarEscadasApoiadas(alcapao);
+            }
             porta.tick(); porta.receberMateriais(coletorItens);
         }
         for (var bloco : plataformasTiles) {
+            bloco.tick();
             bloco.receberMateriais(coletorItens);
+			if (bloco instanceof BombaDagua bomba && Game.player != null) bomba.atualizarAgua(this, Game.player);
         }
 
 		for (objetos.Fagulha fagulha : fagulhas) {
@@ -2869,31 +2974,77 @@ public abstract class Scene {
 
 	}
 
-	private void entregarPecasAosProjetosDeMadeira() {
-		if (plataformasTiles.isEmpty()) return;
-		Player jogador = Game.player;
-		var objetos = getObjetosConstrucao().iterator();
-		while (objetos.hasNext()) {
-			if (!(objetos.next() instanceof objetos.PecaMadeira peca) || peca.estaDestruido() || peca.estaQuebrando()
-					|| (jogador != null && jogador.estaPegandoCarga(peca))) continue;
-			boolean noOmbro = jogador != null && jogador.transportaObjeto(peca);
-			if (entregarPecaAoProjeto(peca, noOmbro)) {
+	private void atualizarTrituradores() {
+		for (var triturador : trituradores) {
+			triturador.tick();
+			if (!triturador.estaPronta()) {
+				triturador.receberMateriais(coletorItens);
+				continue;
+			}
+			for (var produto : coletorItens.triturarDescartes(triturador)) soltarProdutoTriturado(triturador, produto);
+			var objetos = getObjetosConstrucao().iterator();
+			while (objetos.hasNext()) {
+				var objeto = objetos.next();
+				if (objeto.estaDestruido() || objeto.estaQuebrando() || Game.player != null && Game.player.transportaObjeto(objeto)
+						|| !triturador.aceitaObjeto(objeto) || !triturador.naEntrada(objeto.getHitbox())) continue;
+				soltarProdutoTriturado(triturador, triturador.triturar(objeto));
 				objetos.remove();
-				if (noOmbro) jogador.concluirEntregaPeca(peca);
 			}
 		}
 	}
 
-	private boolean entregarPecaAoProjeto(objetos.PecaMadeira peca, boolean noOmbro) {
+	private void soltarProdutoTriturado(construcao.Triturador triturador, inventario.ItemStack produto) {
+		var item = new items.ItemColetavel(triturador.getX(), triturador.getY(), produto);
+		int direita = triturador.getX() + triturador.getWidth() + 6;
+		boolean saiPelaDireita = direita + item.getWidth() <= getParedeDireitaVeiculos();
+		int x = limitarXConstrucao(saiPelaDireita ? direita : triturador.getX() - item.getWidth() - 6, item.getWidth());
+		int base = (int) triturador.getHitbox().getMaxY();
+		int bocal = base - triturador.getHeight() / 3;
+		int y = getPlataformasConstrucao().stream()
+				.filter(piso -> x < piso.getX() + piso.getWidth() && x + item.getWidth() > piso.getX() && piso.getY() >= bocal)
+				.mapToInt(plataformas.Plataforma::getY).min().orElse(base);
+		int inicio = saiPelaDireita ? direita - 12 : triturador.getX();
+		item.iniciarLancamento(inicio, bocal - item.getHeight(), x, y - item.getHeight(), 18, 8);
+		coletorItens.adicionar(item);
+	}
+
+	private void entregarPecasAosProjetosDeMadeira() {
+		if (plataformasTiles.isEmpty() && trituradores.isEmpty()) return;
+		Player jogador = Game.player;
+		var objetos = getObjetosConstrucao().iterator();
+		while (objetos.hasNext()) {
+			if (!(objetos.next() instanceof objetos.PecaMadeira peca) || peca.estaDestruido() || peca.estaQuebrando()
+					|| (jogador != null && jogador.transportaObjeto(peca))) continue;
+			if (entregarPecaAoProjeto(peca)) objetos.remove();
+		}
+	}
+
+	private boolean entregarPecaAoProjeto(objetos.PecaMadeira peca) {
 		for (var bloco : plataformasTiles) {
 			if (bloco instanceof CoberturaMaquinas && bloco.receberPecaMadeira(peca)) return true;
 		}
-		if (!noOmbro) {
-			for (var bloco : plataformasTiles) {
-				if (!(bloco instanceof CoberturaMaquinas) && bloco.receberPecaMadeira(peca)) return true;
-			}
+		for (var triturador : trituradores) {
+			if (triturador.receberPeca(peca)) return true;
+		}
+		for (var longarina : longarinas) {
+			if (longarina.receberPecaMadeira(peca)) return true;
+		}
+		for (var bloco : plataformasTiles) {
+			if (!(bloco instanceof CoberturaMaquinas) && bloco.receberPecaMadeira(peca)) return true;
 		}
 		return false;
+	}
+
+	private void entregarEscadasApoiadas(construcao.Alcapao alcapao) {
+		if (!alcapao.precisaDeEscada()) return;
+		var escadasApoiadas = escadas.iterator();
+		while (alcapao.precisaDeEscada() && escadasApoiadas.hasNext()) {
+			var escada = escadasApoiadas.next();
+			Rectangle area = escada.getHitbox();
+			if (!escadaUtilizavel(escada) || escada.estaMarcadoParaDesmontar() || !area.intersects(alcapao.getHitbox())
+					|| !temApoioSolido(area, escada) || temConstrucaoApoiadaSobre(escada)) continue;
+			if (alcapao.receberEscada(escada)) escadasApoiadas.remove();
+		}
 	}
 
 	boolean temItemGuardadoOuSolto(items.TipoItem tipo) {
@@ -3081,6 +3232,7 @@ public abstract class Scene {
 	}
 
 	protected boolean guardarCargaAoTocarLongarina(Player jogador) {
+		if (!objetos.PilhaMadeira.aceita(jogador.getCargaOmbroNoTopo())) return false;
 		Rectangle contato = contatoCargaLongarina(jogador);
 		if (contato == null) return false;
 		Longarina destino = encontrarLongarinaTocada(contato);
@@ -3097,6 +3249,7 @@ public abstract class Scene {
 		if (jogador.estaUsandoFerramenta() || jogador.pegando || jogador.colocando || jogador.pegandoItem) {
 			return false;
 		}
+		if (jogador.temTransporteTroncos() && !objetos.PilhaMadeira.aceita(jogador.getCargaOmbroNoTopo())) return false;
 
 		if (jogador.estaNaEscada() && jogador.getCargaOmbroNoTopo() != null && jogador.left != jogador.right) {
 			Rectangle contato = contatoCargaLongarina(jogador);
@@ -3137,6 +3290,7 @@ public abstract class Scene {
 
 	// DESENHA AS CONSTRUÇÕES NA CAMADA DO CENÁRIO.
 	protected void renderizarConstrucoes(Graphics g) {
+        for (var triturador : trituradores) triturador.render(g);
         for (var porta : portasInteriores) {
             if (!(this instanceof Subsolo) || !porta.ehSaida()) porta.render(g);
         }
@@ -3474,11 +3628,12 @@ public abstract class Scene {
 		desenho.translate(cameraRenderX, cameraRenderY);
 		desenho.scale(1.0 / getZoom(), 1.0 / getZoom());
 
-		main.Game.cicloDiaNoite.renderEscuridao(g, getCentroPlayerNaTela(main.Game.player));
 		renderizarIndicadores(g);
+		main.Game.cicloDiaNoite.renderEscuridao(g, getCentroPlayerNaTela(main.Game.player));
 	}
 
 	protected void renderizarIndicadores(Graphics g) {
+		for (var triturador : trituradores) desenharIndicador(g, triturador, triturador::renderIndicador);
 
 		for (var porta : portasInteriores) desenharIndicador(g, porta, porta::renderIndicador);
         for (var bloco : plataformasTiles) desenharIndicador(g, bloco, bloco::renderIndicador);
@@ -3554,6 +3709,7 @@ public abstract class Scene {
 		save.ObjetosSave.salvarLista(d, c + ".casas", casas);
 		save.ObjetosSave.salvarLista(d, c + ".mesasFerreiro", mesasFerreiro);
 		save.ObjetosSave.salvarLista(d, c + ".fornalhas", fornalhas);
+		save.ObjetosSave.salvarLista(d, c + ".trituradores", trituradores);
 		coletorItens.salvarEstado(d, c + ".itens");
 	}
 
@@ -3594,6 +3750,9 @@ public abstract class Scene {
 		List<construcao.Fornalha> novasFornalhas = d.contem(c + ".fornalhas.quantidade")
 				? save.ObjetosSave.lerLista(d, c + ".fornalhas", construcao.Fornalha.class, this, contexto, 10000)
 				: new ArrayList<>();
+		var novosTrituradores = d.contem(c + ".trituradores.quantidade")
+				? save.ObjetosSave.lerLista(d, c + ".trituradores", construcao.Triturador.class, this, contexto, 10000)
+				: java.util.List.<construcao.Triturador>of();
 		return () -> {
             portasInteriores.clear(); portasInteriores.addAll(novasPortas);
             plataformasTiles.clear();
@@ -3624,6 +3783,8 @@ public abstract class Scene {
 			mesasFerreiro.addAll(novasMesasFerreiro);
 			fornalhas.clear();
 			fornalhas.addAll(novasFornalhas);
+			trituradores.clear();
+			trituradores.addAll(novosTrituradores);
 		};
 	}
 

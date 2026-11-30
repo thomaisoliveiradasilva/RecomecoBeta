@@ -6,6 +6,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.Point;
 import java.awt.Rectangle;
+import java.awt.image.BufferedImage;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -20,11 +21,11 @@ public final class EditorBau {
 
 	private static final graficos.Spritsheet BOTOES = new graficos.Spritsheet("/res/menus/inventario.png");
 
-	private static final java.awt.image.BufferedImage SELETOR_CANCELAR = BOTOES.getSprite(976, 336, 16, 16);
+	private static final BufferedImage SELETOR_CANCELAR = BOTOES.getSprite(944, 688, 16, 16);
 
-	private static final java.awt.image.BufferedImage SELETOR_DESMONTAR = BOTOES.getSprite(1008, 336, 16, 16);
+	private static final BufferedImage SELETOR_MOVER = BOTOES.getSprite(960, 688, 16, 16);
 
-	private static final java.awt.image.BufferedImage SELETOR_MOVER = BOTOES.getSprite(992, 336, 16, 16);
+	static final BufferedImage SELETOR_DESMONTAR = BOTOES.getSprite(976, 688, 16, 16);
 
 	private final Player jogador;
 
@@ -397,36 +398,23 @@ public final class EditorBau {
 				}
 			}
 
-			desenharSeletor(desenho, seletor(ponto));
-
 		} finally {
 			desenho.dispose();
 		}
 	}
 
-	private void desenharSeletor(Graphics g, Rectangle area) {
+	public void renderSeletor(Graphics g) {
+		Point ponto = mouse.get();
+		if (!ativo || cena == null || ponto == null) return;
+
 		Graphics2D desenho = (Graphics2D) g.create();
 
 		try {
-			desenho.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
-					java.awt.RenderingHints.VALUE_INTERPOLATION_NEAREST_NEIGHBOR);
-
-			// O cancelamento usa a imagem do botão X.
-			if (cancelarDesmontagem) {
-				desenho.drawImage(SELETOR_CANCELAR, area.x, area.y, area.width, area.height, null);
-
-				return;
-			}
-
-			// A desmontagem usa a imagem do botão do martelo.
-			if (desmontar) {
-				desenho.drawImage(SELETOR_DESMONTAR, area.x, area.y, area.width, area.height, null);
-
-				return;
-			}
-
-			// Mover usa a imagem do próprio botão.
-			desenho.drawImage(SELETOR_MOVER, area.x, area.y, area.width, area.height, null);
+			desenho.scale(cena.getZoom(), cena.getZoom());
+			desenho.translate(-cena.getCameraRenderX(), -cena.getCameraRenderY());
+			Rectangle area = seletor(ponto);
+			BufferedImage icone = cancelarDesmontagem ? SELETOR_CANCELAR : desmontar ? SELETOR_DESMONTAR : SELETOR_MOVER;
+			graficos.SpritePixel.desenhar(desenho, icone, area.x, area.y, null);
 
 		} finally {
 			desenho.dispose();

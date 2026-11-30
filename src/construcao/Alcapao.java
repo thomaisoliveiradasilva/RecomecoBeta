@@ -37,20 +37,17 @@ public final class Alcapao extends PortaInterior {
     public static BufferedImage getIcone() { return ICONE; }
 
     public boolean receberEscada(Escada escada) {
-        return escada != null && escada.estaPronta()
-                && receberEscadaPronta(escada.custoMaterial(TipoItem.MADEIRA_FINA, Escada.MATERIAL_NECESSARIO));
-    }
-
-    public boolean receberEscadaDaHotbar() {
-        return receberEscadaPronta(Escada.MATERIAL_NECESSARIO);
-    }
-
-    private boolean receberEscadaPronta(int gravetos) {
-        if (estaPronta() || estaMarcadoParaDesmontar() || escadasRecebidas >= ESCADAS_NECESSARIAS) return false;
+        if (!precisaDeEscada() || escada == null || !escada.estaPronta()
+                || !getHitbox().intersects(escada.getHitbox())) return false;
         escadasRecebidas++;
-        gravetosNasEscadas += gravetos;
+        gravetosNasEscadas += escada.custoMaterial(TipoItem.MADEIRA_FINA, Escada.MATERIAL_NECESSARIO);
         audios.Audio.tocarConfirmarMaterial();
         return true;
+    }
+
+    public boolean precisaDeEscada() {
+        return !estaPronta() && !estaDestruido() && !estaQuebrando() && !estaMarcadoParaDesmontar()
+                && escadasRecebidas < ESCADAS_NECESSARIAS;
     }
 
     public int getGravetosNasEscadas() { return gravetosNasEscadas; }
