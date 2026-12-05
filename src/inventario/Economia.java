@@ -7,7 +7,19 @@ final class Economia {
     private static final String PROGRESSO = "missoes.";
     private static final int LIMITE = Integer.MAX_VALUE;
 
+    private static final String TERRENO_FLORESTA = "economia.terrenoFloresta";
+
     private int saldo;
+    private boolean terrenoFloresta;
+
+    synchronized boolean possuiTerrenoFloresta() { return terrenoFloresta; }
+
+    synchronized boolean comprarTerrenoFloresta(int preco) {
+        if (terrenoFloresta || saldo < preco) return false;
+        debitar(preco);
+        terrenoFloresta = true;
+        return true;
+    }
     private final int[] progresso = new int[Missao.values().length];
     private final boolean[] resgatadas = new boolean[Missao.values().length];
     private long recompensaAte;
@@ -59,6 +71,7 @@ final class Economia {
 
     synchronized void salvar(DadosSave dados) {
         dados.inteiro(SALDO, saldo);
+        dados.logico(TERRENO_FLORESTA, terrenoFloresta);
         for (Missao missao : Missao.values()) {
             String chave = PROGRESSO + missao.name();
             dados.inteiro(chave, progresso(missao));
@@ -69,6 +82,7 @@ final class Economia {
     static Economia carregar(DadosSave dados) {
         Economia economia = new Economia();
         if (dados.contem(SALDO)) economia.saldo = dados.intervalo(SALDO, 0, LIMITE);
+        economia.terrenoFloresta = dados.contem(TERRENO_FLORESTA) && dados.logico(TERRENO_FLORESTA);
         for (Missao missao : Missao.values()) {
             String chave = PROGRESSO + missao.name();
             if (!dados.contem(chave)) continue;

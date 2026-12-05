@@ -132,7 +132,20 @@ public abstract class SceneRecursos extends Scene {
 		return fila;
 	}
 
+    void posicionarNaBordaDireita() {
+        Rectangle corpo = player.getCorpoParaParede();
+        int deslocamento = getLarguraCenario() - 10 - (int) corpo.getMaxX();
+        int centro = (int) player.getHitbox().getCenterX() + deslocamento;
+        int piso = plataformas.get(0).alturaEm(centro);
+        CenarioDoAbrigo.posicionarNaEntrada(player, centro, piso);
+        player.direcaoAtual = player.esquerda;
+    }
+
     public Point[] planejarChegadaCarrocas(List<Carroca> fila) {
+        return planejarChegadaCarrocas(fila, false);
+    }
+
+    Point[] planejarChegadaCarrocas(List<Carroca> fila, boolean pelaDireita) {
         if (fila.isEmpty()) {
             return new Point[0];
         }
@@ -152,16 +165,24 @@ public abstract class SceneRecursos extends Scene {
 
         int esquerda = Math.max(0, entradaCaravanaX);
         Point[] posicoes = new Point[fila.size()];
+        int limiteFila = esquerda;
 
         for (int i = 0; i < fila.size(); i++) {
             Carroca carroca = fila.get(i);
             Rectangle corpo = carroca.getHitbox();
             int offsetY = corpo.y - carroca.getY();
 
-            // Mantém os engates e posiciona a fila sempre na entrada.
+            // Mantém as distâncias entre os engates.
             int x = esquerda - menorOffset + carroca.getX() - referenciaX;
             int y = piso.getY() - offsetY - corpo.height;
             posicoes[i] = new Point(x, y);
+            limiteFila = Math.max(limiteFila, x + (int) corpo.getMaxX() - carroca.getX());
+        }
+
+        if (pelaDireita) {
+            int deslocamento = getLarguraCenario() - 48 - limiteFila;
+            if (esquerda + deslocamento < 0) return null;
+            for (Point posicao : posicoes) posicao.translate(deslocamento, 0);
         }
 
         return posicoes;
@@ -284,7 +305,7 @@ public abstract class SceneRecursos extends Scene {
 	public List<Plataforma> getPlataformasConstrucao() {
 		var pisos = new ArrayList<Plataforma>(plataformas);
         for (var bloco : getPlataformasTiles())
-            if (!(bloco instanceof plataformaTiles.BombaDagua) && bloco.estaPronta() && !bloco.estaDestruido())
+            if (bloco.estaPronta() && !bloco.estaDestruido())
                 pisos.add(bloco.getColisao());
         return pisos;
 	}
@@ -294,7 +315,7 @@ public abstract class SceneRecursos extends Scene {
 		if (ambienteFechado()) return Integer.MAX_VALUE;
 		int altura = Integer.MAX_VALUE;
 		for (Plataforma piso : plataformas) {
-			if (x >= piso.getX() && x < piso.getX() + piso.getWidth()) altura = Math.min(altura, piso.getY());
+			if (x >= piso.getX() && x < piso.getX() + piso.getWidth()) altura = Math.min(altura, piso.alturaEm(x));
 		}
 		return altura;
 	}
@@ -376,6 +397,10 @@ public abstract class SceneRecursos extends Scene {
 
 		}
 
+		for (Objeto obj : objetos) {
+			if (recebeGravidade(obj)) Collision.corrigirPenetracaoNoSolo(obj, corposAntesObjetos.get(obj), plataformas);
+		}
+
 		// PERMITE FICAR SOBRE OS TRONCOS CARREGÁVEIS SOLTOS NO CENÁRIO.
 		for (Objeto obj : objetos) {
 			if (Player.aceitaCargaOmbro(obj) && !obj.estaQuebrando() && !player.transportaObjeto(obj)) {
@@ -407,7 +432,6 @@ public abstract class SceneRecursos extends Scene {
 			if (obj instanceof objetos.Barco barco) {
 				barco.colidir(player, corpoAntesDoMovimento, pesAntes);
 
-				barco.verificarEntrada(player, hotbar, this);
 			}
 		}
 
@@ -459,6 +483,10 @@ public abstract class SceneRecursos extends Scene {
 
 	protected boolean permiteSaidaPelasBordas() { return true; }
 
+	protected boolean solicitarSaidaPelaBorda(boolean direita) {
+		return Game.sceneManager.changeScene(SceneType.WORLD_MAP);
+	}
+
 	private void verificarSaidaPelaBorda(double xAntes) {
 		if (!permiteSaidaPelasBordas() || Game.sceneManager.estaEmTransicao()) return;
 		Rectangle corpo = player.getCorpoParaParede();
@@ -469,7 +497,7 @@ public abstract class SceneRecursos extends Scene {
 			ajuste = getLarguraCenario() - (int) corpo.getMaxX();
 		else return;
 
-		if (Game.sceneManager.changeScene(SceneType.WORLD_MAP)) {
+		if (solicitarSaidaPelaBorda(deslocamento > 0)) {
 			player.setX(player.getX() + ajuste);
 			player.vy = 0;
 			player.movimentacao = 0;
@@ -890,7 +918,8 @@ public abstract class SceneRecursos extends Scene {
 	protected void renderizarObjetos(java.awt.Graphics g) {
 		// DESENHA OS OBJETOS E AS ARVORES PRIMEIRO.
 		for (Objeto obj : objetos) {
-			if (obj instanceof Toco || obj instanceof Carroca || obj instanceof PecaMadeira || player.transportaObjeto(obj)
+			if (obj instanceof Toco || obj instanceof Carroca || obj instanceof PecaMadeira || arvoreDeFundo(obj)
+					|| player.transportaObjeto(obj)
 					|| !renderizaNaCamadaDeObjetos(obj)) {
 				continue;
 			}

@@ -29,6 +29,11 @@ public class Player extends Entity {
 		if (bomba != null) bomba.enfileirarBombeada();
 	}
 
+	public void definirBombeamentoContinuo(boolean ativo) {
+		var bomba = bombaEmUso;
+		if (bomba != null) bomba.definirBombeamentoContinuo(ativo);
+	}
+
 	public void iniciarBombeamento(plataformaTiles.BombaDagua bomba) {
 		var corpo = getHitbox();
 		direcaoAtual = direita;
@@ -167,7 +172,7 @@ public class Player extends Entity {
 		int sentidoHorizontal = left == right ? 0 : (left ? -1 : 1);
 		double xAntes = x;
 		double xDepois = naEscada ? x + sentidoHorizontal * velocidadeEscalada
-				: faixa.x + (faixa.width - corpo.width) / 2 - offsetX - 8;
+				: Game.sceneManager.getCurrentScene().getCentroEscalada(faixa) - corpo.width / 2 - offsetX;
 		double centroDepois = xDepois + offsetX + corpo.width / 2.0;
 		if (sentidoHorizontal != 0 && (centroDepois < faixa.x || centroDepois >= faixa.getMaxX())) {
 			naEscada = false;
@@ -1009,6 +1014,7 @@ public class Player extends Entity {
 	private final BufferedImage[] deitarSprites = new BufferedImage[5];
 	private final BufferedImage[] viradaPortaSprites = new BufferedImage[3];
 	private volatile int quadroViradaPorta = -1;
+	private volatile boolean entradaAjoelhada;
 	private final BufferedImage[] rastejarSprites = new BufferedImage[7];
 	private static final int TICKS_POR_FRAME_POSTURA = 5;
 	private static final int ALTURA_DEITADO = (int) (16 * Game.WORLD_SCALE);
@@ -1050,9 +1056,31 @@ public class Player extends Entity {
 				&& (corpo.x < cena.getParedeEsquerdaVeiculos() || corpo.getMaxX() > cena.getParedeDireitaVeiculos()))
 			return false;
 		for (var plataforma : cena.getPlataformasConstrucao()) {
-			if (corpo.intersects(plataforma.getX(), plataforma.getY(), plataforma.getWidth(), plataforma.getHeight()))
+			int altura = plataforma.alturaEm((int) corpo.getCenterX());
+			if (corpo.intersects(plataforma.getX(), altura, plataforma.getWidth(), plataforma.getHeight()))
 				return false;
 		}
+		return true;
+	}
+
+	private boolean tentarLevantar() {
+		Rectangle deitado = getHitbox();
+		Rectangle emPe = getCorpoEmPe();
+		for (var piso : Game.sceneManager.getCurrentScene().getPlataformasConstrucao()) {
+			if (!(piso instanceof plataformas.PlataformaInclinada)) continue;
+			int centro = (int) deitado.getCenterX();
+			int novoCentro = (int) emPe.getCenterX();
+			int fim = piso.getX() + piso.getWidth();
+			if (centro < piso.getX() || centro >= fim || novoCentro < piso.getX() || novoCentro >= fim) continue;
+			if (Math.abs(deitado.getMaxY() - piso.alturaEm(centro)) > 1) continue;
+			emPe.translate(0, piso.alturaEm(novoCentro) - (int) emPe.getMaxY());
+			break;
+		}
+		if (!temEspacoParaPostura(emPe)) return false;
+		setY(emPe.y);
+		postura = Postura.LEVANTANDO;
+		framePostura = 1;
+		ticksPostura = 0;
 		return true;
 	}
 
@@ -1118,10 +1146,8 @@ public class Player extends Entity {
 				if (framePostura == 0) postura = Postura.EM_PE;
 				else framePostura--;
 			}
-		} else if (up && noChao && temEspacoParaPostura(getCorpoEmPe())) {
-			postura = Postura.LEVANTANDO;
-			framePostura = 1;
-			ticksPostura = 0;
+		} else if (up && noChao && tentarLevantar()) {
+			return true;
 		} else if (postura == Postura.DEITADO && left != right) {
 			int sentido = right ? 1 : -1;
 			direcaoAtual = right ? direita : esquerda;
@@ -1167,6 +1193,32 @@ public class Player extends Entity {
 	private double fatorPesoPulo = 1.0;
 	private static final double CORTE_PULO = 2.0;
 	private static final int TEMPO_SUSTENTACAO = 18;
+	private final java.util.concurrent.atomic.AtomicBoolean pedidoDescidaApoio =
+			new java.util.concurrent.atomic.AtomicBoolean();
+
+	public void solicitarDescidaApoio() {
+		pedidoDescidaApoio.set(true);
+	}
+
+	public void cancelarDescidaApoio() {
+		pedidoDescidaApoio.set(false);
+	}
+
+	private boolean iniciarDescidaApoio() {
+		if (!noChao || !apoioAtravessavel || pegando || colocando || pegandoItem || usandoFerramenta
+				|| puxandoCarroca || alinhandoComCarroca) return false;
+
+		alturaApoioIgnorado = y + getHitbox().getMaxY() - getY();
+		descendoDoApoio = true;
+		apoioAtravessavel = false;
+		noChao = false;
+		pulando = true;
+		tempoPulo = 0;
+		tempoAterrissagem = 0;
+		y += 2;
+		vy = 1;
+		return true;
+	}
 
 	public void setPuloPressionado(boolean ativo) {
 		if (ativo && !puloPressionado)
@@ -1208,26 +1260,7 @@ public class Player extends Entity {
 
 			// BAIXO + PULO ATRAVESSA SOMENTE OS APOIOS ELEVADOS.
 			if (down && noChao) {
-				if (apoioAtravessavel && !pegando && !colocando && !pegandoItem && !usandoFerramenta && !puxandoCarroca
-						&& !alinhandoComCarroca) {
-
-					Rectangle corpo = getHitbox();
-
-					alturaApoioIgnorado = y + (corpo.y - getY()) + corpo.height;
-
-					descendoDoApoio = true;
-					apoioAtravessavel = false;
-					noChao = false;
-					pulando = true;
-					tempoPulo = 0;
-					tempoAterrissagem = 0;
-
-					// PASSA OS PÉS PARA BAIXO DO APOIO E INICIA A QUEDA.
-					y += 2;
-					vy = 1;
-				}
-
-				// NO CHÃO SÓLIDO, A COMBINAÇÃO NÃO ATRAVESSA NEM PULA.
+				iniciarDescidaApoio();
 				return;
 			}
 
@@ -1374,11 +1407,13 @@ public class Player extends Entity {
 
 	// REINICIA A ANIMAÇÃO AO ENTRAR EM UM CENÁRIO.
 	public void iniciarIdleAoEntrar() {
+		definirBombeamentoContinuo(false);
 		bombaEmUso = null;
 // NÃO CONSERVA O ESTADO DE ESCALADA AO TROCAR DE CENÁRIO.
 		bloquearReentradaEscada = false;
 		postura = Postura.EM_PE;
 		quadroViradaPorta = -1;
+		entradaAjoelhada = false;
 		toquesBaixo.set(0);
 		tempoSegundoToqueBaixo = 0;
 		intervaloVertical = tempoCombo = 0;
@@ -1428,6 +1463,7 @@ public class Player extends Entity {
 		tempoAterrissagem = 0;
 		vy = 0;
 		setPuloPressionado(false);
+		cancelarDescidaApoio();
 	}
 
 	public void restaurarPosicaoNoMapa(double posicaoX, double posicaoY) {
@@ -2284,6 +2320,12 @@ public class Player extends Entity {
 			intervaloVertical--;
 			if (usoFerramentaContinuo && !usandoFerramenta) iniciarUsoFerramentaDirecional();
 		}
+		if (pedidoDescidaApoio.getAndSet(false) && iniciarDescidaApoio()) {
+			pedidoPulo = false;
+			postura = Postura.EM_PE;
+			tempoSegundoToqueBaixo = 0;
+			toquesBaixo.set(0);
+		}
 		if (atualizarPostura()) return;
 		if (atualizarEscalada())
 			return;
@@ -2638,8 +2680,29 @@ public class Player extends Entity {
 		quadroViradaPorta = quadro;
 	}
 
+	public void definirEntradaAjoelhada(boolean ativa) {
+		entradaAjoelhada = ativa;
+	}
+
+	private void renderEntradaNoChao(Graphics g) {
+		BufferedImage frame = deitarSprites[1];
+		int escala = (int) Game.WORLD_SCALE;
+		int largura = frame.getWidth() * escala;
+		int altura = frame.getHeight() * escala;
+		int x = (int) getHitbox().getCenterX() - largura / 2;
+		int piso = (int) getHitbox().getMaxY();
+		boolean espelhar = direcaoAtual == esquerda;
+		g.drawImage(frame, espelhar ? x + largura : x, piso - altura,
+				espelhar ? -largura : largura, altura, null);
+	}
+
 	private void renderCorpo(Graphics g, boolean somenteCorpo) {
 		if (!somenteCorpo && Game.estudoMesa.renderJogador(g)) {
+			return;
+		}
+
+		if (entradaAjoelhada) {
+			renderEntradaNoChao(g);
 			return;
 		}
 

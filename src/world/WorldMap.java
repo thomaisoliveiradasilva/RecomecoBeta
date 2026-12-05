@@ -13,6 +13,8 @@ import main.Game;
 public class WorldMap extends Scene {
 
 	BufferedImage mapa; // ADICIONANDO O MAPA
+	private final BufferedImage arteCompleta;
+	private final int margemDaArte;
 	private Player player; // ADICIONANDO O PLAYER
 	private CameraTopDown camera; // ADICIONANDO A CÂMERA
 
@@ -25,12 +27,18 @@ public class WorldMap extends Scene {
 	private String avisoViagem = "";
 
 	private static final String[] NOMES_ENTRADAS = { "Píer", "Praia Pequena", "Praia Coqueiral", "Ponta de Pedra",
-			"Floresta de Bambus" };
+			"Floresta de Bambus", "Sob a Ponte", "Floresta" };
 
 	private static final SceneType[] DESTINOS_ENTRADAS = { SceneType.PIER, SceneType.BEACHPEQUENA,
-			SceneType.BEACHCOQUEIRAL, SceneType.PONTADEPEDRA, SceneType.FOREST_BAMBU };
+			SceneType.BEACHCOQUEIRAL, SceneType.PONTADEPEDRA, SceneType.FOREST_BAMBU, SceneType.SOB_A_PONTE,
+			SceneType.FLORESTA };
+	private static final java.awt.Rectangle AREA_PONTE = new java.awt.Rectangle(168, 153, 12, 25);
+	private static final java.awt.Rectangle AREA_FLORESTA = new java.awt.Rectangle(205, 170, 30, 20);
+	private static final int DISTANCIA_SAIDA_FLORESTA = 5;
 
 	private boolean voltouDoCenario = false;
+	private int entradaEmAproximacao = -1;
+	private boolean aproximacaoPelaDireita;
 
 	// ULTIMA POSIÇÃO DO PLAYER NO MAPA TOPDOWN
 	private double ultimaPosicaoX;
@@ -79,10 +87,17 @@ public class WorldMap extends Scene {
 		super(hotbar);
 		this.player = player;
 		caravana = new veiculos.CaravanaMapa(player);
-		mapa = new Spritsheet("/res/mapacontinentedefinitivo.png").getSprite(0, 0, 1200, 388);
+		arteCompleta = new Spritsheet("/res/mapacontinentedefinitivo.png").spritsheet;
+		// A nova arte ganhou mar no topo e na esquerda. As posições em terra continuam no referencial anterior.
+		margemDaArte = Math.max(0, arteCompleta.getHeight() - 388);
+		mapa = arteCompleta.getSubimage(margemDaArte, margemDaArte,
+				arteCompleta.getWidth() - margemDaArte, arteCompleta.getHeight() - margemDaArte);
 		camera = new CameraTopDown(mapa.getWidth(), mapa.getHeight());
 
 	}
+
+	BufferedImage getArteCompleta() { return arteCompleta; }
+	int getMargemDaArte() { return margemDaArte; }
 
 	private java.awt.Rectangle getPesNoMapa() {
 		int larguraSprite = player.mapaIdle[0].getWidth();
@@ -108,7 +123,7 @@ public class WorldMap extends Scene {
 						entradaPontaDePedraHeight),
 
 				new java.awt.Rectangle(entradaFlorestaX, entradaFlorestaY, entradaFlorestaWidth,
-						entradaFlorestaHeight) };
+						entradaFlorestaHeight), AREA_PONTE, AREA_FLORESTA };
 	}
 
 	public boolean temCarrocasViagem() {
@@ -160,6 +175,7 @@ public class WorldMap extends Scene {
 	public void voltarWorldMap() {
 
 		player.restaurarPosicaoNoMapa(ultimaPosicaoX, ultimaPosicaoY);
+		entradaEmAproximacao = -1;
 		caravana.reiniciarCaminho();
 		numeroRetornos++;
 
@@ -168,6 +184,14 @@ public class WorldMap extends Scene {
 		camera = new CameraTopDown(mapa.getWidth(), mapa.getHeight());
 		camera.tick(player);
 
+	}
+
+	void prepararRetornoDaFloresta(boolean direita) {
+		int centroX = direita ? AREA_FLORESTA.x + AREA_FLORESTA.width + DISTANCIA_SAIDA_FLORESTA
+				: AREA_FLORESTA.x - DISTANCIA_SAIDA_FLORESTA;
+		int pesY = 184;
+		ultimaPosicaoX = centroX - player.mapaIdle[0].getWidth() / 2;
+		ultimaPosicaoY = pesY - player.mapaIdle[0].getHeight() + RECUO_PES;
 	}
 
 	public long getNumeroRetornos() {
@@ -221,7 +245,11 @@ public class WorldMap extends Scene {
 		// REMOVE A TRANSPARÊNCIA E MANTÉM SOMENTE A COR RGB
 		int cor = mapa.getRGB(x, y) & 0xFFFFFF;
 
-		return cor == 0x146CDA || cor == 0x285CC4 || cor == 0x1056AE || cor == 0xBB7547;
+		return cor == 0xBB7547 || ehAzulDaAgua(cor);
+	}
+
+	static boolean ehAzulDaAgua(int cor) {
+		return cor == 0x146CDA || cor == 0x285CC4 || cor == 0x1056AE;
 	}
 
 	public boolean posicaoSaveValida(int x, int y) {
@@ -335,13 +363,20 @@ public class WorldMap extends Scene {
 
 		// O nome e a confirmação consultam exatamente a mesma entrada.
 		int entrada = getEntradaEmContato();
+		if (entrada != entradaEmAproximacao) {
+			entradaEmAproximacao = entrada;
+			if (entrada >= 0) {
+				double centroAnterior = getPesNoMapa().getCenterX() + antigaX - player.getX();
+				aproximacaoPelaDireita = centroAnterior > getAreasEntradas()[entrada].getCenterX();
+			}
+		}
 
 		if (entrada >= 0 && player.action) {
 			ultimaPosicaoX = player.getXPreciso();
 			ultimaPosicaoY = player.getYPreciso();
 
 			audios.Audio.tocarConfirmar();
-			Game.sceneManager.changeScene(DESTINOS_ENTRADAS[entrada]);
+			Game.sceneManager.changeScene(DESTINOS_ENTRADAS[entrada], aproximacaoPelaDireita);
 			return;
 		}
 

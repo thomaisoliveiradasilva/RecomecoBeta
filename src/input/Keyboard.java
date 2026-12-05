@@ -10,6 +10,8 @@ import audios.Audio;
 import entidades.Player;
 import inventario.InventoryMenu;
 import main.Game;
+import world.BarcoInterior;
+import world.NavegacaoBarco;
 import world.WorldMap;
 import world.Scene;
 
@@ -108,6 +110,8 @@ public class Keyboard implements KeyListener, FocusListener {
 		}
 		Scene scene = Game.sceneManager.getCurrentScene();
 
+		if (scene instanceof BarcoInterior cabine && cabine.menuVolanteAberto()
+				|| scene instanceof NavegacaoBarco navegacao && !navegacao.emManobra()) return KeyEvent.VK_J;
 
 		if (scene instanceof WorldMap || (!player.estaCarregandoEscada() && scene.temSerraSobCoberturaEmContato(player)))
 			return KeyEvent.VK_J;
@@ -175,6 +179,8 @@ public class Keyboard implements KeyListener, FocusListener {
 				livre && !(Game.sceneManager.getCurrentScene() instanceof WorldMap) && comandoAtivo(KeyEvent.VK_L));
 		if (!livre || !comandoAtivo(KeyEvent.VK_K))
 			player.setPuloPressionado(false);
+		if (!livre || !comandoAtivo(KeyEvent.VK_J))
+			player.definirBombeamentoContinuo(false);
 		if (!livre || !comandoAtivo(KeyEvent.VK_U)) {
 		    player.setUsoFerramentaContinuo(false);
 		}
@@ -369,6 +375,8 @@ public class Keyboard implements KeyListener, FocusListener {
 		player.setCorridaPressionada(false);
 		player.setUsoFerramentaContinuo(false);
 		player.setPuloPressionado(false);
+		player.definirBombeamentoContinuo(false);
+		player.cancelarDescidaApoio();
 		pararColetaContinua();
 		pararDescarteContinuo();
 
@@ -513,6 +521,42 @@ public class Keyboard implements KeyListener, FocusListener {
 
 	private void processarPressionamento(int tecla) {
 		if (direcionaisBloqueadosRetorno.contains(tecla)) return;
+		if (Game.sceneManager != null && !Game.sceneManager.estaEmTransicao() && !Game.menuInicial.estaAberto()) {
+			Scene cena = Game.sceneManager.getCurrentScene();
+			if (cena instanceof BarcoInterior cabine && cabine.menuVolanteAberto()) {
+				boolean novoJ = tecla == KeyEvent.VK_J && !jPressionado;
+				if (tecla == KeyEvent.VK_J) jPressionado = true;
+				if (tecla == KeyEvent.VK_K || tecla == KeyEvent.VK_ESCAPE) voltarEdicaoPressionado = true;
+				cabine.receberTeclaVolante(tecla, novoJ);
+				return;
+			}
+			if (cena instanceof NavegacaoBarco navegacao) {
+				if (navegacao.perguntaAberta()) {
+					boolean novoJ = tecla == KeyEvent.VK_J && !jPressionado;
+					if (tecla == KeyEvent.VK_J) jPressionado = true;
+					navegacao.responderPergunta(tecla, novoJ);
+					return;
+				}
+				if (!navegacao.emManobra()) {
+					switch (tecla) {
+						case KeyEvent.VK_A, KeyEvent.VK_LEFT -> player.setLeft(true);
+						case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> player.setRight(true);
+						case KeyEvent.VK_W, KeyEvent.VK_UP -> player.setUp(true);
+						case KeyEvent.VK_S, KeyEvent.VK_DOWN -> player.setDown(true);
+						case KeyEvent.VK_U -> {
+							if (!uPressionado) navegacao.abrirPergunta();
+							uPressionado = true;
+						}
+						case KeyEvent.VK_J -> {
+							if (!jPressionado) navegacao.interagirPorta(player);
+							jPressionado = true;
+						}
+						default -> { }
+					}
+				}
+				return;
+			}
+		}
 		if (tecla == KeyEvent.VK_PAUSE) tecla = KeyEvent.VK_BACK_SPACE;
 
 		if (tecla == KeyEvent.VK_BACK_SPACE && !Game.menuInicial.estaAberto()) {
@@ -906,6 +950,9 @@ public class Keyboard implements KeyListener, FocusListener {
 					repeticaoItem.restart();
 				}
 			}
+			else if (tecla == KeyEvent.VK_U && novoPressionamentoU) {
+				inventoryMenu.alternarFiltroCatalogo();
+			}
 
 			// IMPORTANTE:
 			// NÃO DEIXA O PLAYER RECEBER AS TECLAS
@@ -913,7 +960,10 @@ public class Keyboard implements KeyListener, FocusListener {
 		}
 
 		if (player.estaBombeando()) {
-			if (novoPressionamentoJ) player.repetirBombeamento();
+			if (novoPressionamentoJ) {
+				player.repetirBombeamento();
+				player.definirBombeamentoContinuo(true);
+			}
 			return;
 		}
 
@@ -963,6 +1013,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		}
 
 		if (novoPressionamentoJ && Game.sceneManager.getCurrentScene().acionarBombaDagua(player)) {
+			player.definirBombeamentoContinuo(true);
 			pararDescarteContinuo();
 			repeticaoItemParar();
 			player.setAction(false);
@@ -1292,8 +1343,10 @@ public class Keyboard implements KeyListener, FocusListener {
 		}
 
 		if (tecla == KeyEvent.VK_K) {
-			if (!(Game.sceneManager.getCurrentScene() instanceof WorldMap))
+			if (!(Game.sceneManager.getCurrentScene() instanceof WorldMap)) {
+				if (player.down) player.solicitarDescidaApoio();
 				player.setPuloPressionado(true);
+			}
 			return;
 		}
 
@@ -1393,6 +1446,7 @@ public class Keyboard implements KeyListener, FocusListener {
 	}
 
 	private void processarSoltura(int tecla) {
+		if (tecla == KeyEvent.VK_J) player.definirBombeamentoContinuo(false);
 		if (tecla == KeyEvent.VK_J || tecla == KeyEvent.VK_ENTER) inventoryMenu.soltarTeclaFabricacao(tecla);
 		if (tecla == KeyEvent.VK_U && !comandoAtivo(KeyEvent.VK_U))
 			Game.estudoMesa.soltarTeclaEstudo();

@@ -754,7 +754,8 @@ public class Game extends Canvas {
 			desenharMundo(cena::renderFagulhasNoExterior);
 			desenharCamada(editorBau::renderSeletor);
 
-			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo() && !(cena instanceof world.WorldMap)) {
+			boolean exibeHudLateral = !(cena instanceof world.WorldMap || cena instanceof world.NavegacaoBarco);
+			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo() && exibeHudLateral) {
 				desenharCamada(inventoryMenu::renderHotbarCenario);
 				desenharCamada(inventoryMenu::renderIndicadores);
 				desenharCamada(inventoryMenu::renderSaldo);
@@ -769,7 +770,7 @@ public class Game extends Canvas {
 					&& !construtor.estaPosicionando() && !editorBau.estaAtivo()) {
 				desenharCamada(cicloDiaNoite::renderRelogio);
 			}
-			if (!(cena instanceof world.WorldMap)) {
+			if (exibeHudLateral) {
 				java.awt.Point cabeca = cena.getCabecaPlayerNaTela(player);
 
 				desenharCamada(g -> inventoryMenu.getHotbar().renderSeletorEquipamentos(g, cabeca.x, cabeca.y));

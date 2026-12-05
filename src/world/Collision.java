@@ -1,12 +1,42 @@
 package world;
 
 import java.awt.Rectangle;
+import java.util.List;
 
 import entidades.Entity;
 import entidades.Player;
 import plataformas.Plataforma;
+import plataformas.PlataformaAtravessavel;
+import plataformas.PlataformaInclinada;
 
 public class Collision {
+
+    public static int limiteDoSolo(Rectangle antes, Rectangle corpo, List<Plataforma> plataformas) {
+        int base = (int) corpo.getMaxY();
+        int pisoMaisBaixo = Integer.MIN_VALUE;
+        int pisoCruzado = Integer.MAX_VALUE;
+        for (Plataforma piso : plataformas) {
+            if (piso instanceof plataformas.PlataformaAndar || piso instanceof PlataformaAtravessavel) continue;
+            int esquerda = Math.max(corpo.x, piso.getX());
+            int direita = Math.min((int) corpo.getMaxX(), piso.getX() + piso.getWidth());
+            if (esquerda >= direita) continue;
+            int altura = Math.min(piso.alturaEm(esquerda), piso.alturaEm(direita - 1));
+            pisoMaisBaixo = Math.max(pisoMaisBaixo, altura);
+            if (antes != null && antes.getMaxY() <= altura && base >= altura) {
+                pisoCruzado = Math.min(pisoCruzado, altura);
+            }
+        }
+        if (pisoCruzado != Integer.MAX_VALUE) return pisoCruzado;
+        return pisoMaisBaixo == Integer.MIN_VALUE ? Integer.MAX_VALUE : pisoMaisBaixo;
+    }
+
+    static void corrigirPenetracaoNoSolo(objetos.Objeto objeto, Rectangle antes, List<Plataforma> plataformas) {
+        Rectangle corpo = objeto.getHitbox();
+        int altura = limiteDoSolo(antes, corpo, plataformas);
+        if (corpo.getMaxY() > altura) {
+            apoiarBloco(objeto, objeto.getY() + altura - (int) corpo.getMaxY());
+        }
+    }
 
     // COLISÃO DA ENTIDADE COM UMA PLATAFORMA
     public static void plataforma(Entity entidade, Plataforma plataforma) {
@@ -23,6 +53,11 @@ if (entidade instanceof entidades.Player jogador && jogador.estaNaEscada())
 
 
         Rectangle hitbox = entidade.getHitbox();
+
+        if (plataforma instanceof PlataformaInclinada || plataforma instanceof PlataformaAtravessavel) {
+            colidirSuperficie(entidade, plataforma, hitbox, corpoAntes);
+            return;
+        }
 
         int plataformaX = plataforma.getX();
         int plataformaY = plataforma.getY();
@@ -63,6 +98,42 @@ if (entidade instanceof entidades.Player jogador && jogador.estaNaEscada())
         if (entidade instanceof entidades.Player player) player.confirmarApoioPulo();
     }
 
+    private static void colidirSuperficie(Entity entidade, Plataforma piso, Rectangle corpo, Rectangle antes) {
+        if (entidade.getVy() < 0) return;
+
+        int centro = (int) corpo.getCenterX();
+        boolean inclinada = piso instanceof PlataformaInclinada;
+        if (inclinada ? centro < piso.getX() || centro >= piso.getX() + piso.getWidth()
+                : corpo.getMaxX() <= piso.getX() || corpo.x >= piso.getX() + piso.getWidth()) return;
+
+        int altura = piso.alturaEm(centro);
+        Player jogadorNaLadeira = entidade instanceof Player jogador && piso instanceof PlataformaInclinada rampa
+                && rampa.permiteDescidaEm(altura) ? jogador : null;
+        if (jogadorNaLadeira != null && jogadorNaLadeira.deveIgnorarApoio(altura)) return;
+
+        int offsetPes = (int) corpo.getMaxY() - entidade.getY();
+        double pes = entidade.getYPreciso() + offsetPes;
+        double pesAntes = antes == null ? pes - entidade.getVy() : antes.getMaxY();
+
+        if (piso instanceof PlataformaAtravessavel && entidade instanceof Player jogador) {
+            apoiarPorCima(jogador, new Rectangle(piso.getX(), altura, piso.getWidth(), 1), pesAntes);
+            return;
+        }
+
+        // Quem já estava apoiado acompanha a subida ou a descida com o movimento horizontal.
+        boolean acompanhando = inclinada && antes != null
+                && Math.abs(pesAntes - piso.alturaEm((int) antes.getCenterX())) <= 1;
+        if (acompanhando || (pesAntes <= altura && pes >= altura)) {
+            if (jogadorNaLadeira != null) {
+                jogadorNaLadeira.setY(altura - offsetPes);
+                jogadorNaLadeira.vy = 0;
+                jogadorNaLadeira.confirmarApoioAtravessavel();
+            } else {
+                apoiarBloco(entidade, altura - offsetPes);
+            }
+        }
+    }
+
     private static void colidirAndar(Entity entidade, plataformas.PlataformaAndar andar, Rectangle corpoAntes) {
         Rectangle corpo = entidade instanceof Player jogador && andar.estaNoSubsolo()
                 ? jogador.getCorpoParaParede() : entidade.getHitbox();
@@ -72,9 +143,14 @@ if (entidade instanceof entidades.Player jogador && jogador.estaNaEscada())
         int offsetTopo = entidade instanceof entidades.Player jogador ? jogador.getOffsetTopoColisaoSolida() : offsetPes;
         double topo = entidade.getYPreciso() + offsetTopo;
         double base = entidade.getYPreciso() + offsetPes + corpo.height;
-        if (corpo.getMaxX() <= piso.x || corpo.x >= piso.getMaxX()
-                || base < piso.y || topo >= piso.getMaxY()) return;
+        if (corpo.getMaxX() <= piso.x || corpo.x >= piso.getMaxX() || base < piso.y) return;
         double baseAntes = corpoAntes == null ? base - entidade.getVy() : corpoAntes.getMaxY();
+        if (topo >= piso.getMaxY()) {
+            if (!(entidade instanceof Player) && baseAntes <= piso.y && entidade.getVy() >= 0) {
+                apoiarBloco(entidade, piso.y - corpo.height - offsetPes);
+            }
+            return;
+        }
         double topoAntes = baseAntes - (offsetPes + corpo.height - offsetTopo);
         if (corpoAntes != null && baseAntes > piso.y + 1 && topoAntes < piso.getMaxY()) {
             if (corpoAntes.getMaxX() <= piso.x) {

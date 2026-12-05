@@ -20,6 +20,38 @@ import tiles.Tile;
 public class Pier extends SceneRecursos {
 	private static final BufferedImage VOVO = new Spritsheet("/res/Npcs/vovo.png").spritsheet;
 	private static final int VOVO_X = 375;
+	private static final int ACESSO_ABRIGO = 600;
+	private static final int ACESSO_FLORESTA = 744;
+	private static final int PISO_PONTE = 285;
+
+	private boolean pertoDoAcesso(Player jogador, int acesso) {
+		return estaPisandoNaPonte(jogador) && CenarioDoAbrigo.perto(jogador, acesso, PISO_PONTE, 29);
+	}
+
+	@Override
+	public boolean temPortaEmContato(Player jogador) {
+		return (barco != null && barco.podeEntrar(jogador))
+				|| pertoDoAcesso(jogador, ACESSO_ABRIGO) || pertoDoAcesso(jogador, ACESSO_FLORESTA)
+				|| super.temPortaEmContato(jogador);
+	}
+
+	@Override
+	public boolean interagirPorta(Player jogador) {
+		if (CenarioDoAbrigo.podeInteragir(jogador)) {
+			if (barco != null && barco.podeEntrar(jogador)) return barco.entrar(jogador, hotbar, this);
+			if (pertoDoAcesso(jogador, ACESSO_ABRIGO))
+				return Game.sceneManager.getSobAPonte().entrarPeloPier(jogador);
+			if (pertoDoAcesso(jogador, ACESSO_FLORESTA))
+				return Game.sceneManager.getFloresta().entrarPeloPier(jogador);
+		}
+		return super.interagirPorta(jogador);
+	}
+
+	boolean voltarAoPier(Player jogador) {
+		if (!Game.sceneManager.irPara(this, PLAYER_ENTRADA_X, PLAYER_ENTRADA_Y)) return false;
+		jogador.direcaoAtual = jogador.direita;
+		return true;
+	}
 	private static final int VOVO_PES = 285;
 
 	private boolean pertoDaVovo(Player jogador) {
@@ -36,20 +68,6 @@ public class Pier extends SceneRecursos {
 
 	private void renderizarVovo(Graphics g) {
 		g.drawImage(VOVO, VOVO_X, VOVO_PES - 70, 30, 70, null);
-		if (pertoDaVovo(player) && (Game.inventoryMenuAtivo == null || !Game.inventoryMenuAtivo.estaAberto())) {
-			Graphics textoNpc = g.create();
-			try {
-				textoNpc.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 10));
-				String texto = "J / X  Vovó";
-				int x = VOVO_X + 15 - textoNpc.getFontMetrics().stringWidth(texto) / 2;
-				textoNpc.setColor(java.awt.Color.BLACK);
-				textoNpc.drawString(texto, x + 1, VOVO_PES - 74);
-				textoNpc.setColor(java.awt.Color.WHITE);
-				textoNpc.drawString(texto, x, VOVO_PES - 75);
-			} finally {
-				textoNpc.dispose();
-			}
-		}
 	}
 	
 	public List<Tile> tiles;
@@ -143,6 +161,14 @@ public class Pier extends SceneRecursos {
 
 	@Override
 	public void render(Graphics g) {
+		renderizarPier(g, false, 0);
+	}
+
+	void renderizarManobra(Graphics g, int deslocamentoBarco) {
+		renderizarPier(g, true, deslocamentoBarco);
+	}
+
+	private void renderizarPier(Graphics g, boolean manobrando, int deslocamentoBarco) {
 		
 		iniciarCamera2D(g, player);
 		renderizarFundo(g,backgroundPier);		
@@ -159,7 +185,9 @@ public class Pier extends SceneRecursos {
 		
 		renderizarConstrucoes(g);
 		
-		if (ponte != null) ponte.render(g);
+		if (ponte != null) {
+			ponte.render(g);
+		}
 		// PLAYER
 		
         renderizarObjetos(g);
@@ -168,15 +196,27 @@ public class Pier extends SceneRecursos {
         // Ordem visual: carroças, escadas e jogador com sua carga.
         renderizarEscadasProntas(g);
 
-        player.renderTroncos(g);
-		if (barco != null) barco.render(g);
+        if (!manobrando) player.renderTroncos(g);
+		if (barco != null) {
+			Graphics desenhoBarco = g.create();
+			try {
+				desenhoBarco.translate(deslocamentoBarco, 0);
+				if (manobrando) barco.render(desenhoBarco);
+				else barco.renderizarCamada(desenhoBarco, false);
+			} finally {
+				desenhoBarco.dispose();
+			}
+		}
 		renderizarItensNoChao(g);
 		renderizarVovo(g);
-		player.render(g);
+		if (!manobrando) player.render(g);
+		if (!manobrando && barco != null) {
+			barco.renderizarCamada(g, true);
+		}
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
 
-		player.renderObjetoNasMaos(g);
+		if (!manobrando) player.renderObjetoNasMaos(g);
 		for (objetos.EfeitoImpacto efeito : efeitosImpacto) {
 			efeito.render(g);
 		}

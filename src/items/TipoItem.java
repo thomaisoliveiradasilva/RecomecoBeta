@@ -63,7 +63,7 @@ public enum TipoItem {
 			Imagens.po(0x55496e, 0xa79bb6)),
 	BALDE_DAGUA("BALDE D’ÁGUA", "Água coletada na bomba manual.", 99,
 			new Spritsheet("/res/balde-dagua.png").spritsheet),
-	BALDE_MADEIRA("BALDE DE MADEIRA", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIcone()),
+	BALDE_MADEIRA("BALDE DE MADEIRA", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIconeMadeira()),
 	BALDE_METAL("BALDE DE METAL", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIcone());
 
 	public int getPrecoCompraLivro() {

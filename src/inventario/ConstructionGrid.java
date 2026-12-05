@@ -26,9 +26,9 @@ public class ConstructionGrid {
 	static final int SLOT_LAMPIAO = 17;
 	static final int SLOT_MOTOR_REFORCADO = 18;
 	static final int SLOT_MOTOR_INDUSTRIAL = 19;
-	static final int SLOT_BALDE_MADEIRA = 23;
-	static final int SLOT_BALDE_METAL = 24;
-	static final int MADEIRA_POR_BALDE = 3;
+	static final int SLOT_BALDE_MADEIRA = 21;
+	static final int SLOT_BALDE_METAL = 23;
+	static final int BARROTES_POR_BALDE = 10;
 	static final int FERRO_POR_BALDE = 2;
 
 	private final BufferedImage[] icones = new BufferedImage[TOTAL_SLOTS];
@@ -102,23 +102,22 @@ public class ConstructionGrid {
 		definir(SLOT_LAMPIAO, -1, "Lampião", TipoItem.LAMPIAO.getSprite(), TipoItem.LAMPIAO.getSprite(),
 				new ItemStack(TipoItem.MADEIRA_FINA, objetos.Lampiao.GRAVETOS),
 				new ItemStack(TipoItem.MINERIO_COBRE, objetos.Lampiao.MINERIOS_COBRE));
-		definirTriturador(20, false);
-		definirTriturador(21, true);
+		definirTrituradorPequeno(20);
 		BufferedImage bomba = plataformaTiles.BombaDagua.getPrevia();
 		definir(22, plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR, "Bomba d’água manual",
 				miniatura(bomba, 16), bomba, new ItemStack(TipoItem.BARRA_FERRO, plataformaTiles.BombaDagua.BARRAS_NECESSARIAS));
-		BufferedImage balde = objetos.Balde.getIcone();
-		definir(SLOT_BALDE_MADEIRA, -1, "Balde de madeira", balde, balde,
-				new ItemStack(TipoItem.MADEIRA, MADEIRA_POR_BALDE));
-		definir(SLOT_BALDE_METAL, -1, "Balde de metal", balde, balde,
+		BufferedImage baldeMadeira = TipoItem.BALDE_MADEIRA.getSprite();
+		definir(SLOT_BALDE_MADEIRA, -1, "Balde de madeira", baldeMadeira, baldeMadeira,
+				new ItemStack(TipoItem.BARROTE_PEQUENO, BARROTES_POR_BALDE));
+		BufferedImage baldeMetal = TipoItem.BALDE_METAL.getSprite();
+		definir(SLOT_BALDE_METAL, -1, "Balde de metal", baldeMetal, baldeMetal,
 				new ItemStack(TipoItem.BARRA_FERRO, FERRO_POR_BALDE));
 	}
 
-	private void definirTriturador(int slot, boolean grande) {
-		int id = grande ? construcao.Triturador.RECEITA_GRANDE : construcao.Triturador.RECEITA_PEQUENO;
+	private void definirTrituradorPequeno(int slot) {
 		var arte = construcao.Triturador.getArte();
-		definir(slot, id, grande ? "Triturador grande" : "Triturador pequeno", miniatura(arte, 16), arte,
-				construcao.Triturador.materiais(grande).stream()
+		definir(slot, construcao.Triturador.RECEITA_PEQUENO, "Triturador pequeno", miniatura(arte, 16), arte,
+				construcao.Triturador.materiais(false).stream()
 						.map(material -> new ItemStack(material.tipo(), material.quantidade())).toArray(ItemStack[]::new));
 	}
 

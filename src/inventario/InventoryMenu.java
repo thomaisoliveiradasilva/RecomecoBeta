@@ -33,6 +33,8 @@ public class InventoryMenu {
 	private static final int ESPACAMENTO_CATEGORIA = 33;
 	private static final int TAMANHO_ABA = 32;
 	private static final int[] POSICOES_ABAS = {38, 70, 102, 208, 241, 274, 306};
+	private static final Rectangle FILTRO_CATALOGO = new Rectangle(393, 39, 149, 18);
+	private boolean apenasItensEstudados;
 	private static final int HOTBAR_X = 33, HOTBAR_Y = 223, HOTBAR_PASSO = 31, HOTBAR_ALTURA = 30;
 	private static final int LARGURA_MENU = 560;
 	private static final int ALTURA_MENU = 336;
@@ -85,6 +87,7 @@ public class InventoryMenu {
 	private static final int MENU_BAU_ALTURA = ALTURA_MENU;
 
 	private BufferedImage menuCatalogo;
+	private final BufferedImage menuMapa;
 	// IMAGEM DO TRONCO GRANDE QUE O JOGADOR CARREGA NO OMBRO.
 	// USA O MESMO RECORTE DO TRONCO SEPARADO DA ÁRVORE.
 	private final BufferedImage iconeTroncoGrande = new graficos.Spritsheet("/res/arvores/arvores_anin.png")
@@ -159,6 +162,7 @@ public class InventoryMenu {
 		arteExperiencia = menu.getSubimage(206, 128, 73, 14);
 
 		menuCatalogo = imagemMenus.getSubimage(2240, 0, LARGURA_MENU, ALTURA_MENU);
+		menuMapa = imagemMenus.getSubimage(2800, 0, LARGURA_MENU, ALTURA_MENU);
 		menuBau = imagemMenus.getSubimage(0, 352, LARGURA_MENU, ALTURA_MENU);
 	}
 	public boolean estaComFornalhaAberta() {
@@ -452,13 +456,19 @@ public class InventoryMenu {
 		inventory.getCursor().voltarParaCategorias(categoria);
 		inventory.confirmarCategoria();
 		if (categoria == InventoryCategory.CONTRUIR) painelConstrucao.reiniciar();
-		if (abaCatalogo()) inventory.getCursor().getCatalogo().atualizarFiltro(
-				inventory.getExperiencia(), categoria == InventoryCategory.MELHORAR);
+		if (abaCatalogo()) inventory.getCursor().getCatalogo().atualizarFiltro(inventory.getExperiencia(), apenasItensEstudados);
 	}
 
 	private boolean abaCatalogo() {
 		InventoryCategory categoria = inventory.getCategoriaAtual();
-		return categoria == InventoryCategory.CRIAR || categoria == InventoryCategory.MELHORAR;
+		return categoria == InventoryCategory.CRIAR;
+	}
+
+	public void alternarFiltroCatalogo() {
+		if (!estaAberto() || !abaCatalogo() || itemNaMao != null) return;
+		apenasItensEstudados = !apenasItensEstudados;
+		inventory.getCursor().getCatalogo().atualizarFiltro(inventory.getExperiencia(), apenasItensEstudados);
+		Audio.tocarDirecional();
 	}
 
 	private void entrarNaAba() {
@@ -471,7 +481,8 @@ public class InventoryMenu {
 				}
 			}
 			case MOCHILA -> cursor.selecionarSlot(InventoryArea.MOCHILA, 0, 0);
-			case CRIAR, MELHORAR -> {
+			case MAPA -> { }
+			case CRIAR -> {
 				if (cursor.getCatalogo().linhas() > 0) cursor.focarCatalogo();
 			}
 			case MISSOES -> focoMissoes = true;
@@ -567,6 +578,10 @@ public class InventoryMenu {
 		CatalogoEstudos catalogo = cursor.getCatalogo();
 		int localX = mouseX - x;
 		int localY = mouseY - y;
+		if (FILTRO_CATALOGO.contains(localX, localY)) {
+			alternarFiltroCatalogo();
+			return true;
+		}
 		boolean selecionou = catalogo.clicar(localX, localY);
 		if (!selecionou && localY >= 205 && localY < 220) {
 			if (localX >= 35 && localX < 58) selecionou = catalogo.mudarPagina(-1);
@@ -2038,6 +2053,13 @@ public class InventoryMenu {
 			return;
 		}
 
+		if (inventory.getCategoriaAtual() == InventoryCategory.MAPA) {
+			renderizarAbaMapa(g);
+			desenharAbasInventario(g);
+			desenharAbaEmFoco(g);
+			return;
+		}
+
 		if (inventory.getCategoriaAtual() == InventoryCategory.OPCAO) {
 			desenharArteMenu(g);
 			renderHotbar(g);
@@ -2091,11 +2113,13 @@ public class InventoryMenu {
 			boolean foco = cursor.getArea() == InventoryArea.CATALOGO;
 			pagina.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
 			pagina.setColor(new Color(60, 40, 25));
-			pagina.drawString(inventory.getCategoriaAtual() == InventoryCategory.MELHORAR
-					? "Itens estudados" : "Todos os itens", 398, 32);
+			pagina.drawString(apenasItensEstudados ? "Itens estudados" : "Todos os itens", 398, 32);
+			pagina.setFont(FONTE_MENU);
+			pagina.drawRect(FILTRO_CATALOGO.x, FILTRO_CATALOGO.y, FILTRO_CATALOGO.width, FILTRO_CATALOGO.height);
+			pagina.drawString(apenasItensEstudados ? "U  Mostrar todos" : "U  Mostrar estudados", 399, 52);
 			if (catalogo.linhas() == 0) {
 				pagina.setFont(FONTE_MENU);
-				pagina.drawString("Estude um item na aba Livros.", 398, 52);
+				pagina.drawString("Estude um item na aba Livros.", 398, 72);
 			}
 			catalogo.renderGrade(pagina, inventory.getExperiencia());
 			if (catalogo.paginas() > 1) {
@@ -2117,13 +2141,38 @@ public class InventoryMenu {
 		return conteudo;
 	}
 
+	private void renderizarAbaMapa(Graphics g) {
+		Graphics pagina = recortarConteudoDasAbas(g);
+		try {
+			graficos.SpritePixel.desenhar(pagina, menuMapa, x, y, null);
+			pagina.setColor(TINTA_DETALHES_ITEM);
+			pagina.setFont(FONTE_TITULO);
+			pagina.drawString("Mapa do cenário", x + 40, y + 57);
+			Rectangle quadro = new Rectangle(x + 40, y + 75, 298, 101);
+			var cena = main.Game.sceneManager == null ? null : main.Game.sceneManager.getCurrentScene();
+			if (cena != null && cena.renderizarMapaInventario(pagina, quadro)) {
+				pagina.setColor(TINTA_DETALHES_ITEM);
+				pagina.setFont(FONTE_MENU);
+				int legendaY = quadro.y + quadro.height + 20;
+				pagina.drawString("Amarelo · Sua posição", x + 40, legendaY);
+				pagina.drawString("Azul · Entradas e saídas", x + 200, legendaY);
+			} else {
+				pagina.setFont(FONTE_MENU);
+				pagina.drawString("Sem mapa neste cenário.", quadro.x + 4, quadro.y + 20);
+			}
+		} finally {
+			pagina.dispose();
+		}
+	}
+
 	private void desenharAbasInventario(Graphics g) {
 		Graphics abas = g.create();
 		try {
 			for (int i = 0; i < POSICOES_ABAS.length; i++) {
 				int destino = x + POSICOES_ABAS[i];
 				int origem = POSICOES_ABAS[i];
-				abas.drawImage(menu, destino, y, destino + TAMANHO_ABA, y + 28,
+				BufferedImage arte = i == InventoryCategory.MAPA.ordinal() ? menuMapa : menu;
+				abas.drawImage(arte, destino, y, destino + TAMANHO_ABA, y + 28,
 						origem, 0, origem + TAMANHO_ABA, 28, null);
 			}
 
@@ -2353,7 +2402,7 @@ public class InventoryMenu {
 
 	private void desenharArteMenu(Graphics g) {
 		BufferedImage arte = switch (inventory.getCategoriaAtual()) {
-		case CRIAR, MELHORAR -> menuCatalogo;
+		case CRIAR -> menuCatalogo;
 		case OPCAO -> menuOpcoes;
 		default -> menu;
 		};

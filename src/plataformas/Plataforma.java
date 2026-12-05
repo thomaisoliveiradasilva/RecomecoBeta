@@ -16,6 +16,10 @@ public class Plataforma {
 		this.width = width;
 		this.height = height;
 	}
+
+	public int alturaEm(int x) {
+		return getY();
+	}
 	
 	
 	// RENDERIZA AS PLATAFORMA 

@@ -887,6 +887,8 @@ public abstract class Scene {
 	}
 
 // UNE APENAS LANCES PRONTOS, ALINHADOS E SEM ESPAÇOS ENTRE ELES.
+	public int getCentroEscalada(Rectangle faixa) { return (int) faixa.getCenterX() - 8; }
+
 	public java.awt.Rectangle encontrarFaixaEscada(Player jogador) {
 		java.awt.Rectangle corpo = jogador.getHitbox();
 		double pes = jogador.y + corpo.y - jogador.getY() + corpo.height;
@@ -1666,7 +1668,12 @@ public abstract class Scene {
 		}
 
 		if (ignorado instanceof CoberturaMaquinas cobertura) area = cobertura.areaTelhado(area.x, area.y);
-		if (ignorado instanceof BombaDagua && !bombaApoiadaNaTerra(area)) return false;
+		if (ignorado instanceof BombaDagua bomba) {
+			if (!bombaApoiadaNaTerra(area)) return false;
+			area = bomba.areaDoCorpo(area.x, area.y);
+		}
+
+		if (area.getMaxY() > Collision.limiteDoSolo(null, area, getPlataformasConstrucao())) return false;
 
 		if (!permitirSobreporJogador && area.intersects(jogador.getHitbox())) {
 
@@ -1695,28 +1702,7 @@ public abstract class Scene {
 		// O projeto da carroça pode ficar na frente de objetos e construções.
 		if (ignorado instanceof construcao.ProjetoCarroca) return true;
 
-		if (ignorado instanceof construcao.Fornalha) {
-			for (Entity outro : ocupantesEdicao()) {
-				if (outro instanceof objetos.arvores.ArvoreQuadrada arvore && !arvore.estaDestruido()
-						&& arvore.getEstado() != objetos.arvores.ArvoreQuadrada.Estado.TRONCO
-						&& area.intersects(arvore.getAreaAtaque())) return false;
-			}
-			return true;
-		}
-
-		// A fachada fica ao fundo, mas a entrada precisa permanecer desocupada.
-		for (var casa : casas) {
-			if (casa == ignorado || casa.estaDestruido()) continue;
-			if (area.intersects(casa.getPorta())) return false;
-		}
-		if (ignorado instanceof construcao.CasaDeMadeiraRustica casaMovida) {
-			Rectangle portaDestino = casaMovida.getPorta();
-			portaDestino.translate(area.x - casaMovida.getHitbox().x, area.y - casaMovida.getHitbox().y);
-			for (Entity outro : ocupantesEdicao()) {
-				if (outro == ignorado || outro instanceof objetos.Objeto objeto && objeto.estaDestruido()) continue;
-				if (portaDestino.intersects(outro.getHitbox())) return false;
-			}
-		}
+		if (ignorado instanceof construcao.Fornalha) return true;
 
         if (ignorado instanceof construcao.Escada) {
             // Escadas pertencem à camada da frente; somente outra escada ocupa essa camada.
@@ -1734,6 +1720,7 @@ public abstract class Scene {
 			}
 			if (ignorado instanceof MoverConstrucao estrutura && outro instanceof objetos.Lampiao lampiao
 					&& lampiao.estaPresoEm(estrutura)) continue;
+			if (arvoreDeFundo(outro) != arvoreDeFundo(ignorado)) continue;
 			if (outro instanceof construcao.CasaDeMadeiraRustica
 					&& !(ignorado instanceof construcao.CasaDeMadeiraRustica)) continue;
 			if (ignorado instanceof construcao.CasaDeMadeiraRustica
@@ -1746,6 +1733,7 @@ public abstract class Scene {
 			}
 
 			Rectangle areaOcupada = outro instanceof CoberturaMaquinas abrigo ? abrigo.areaTelhado() : outro.getHitbox();
+			if (outro instanceof BombaDagua bomba) areaOcupada = bomba.areaDoCorpo(bomba.getX(), bomba.getY());
 			if (!area.intersects(areaOcupada)) {
 				continue;
 			}
@@ -1765,7 +1753,12 @@ public abstract class Scene {
 			}
 		}
 
-		return !temItemNaArea(area);
+		return ignorado instanceof construcao.CasaDeMadeiraRustica || arvoreDeFundo(ignorado) || !temItemNaArea(area);
+	}
+
+	protected static boolean arvoreDeFundo(Entity objeto) {
+		return objeto instanceof objetos.Bambu || objeto instanceof objetos.arvores.ArvoreQuadrada arvore
+				&& arvore.getEstado() == objetos.arvores.ArvoreQuadrada.Estado.EM_PE;
 	}
 
 	private boolean encostaNoApoio(Rectangle area, ApoioConstrucao apoio) {
@@ -1828,6 +1821,12 @@ public abstract class Scene {
 
 	public int getLimiteSuperiorVisivel() {
 		return Math.min(-16, (int) Math.floor(main.Game.CANVASHEIGHT - main.Game.CANVASHEIGHT / getZoom()));
+	}
+
+	protected int getLimiteInferiorVisivel() { return Game.CANVASHEIGHT; }
+
+	protected double getTopoCameraDesejado(Player jogador, double alturaVisivel) {
+		return getLimiteSuperiorVisivel();
 	}
 
 	public int getLimiteSuperiorConstrucao() { return getLimiteSuperiorVisivel(); }
@@ -1901,6 +1900,12 @@ public abstract class Scene {
 	}
 
 	protected boolean portaEmContato(construcao.PortaInterior porta, Player jogador) {
+		if (porta instanceof construcao.Alcapao) {
+			Rectangle abertura = porta.getHitbox();
+			Rectangle corpo = jogador.getHitbox();
+			return corpo.getMaxX() > abertura.x && corpo.x < abertura.getMaxX()
+					&& Math.abs(corpo.getMaxY() - abertura.getMaxY()) <= 4;
+		}
 		return jogador.getHitbox().intersects(porta.getHitbox());
 	}
 
@@ -1944,7 +1949,7 @@ public abstract class Scene {
 
 		for (var porta : portasInteriores)
             if (!porta.ehSaida() && porta.estaPronta() && !porta.estaMarcadoParaDesmontar()
-                    && jogador.getHitbox().intersects(porta.getHitbox())) return Game.sceneManager.entrarPortaInterior(porta);
+                    && portaEmContato(porta, jogador)) return Game.sceneManager.entrarPortaInterior(porta);
 
         for (construcao.CasaDeMadeiraRustica casa : casas) {
 			if (casa.estaPronta() && jogador.getHitbox().intersects(casa.getPorta())) {
@@ -2022,8 +2027,10 @@ public abstract class Scene {
 		int piso=Integer.MAX_VALUE;
 		for(var plataforma:getPlataformasConstrucao()) {
 			if(corpo.x<plataforma.getX()+plataforma.getWidth() && corpo.getMaxX()>plataforma.getX()
-					&& plataforma.getY()>=corpo.getMaxY()-1) piso=Math.min(piso,plataforma.getY());
+					&& plataforma.alturaEm((int)corpo.getCenterX())>=corpo.getMaxY()-1)
+				piso=Math.min(piso,plataforma.alturaEm((int)corpo.getCenterX()));
 		}
+		piso = Math.min(piso, Collision.limiteDoSolo(null, corpo, getPlataformasConstrucao()));
 		if(piso==Integer.MAX_VALUE)return false;
 		tocha.setY(tocha.getY()+piso-(int)corpo.getMaxY());
 		return true;
@@ -3290,11 +3297,14 @@ public abstract class Scene {
 
 	// DESENHA AS CONSTRUÇÕES NA CAMADA DO CENÁRIO.
 	protected void renderizarConstrucoes(Graphics g) {
+		for (var objeto : getObjetosConstrucao()) {
+			if (arvoreDeFundo(objeto)) objeto.render(g);
+		}
+		for (var casa : casas) casa.render(g);
         for (var triturador : trituradores) triturador.render(g);
         for (var porta : portasInteriores) {
             if (!(this instanceof Subsolo) || !porta.ehSaida()) porta.render(g);
         }
-		for (var casa : casas) casa.render(g);
 		for (var longarina : longarinas) longarina.render(g);
 		for (var bau : baus) bau.render(g);
 
@@ -3358,6 +3368,23 @@ public abstract class Scene {
 		return cameraX;
 	}
 
+	protected boolean centralizarCenarioEstreito() { return false; }
+
+	protected void preencherFundoDaCamera(Graphics g, java.awt.Color cor) {
+		Graphics fundo = g.create();
+		try {
+			double zoom = getZoom();
+			int x = (int) Math.floor(getCameraRenderX());
+			int y = (int) Math.floor(getCameraRenderY());
+			int direita = (int) Math.ceil(getCameraRenderX() + Game.CANVASWIDTH / zoom);
+			int base = (int) Math.ceil(getCameraRenderY() + Game.CANVASHEIGHT / zoom);
+			fundo.setColor(cor);
+			fundo.fillRect(x, y, direita - x, base - y);
+		} finally {
+			fundo.dispose();
+		}
+	}
+
 	protected void iniciarCamera2D(Graphics g, Player player) {
 		double zoom = getZoom();
 		double larguraVisivel = main.Game.CANVASWIDTH / zoom;
@@ -3393,13 +3420,16 @@ public abstract class Scene {
 
 		cameraRenderX = Math.max(0,
 				Math.min(limiteAlinhado, engine.EscalaPixel.alinhar(cameraDesejada, pixelsPorUnidade)));
+		if (centralizarCenarioEstreito() && larguraCenario < larguraVisivel) {
+			cameraRenderX = engine.EscalaPixel.alinhar((larguraCenario - larguraVisivel) / 2.0, pixelsPorUnidade);
+		}
 		double topo = getLimiteSuperiorVisivel();
 		double alturaVisivel = main.Game.CANVASHEIGHT / zoom;
 
-		// O cenário atual usa CANVASHEIGHT como limite inferior.
-		double ultimoTopo = Math.max(topo, main.Game.CANVASHEIGHT - alturaVisivel);
+		double ultimoTopo = Math.max(topo, getLimiteInferiorVisivel() - alturaVisivel);
 
-		double desejadaY = alvoEditor == null ? topo : alvoEditor.y - alturaVisivel / 2.0;
+		double desejadaY = alvoEditor == null ? getTopoCameraDesejado(player, alturaVisivel)
+				: alvoEditor.y - alturaVisivel / 2.0;
 
 		double limitadaY = Math.max(topo, Math.min(desejadaY, ultimoTopo));
 
@@ -3622,6 +3652,8 @@ public abstract class Scene {
 
 	// RENDERIZA A CENA
 	public abstract void render(Graphics g);
+
+	public boolean renderizarMapaInventario(Graphics g, Rectangle area) { return false; }
 
 	public void renderizarInterface(Graphics g) {
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g;

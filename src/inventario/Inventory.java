@@ -22,7 +22,13 @@ public class Inventory {
 	private InventoryCursor cursor;
 	private Economia economia = new Economia();
 
+	public static final int PRECO_TERRENO_FLORESTA = 40;
+
 	Economia getEconomia() { return economia; }
+
+	public boolean possuiTerrenoFloresta() { return economia.possuiTerrenoFloresta(); }
+
+	public boolean comprarTerrenoFloresta() { return economia.comprarTerrenoFloresta(PRECO_TERRENO_FLORESTA); }
 
 	public void registrarConstrucao(construcao.MoverConstrucao projeto) {
 		Missao.registrarProjeto(projeto, economia);

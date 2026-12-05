@@ -143,8 +143,8 @@ public final class MenuConstrucao {
 			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> "Precisa de 2 lingotes de ferro, 2 de cobre e espaço.";
 			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> "Precisa de 4 lingotes de ferro, 3 de cobre e espaço.";
 			case ConstructionGrid.SLOT_LAMPIAO -> "Precisa de 4 gravetos, 2 minérios de cobre e espaço.";
-			case ConstructionGrid.SLOT_BALDE_MADEIRA -> "Precisa de " + ConstructionGrid.MADEIRA_POR_BALDE
-					+ " troncos cortados e espaço no inventário.";
+			case ConstructionGrid.SLOT_BALDE_MADEIRA -> "Precisa de " + ConstructionGrid.BARROTES_POR_BALDE
+					+ " barrotes pequenos e espaço no inventário.";
 			case ConstructionGrid.SLOT_BALDE_METAL -> "Precisa de " + ConstructionGrid.FERRO_POR_BALDE
 					+ " lingotes de ferro e espaço no inventário.";
 			default -> "Precisa de 1 carvão, 1 tronco cortado e espaço no inventário.";

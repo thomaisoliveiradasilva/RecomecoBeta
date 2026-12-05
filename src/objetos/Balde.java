@@ -12,7 +12,9 @@ import world.Scene;
 
 public class Balde extends Objeto {
 	private static final int TEMPO_ENCHER = 2 * GameLoop.FREQUENCIA;
-	private static final BufferedImage VAZIO = new Spritsheet("/res/Spritesheetudo1.0.png").getSprite(112, 176, 16, 16);
+	private static final Spritsheet ARTE = new Spritsheet("/res/Spritesheetudo1.0.png");
+	private static final BufferedImage VAZIO = ARTE.getSprite(112, 176, 16, 16);
+	private static final BufferedImage VAZIO_MADEIRA = ARTE.getSprite(96, 176, 16, 16);
 	private static final BufferedImage CHEIO = new Spritsheet("/res/balde-dagua.png").spritsheet;
 	private int agua;
 	private TipoItem tipoVazio;
@@ -21,12 +23,16 @@ public class Balde extends Objeto {
 		return VAZIO;
 	}
 
+	public static BufferedImage getIconeMadeira() {
+		return VAZIO_MADEIRA;
+	}
+
 	public static boolean ehBaldeVazio(TipoItem tipo) {
 		return tipo == TipoItem.BALDE_MADEIRA || tipo == TipoItem.BALDE_METAL;
 	}
 
 	public Balde(int x, int y, TipoItem tipo) {
-		this(x, y, 16, 16, VAZIO);
+		this(x, y, 16, 16, tipo == TipoItem.BALDE_MADEIRA ? VAZIO_MADEIRA : VAZIO);
 		if (!ehBaldeVazio(tipo)) throw new IllegalArgumentException("Tipo de balde inválido.");
 		tipoVazio = tipo;
 	}
@@ -73,5 +79,6 @@ public class Balde extends Objeto {
 			if (!ehBaldeVazio(tipoVazio)) throw new IllegalArgumentException("Tipo de balde inválido.");
 		}
 		if (estaCheio()) sprite = CHEIO;
+		else if (tipoVazio == TipoItem.BALDE_MADEIRA) sprite = VAZIO_MADEIRA;
 	}
 }

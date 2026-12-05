@@ -16,6 +16,8 @@ import objetos.Pedra;
 import tiles.GroundTile;
 import tiles.Tile;
 public class PontaDePedra extends SceneRecursos {
+	private static final int ACESSO_ROCHA_X = 112;
+	private static final int PISO = 295;
 
 	public List<Objeto> objeto = objetos;
 	private BufferedImage praiaPequena;
@@ -33,7 +35,7 @@ public class PontaDePedra extends SceneRecursos {
 		this.player = player;
 		this.praiaPequena = new Spritsheet("/res/praia_pequena.png").getSprite(0, 0, 416, 160);
 		plataformas = new ArrayList<>();
-		plataformas.add(new Plataforma(-MARGEM_CHAO, 295, getLarguraCenario() + MARGEM_CHAO, 16));
+		plataformas.add(new Plataforma(-MARGEM_CHAO, PISO, getLarguraCenario() + MARGEM_CHAO, 16));
 		renovarPedras();
 		
 		// USA O MESMO SPRITE DE AREIA DA PRAIA PEQUENA.
@@ -46,7 +48,7 @@ public class PontaDePedra extends SceneRecursos {
 
 		// MANTÉM O MESMO AJUSTE VISUAL DA PRAIA PEQUENA:
 		// O SPRITE COMEÇA 9 PIXELS ACIMA DA COLISÃO DO CHÃO.
-		int areiaY = 295 - 9;
+		int areiaY = PISO - 9;
 
 		// PREENCHE TODA A LARGURA DO CENÁRIO.
 		for (int x = 0; x < getLarguraCenario(); x += larguraTile) {
@@ -71,18 +73,36 @@ public class PontaDePedra extends SceneRecursos {
 		java.util.Collections.shuffle(veios);
 		List<Integer> posicoes = new ArrayList<>();
 		// Mantém a entrada livre e espaça as pedras para permitir a exploração.
-		for (int x = 192; x < getLarguraCenario() - 96; x += 64)
+		for (int x = 224; x < getLarguraCenario() - 96; x += 64)
 			posicoes.add(x + sorteio.nextInt(25));
 		java.util.Collections.shuffle(posicoes);
 		int proximo = 0;
 		for (int x : posicoes) {
 			if (proximo == veios.size()) break;
-			var pedra = new Pedra(x, 295 - 32, veios.get(proximo));
+			var pedra = new Pedra(x, PISO - 32, veios.get(proximo));
 			if (!localLivreSobreSuperficie(pedra, player, pedra.getHitbox(), false)) continue;
 			if (coletorItens.temItemNaArea(pedra.getHitbox())) continue;
 			objetos.add(pedra);
 			proximo++;
 		}
+	}
+
+	@Override
+	public boolean temPortaEmContato(Player jogador) {
+		return CenarioDoAbrigo.perto(jogador, ACESSO_ROCHA_X, PISO, 34) || super.temPortaEmContato(jogador);
+	}
+
+	@Override
+	public boolean interagirPorta(Player jogador) {
+		if (CenarioDoAbrigo.perto(jogador, ACESSO_ROCHA_X, PISO, 34) && CenarioDoAbrigo.podeInteragir(jogador))
+			return Game.sceneManager.getPassagemEntreIlhas().entrarDaPonta(jogador);
+		return super.interagirPorta(jogador);
+	}
+
+	boolean voltarDaPassagem(Player jogador) {
+		if (!CenarioDoAbrigo.viajar(jogador, this, ACESSO_ROCHA_X + 48, PISO, true)) return false;
+		jogador.direcaoAtual = jogador.direita;
+		return true;
 	}
 
 	// METODO ENTRADA NO CENARIO PONTA DE PEDRA
@@ -111,6 +131,7 @@ public class PontaDePedra extends SceneRecursos {
 		    tile.render(g);
 		}
 
+		EntradaNaRocha.desenhar(g, ACESSO_ROCHA_X, PISO);
 
 		renderizarConstrucoes(g);
 

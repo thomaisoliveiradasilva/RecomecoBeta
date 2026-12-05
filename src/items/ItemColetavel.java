@@ -166,6 +166,17 @@ public class ItemColetavel extends Entity {
         }
     }
 
+    void corrigirPenetracaoNoSolo(int altura) {
+        var corpo = getHitbox();
+        if (corpo.getMaxY() <= altura) return;
+        setY(getY() + altura - (int) corpo.getMaxY());
+        destinoX = getX();
+        destinoY = getY();
+        emLancamento = quedaFisica = false;
+        quiquesRestantes = 0;
+        vy = 0;
+    }
+
 	@Override
 	public void tick() {
 		if (tempoAnimacaoMineracao >= 0 && tempoAnimacaoMineracao < duracaoAnimacaoMineracao() - 1)

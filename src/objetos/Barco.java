@@ -1,6 +1,7 @@
 package objetos;
 
 import java.awt.Rectangle;
+import java.awt.Graphics;
 import java.awt.image.BufferedImage;
 
 import entidades.Player;
@@ -15,6 +16,7 @@ public class Barco extends Objeto {
 	private static final int TETO_Y = 16;
 	private static final int TETO_X = 48;
 	private static final int TETO_LARGURA = 112;
+	public static final int CENTRO_PORTA = 76;
 
 	private double fase;
 	private int deslocamentoAnterior;
@@ -55,7 +57,7 @@ public class Barco extends Objeto {
 
 		int alturaEntrada = escala(32);
 
-		return new Rectangle(getX() + escala(48), conves.y - alturaEntrada, escala(12), alturaEntrada);
+		return new Rectangle(getX() + escala(CENTRO_PORTA - 10), conves.y - alturaEntrada, escala(20), alturaEntrada);
 	}
 
 	private Rectangle getPonta() {
@@ -137,29 +139,43 @@ public class Barco extends Objeto {
 		}
 	}
 
-	public void verificarEntrada(Player jogador, inventario.Hotbar hotbar, Scene exterior) {
+	public boolean podeEntrar(Player jogador) {
+		return estaApoiado(jogador, getConves()) && jogador.getHitbox().intersects(getEntrada());
+	}
+
+	public boolean entrar(Player jogador, inventario.Hotbar hotbar, Scene exterior) {
 		if (Game.sceneManager.estaEmTransicao() || jogador.estaNaEscada() || jogador.segurando
 				|| jogador.temTransporteTroncos() || jogador.estaPuxandoCarroca()) {
-			return;
+			return false;
 		}
 
 		// Só entra pelo convés, nunca ao passar sobre o teto.
-		if (!estaApoiado(jogador, getConves()) || !jogador.getHitbox().intersects(getEntrada())) {
-			return;
-		}
+		if (!podeEntrar(jogador)) return false;
 
 		if (interior == null) {
 			interior = new BarcoInterior(jogador, hotbar, exterior, this);
 		}
 
-		Game.sceneManager.irPara(interior, interior.getEntradaX(), interior.getEntradaY());
+		return Game.sceneManager.irPara(interior, interior.getEntradaX(), interior.getEntradaY());
+	}
+
+	public void renderizarCamada(Graphics g, boolean casco) {
+		Graphics camada = g.create();
+		try {
+			int corte = getY() + escala(72);
+			int topo = casco ? corte : getY();
+			int altura = casco ? escala(112 - 72) : corte - topo;
+			camada.clipRect(getX(), topo, getLarguraVisual(), altura);
+			render(camada);
+		} finally {
+			camada.dispose();
+		}
 	}
 
 	public int getSaidaX(Player jogador) {
 		Rectangle corpo = jogador.getHitbox();
 
-		// Retorna à esquerda da entrada, evitando entrar novamente.
-		return getX() + escala(32) - (corpo.x - jogador.getX());
+		return getX() + escala(CENTRO_PORTA - 24) - (corpo.x - jogador.getX());
 	}
 
 	public int getSaidaY(Player jogador) {

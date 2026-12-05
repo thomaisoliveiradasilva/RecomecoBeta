@@ -14,6 +14,7 @@ public abstract class PlataformaTiles extends MoverConstrucao {
     private final int custo;
     private int materiaisRecebidos;
     private final plataformas.PlataformaAndar colisao;
+    private final int offsetColisaoX;
     private final int offsetColisaoY;
 
     protected PlataformaTiles(int x, int y, BufferedImage imagem, TipoItem material, int custo,
@@ -23,16 +24,24 @@ public abstract class PlataformaTiles extends MoverConstrucao {
 
     protected PlataformaTiles(int x, int y, BufferedImage imagem, TipoItem material, int custo,
             world.Scene cena, int largura, int altura, int offsetColisaoY, int alturaColisao) {
+        this(x, y, imagem, material, custo, cena, largura, altura, 0, offsetColisaoY, largura, alturaColisao);
+    }
+
+    protected PlataformaTiles(int x, int y, BufferedImage imagem, TipoItem material, int custo,
+            world.Scene cena, int largura, int altura, int offsetColisaoX, int offsetColisaoY,
+            int larguraColisao, int alturaColisao) {
         super(x, y, largura, altura, imagem);
         this.material = material;
         this.custo = custo;
+        this.offsetColisaoX = offsetColisaoX;
         this.offsetColisaoY = offsetColisaoY;
-        colisao = new plataformas.PlataformaAndar(x, y + offsetColisaoY, largura, alturaColisao, cena);
+        colisao = new plataformas.PlataformaAndar(x + offsetColisaoX, y + offsetColisaoY,
+                larguraColisao, alturaColisao, cena);
     }
 
     public boolean estaPronta() { return materiaisRecebidos == custo; }
     public plataformas.PlataformaAndar getColisao() {
-        colisao.atualizarPosicao(getX(), getY() + offsetColisaoY);
+        colisao.atualizarPosicao(getX() + offsetColisaoX, getY() + offsetColisaoY);
         return colisao;
     }
     public TipoItem getMaterial() { return material; }

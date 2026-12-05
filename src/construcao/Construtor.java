@@ -124,6 +124,7 @@ public class Construtor {
 	public synchronized boolean iniciar(Scene destino, int receita) {
 		if (posicionando || destino == null || !destino.permiteReceitaConstrucao(receita) || receita < 0
 				|| receita > plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR
+				|| receita == Triturador.RECEITA_GRANDE
 				|| !inventario.MenuInventarioEstudar.receitaAprendida(receita)) {
 			return false;
 		}
@@ -168,7 +169,6 @@ public class Construtor {
 
 		case Fornalha.RECEITA_CONSTRUTOR -> new Fornalha(0, 0);
 		case Triturador.RECEITA_PEQUENO -> new Triturador(0, 0, false);
-		case Triturador.RECEITA_GRANDE -> new Triturador(0, 0, true);
 		default -> throw new IllegalStateException("Receita inválida");
 		};
 		inventario.Experiencia.aplicarDominioAtual(projeto);

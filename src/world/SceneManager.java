@@ -9,24 +9,37 @@ public class SceneManager {
 	private Scene currentScene;
 	private WorldMap worldMap;
 	private Pier pier;
+	private final Floresta floresta;
+	private final SobAPonte sobAPonte;
+	private final BarracaInterior barraca;
 	private PraiaPequena praiaPequena;
 	private PraiaCoqueiral praiaCoqueiral;
 	private PontaDePedra pontaDePedra;
+	private final PassagemEntreIlhas passagemEntreIlhas;
+	private final IlhaDaTravessia ilhaDaTravessia;
 	private ForestBambu forestBambu;
+	private final BambuzalProfundo bambuzalProfundo;
 	private final Hotbar hotbar;
 	private Runnable trocaEspecial;
 
 	private enum Transicao {
-		PARADA, VIRANDO_NA_PORTA, ESCURECENDO, CLAREANDO
+		PARADA, ANIMANDO_ENTRADA, ESCURECENDO, CLAREANDO
+	}
+
+	private enum ModoEntrada {
+		DIRETA, PORTA, CHAO
 	}
 
 	private volatile Transicao transicao = Transicao.PARADA;
 	private SceneType destino;
+	private boolean destinoPelaDireita;
 	private float opacidade;
 	private long ultimoTempo;
 	private static final int QUADROS_VIRADA_PORTA = 3;
 	private static final int TICKS_POR_QUADRO_PORTA = 5;
-	private int ticksViradaPorta;
+	private static final int TICKS_ENTRADA_AJOELHADA = 16;
+	private int ticksAnimacaoEntrada;
+	private ModoEntrada modoEntrada = ModoEntrada.DIRETA;
 
 	// TEMPO DE CADA ETAPA: 0,6 SEGUNDO.
 	private static final double DURACAO_TRANSICAO = 0.7;
@@ -38,10 +51,16 @@ public class SceneManager {
 		// CRIA OS CENARIOS
 		worldMap = new WorldMap(player, hotbar);
 		pier = new Pier(player, hotbar);
+		floresta = new Floresta(player, hotbar);
+		sobAPonte = new SobAPonte(player, hotbar);
+		barraca = new BarracaInterior(player, hotbar);
 		forestBambu = new ForestBambu(player, hotbar);
+		bambuzalProfundo = new BambuzalProfundo(player, hotbar);
 		praiaPequena = new PraiaPequena(player, hotbar);
 		praiaCoqueiral = new PraiaCoqueiral(player, hotbar);
 		pontaDePedra = new PontaDePedra(player, hotbar);
+		passagemEntreIlhas = new PassagemEntreIlhas(player, hotbar);
+		ilhaDaTravessia = new IlhaDaTravessia(player, hotbar);
 		this.hotbar = hotbar;
 
 		// CENÁRIO INICIAL
@@ -54,10 +73,16 @@ public class SceneManager {
 
 		cenas.put("mapa", worldMap);
 		cenas.put("pier", pier);
+		cenas.put("floresta", floresta);
+		cenas.put("sobAPonte", sobAPonte);
+		cenas.put("barraca", barraca);
 		cenas.put("praiaPequena", praiaPequena);
 		cenas.put("praiaCoqueiral", praiaCoqueiral);
 		cenas.put("pontaDePedra", pontaDePedra);
+		cenas.put("passagemEntreIlhas", passagemEntreIlhas);
+		cenas.put("ilhaDaTravessia", ilhaDaTravessia);
 		cenas.put("forestBambu", forestBambu);
+		cenas.put("bambuzalProfundo", bambuzalProfundo);
 
 		return cenas;
 	}
@@ -70,6 +95,8 @@ public class SceneManager {
 		case BEACHCOQUEIRAL -> praiaCoqueiral;
 		case PONTADEPEDRA -> pontaDePedra;
 		case FOREST_BAMBU -> forestBambu;
+		case SOB_A_PONTE -> sobAPonte;
+		case FLORESTA -> floresta;
 		default -> null;
 		};
 	}
@@ -83,13 +110,21 @@ public class SceneManager {
 	public Runnable prepararRestauracaoBaus(save.DadosSave dados) {
 		java.util.Map<Scene, java.util.List<construcao.Bau>> preparados = new java.util.LinkedHashMap<>();
 
-		cenasParaSave().forEach((id, cena) -> preparados.put(cena, Scene.lerBaus(dados, "cenas." + id + ".baus")));
+		cenasParaSave().forEach((id, cena) -> {
+			String chave = "cenas." + id + ".baus";
+			preparados.put(cena, cena instanceof CenarioDoAbrigo && !dados.contem(chave + ".quantidade")
+					? java.util.List.of() : Scene.lerBaus(dados, chave));
+		});
 
 		return () -> preparados.forEach((cena, lista) -> cena.restaurarBaus(lista));
 	}
 
 	// METODO TROCA DE CENA
 	public void trocarCenaAgora(SceneType scene) {
+		trocarCenaAgora(scene, false);
+	}
+
+	private void trocarCenaAgora(SceneType scene, boolean pelaDireita) {
 		Scene origem = currentScene;
 		Scene alvo = resolverCena(scene);
 
@@ -105,7 +140,7 @@ public class SceneManager {
 
 			chegando = worldMap.getCarrocasViagem();
 
-			posicoesChegada = destinoRecursos.planejarChegadaCarrocas(chegando);
+			posicoesChegada = destinoRecursos.planejarChegadaCarrocas(chegando, pelaDireita);
 
 			if (posicoesChegada == null) {
 				worldMap.avisarViagem("O cenário não possui chão para receber a carroça.");
@@ -141,8 +176,14 @@ public class SceneManager {
 		case BEACHCOQUEIRAL -> praiaCoqueiral.entradaNaPraiaCoqueiral();
 		case PONTADEPEDRA -> pontaDePedra.entradaPontaDePedra();
 		case FOREST_BAMBU -> forestBambu.entrarNaFlorestaBambu();
+		case SOB_A_PONTE -> sobAPonte.entrarPeloMapa(player);
+		case FLORESTA -> floresta.entrarPeloMapa(player);
 		default -> {
 		}
+		}
+
+		if (pelaDireita && alvo instanceof SceneRecursos recursos) {
+			recursos.posicionarNaBordaDireita();
 		}
 
 		if (!chegando.isEmpty() && alvo instanceof SceneRecursos recursos) {
@@ -157,6 +198,10 @@ public class SceneManager {
 
 	// INICIA A TRANSIÇÃO SEM TROCAR O CENÁRIO IMEDIATAMENTE.
 	public boolean changeScene(SceneType scene) {
+		return changeScene(scene, false);
+	}
+
+	boolean changeScene(SceneType scene, boolean pelaDireita) {
 		if (scene == null || estaEmTransicao()) {
 			return false;
 		}
@@ -166,6 +211,7 @@ public class SceneManager {
 		if (alvo == null) {
 			return false;
 		}
+		pelaDireita = pelaDireita && scene.temAcessoPelaDireita();
 
 		if (scene == SceneType.WORLD_MAP && currentScene instanceof SceneRecursos origem && player.estaPuxandoCarroca()
 				&& origem.getCarrocasParaViagem().isEmpty()) {
@@ -174,7 +220,7 @@ public class SceneManager {
 
 		if (currentScene == worldMap && alvo instanceof SceneRecursos destinoRecursos && worldMap.temCarrocasViagem()) {
 
-			if (destinoRecursos.planejarChegadaCarrocas(worldMap.getCarrocasViagem()) == null) {
+			if (destinoRecursos.planejarChegadaCarrocas(worldMap.getCarrocasViagem(), pelaDireita) == null) {
 
 				worldMap.avisarViagem("O cenário não possui chão para receber a carroça.");
 				return false;
@@ -184,8 +230,9 @@ public class SceneManager {
 		worldMap.avisarViagem("");
 
 		destino = scene;
+		destinoPelaDireita = pelaDireita;
 		trocaEspecial = null;
-		iniciarTransicao(false);
+		iniciarTransicao(ModoEntrada.DIRETA);
 		return true;
 	}
 
@@ -207,14 +254,26 @@ public class SceneManager {
 	}
 
 	public boolean irPara(Scene cena, int x, int y) {
-		return irPara(cena, x, y, false);
+		return irPara(cena, x, y, ModoEntrada.DIRETA);
+	}
+
+	void mostrarNavegacao(Scene cena) {
+		player.iniciarIdleAoEntrar();
+		player.vy = 0;
+		currentScene = cena;
 	}
 
 	boolean atravessarPorta(Scene cena, int x, int y) {
-		return irPara(cena, x, y, true);
+		return irPara(cena, x, y, ModoEntrada.PORTA);
 	}
 
-	private boolean irPara(Scene cena, int x, int y, boolean virarNaPorta) {
+	boolean entrarPeloChao(Scene cena, int x, int y, int centroDaEntrada) {
+		if (!irPara(cena, x, y, ModoEntrada.CHAO)) return false;
+		player.setX(player.getX() + centroDaEntrada - (int) player.getHitbox().getCenterX());
+		return true;
+	}
+
+	private boolean irPara(Scene cena, int x, int y, ModoEntrada modo) {
 		if (cena == null || estaEmTransicao()) {
 			return false;
 		}
@@ -239,7 +298,7 @@ public class SceneManager {
             if (origem != cena && cena instanceof PraiaCoqueiral coqueiral) coqueiral.renovarArvores();
 		};
 
-		iniciarTransicao(virarNaPorta);
+		iniciarTransicao(modo);
 		return true;
 	}
 
@@ -260,10 +319,13 @@ public class SceneManager {
                 || !currentScene.ambienteFechado() || estaEmTransicao()) return false;
         CasaInterior interior = porta.getInterior(player,hotbar,currentScene);
         interior.prepararRetorno(player.getX(),player.getY());
+        if (porta instanceof construcao.Alcapao)
+            return entrarPeloChao(interior, interior.getEntradaX(), interior.getEntradaY(),
+                    (int) porta.getHitbox().getCenterX());
         return atravessarPorta(interior, interior.getEntradaX(), interior.getEntradaY());
     }
 
-	private void iniciarTransicao(boolean virarNaPorta) {
+	private void iniciarTransicao(ModoEntrada modo) {
 		opacidade = 0.0f;
 		ultimoTempo = System.nanoTime();
 
@@ -279,10 +341,12 @@ public class SceneManager {
 		currentScene.setColetaContinua(false);
 		currentScene.setDescarteContinuo(false);
 
-		if (virarNaPorta) {
-			ticksViradaPorta = 0;
-			player.definirQuadroViradaPorta(0);
-			transicao = Transicao.VIRANDO_NA_PORTA;
+		modoEntrada = modo;
+		if (modo != ModoEntrada.DIRETA) {
+			ticksAnimacaoEntrada = 0;
+			if (modo == ModoEntrada.CHAO) player.definirEntradaAjoelhada(true);
+			else player.definirQuadroViradaPorta(0);
+			transicao = Transicao.ANIMANDO_ENTRADA;
 		} else {
 			transicao = Transicao.ESCURECENDO;
 		}
@@ -299,10 +363,13 @@ public class SceneManager {
 		}
 
 		long agora = System.nanoTime();
-		if (transicao == Transicao.VIRANDO_NA_PORTA) {
-			int quadro = ++ticksViradaPorta / TICKS_POR_QUADRO_PORTA;
-			if (quadro < QUADROS_VIRADA_PORTA) {
-				player.definirQuadroViradaPorta(quadro);
+		if (transicao == Transicao.ANIMANDO_ENTRADA) {
+			boolean entradaNoChao = modoEntrada == ModoEntrada.CHAO;
+			int quadro = ++ticksAnimacaoEntrada / TICKS_POR_QUADRO_PORTA;
+			boolean animando = entradaNoChao ? ticksAnimacaoEntrada < TICKS_ENTRADA_AJOELHADA
+					: quadro < QUADROS_VIRADA_PORTA;
+			if (animando) {
+				if (!entradaNoChao) player.definirQuadroViradaPorta(quadro);
 			} else {
 				audios.Audio.tocarAbrirPorta();
 				ultimoTempo = agora;
@@ -324,7 +391,7 @@ public class SceneManager {
 					trocaEspecial.run();
 					trocaEspecial = null;
 				} else {
-					trocarCenaAgora(destino);
+					trocarCenaAgora(destino, destinoPelaDireita);
 				}
 				player.iniciarIdleAoEntrar();
 				if (currentScene instanceof Subsolo subsolo) subsolo.iniciarEscaladaNaEntrada(player);
@@ -409,6 +476,14 @@ public class SceneManager {
 	}
 
 	// RETORNA A CENA ATUAL
+	public Floresta getFloresta() { return floresta; }
+	BambuzalProfundo getBambuzalProfundo() { return bambuzalProfundo; }
+	PontaDePedra getPontaDePedra() { return pontaDePedra; }
+	PassagemEntreIlhas getPassagemEntreIlhas() { return passagemEntreIlhas; }
+	IlhaDaTravessia getIlhaDaTravessia() { return ilhaDaTravessia; }
+	public SobAPonte getSobAPonte() { return sobAPonte; }
+	public BarracaInterior getBarraca() { return barraca; }
+
 	public Scene getCurrentScene() {
 
 		return currentScene;
@@ -424,8 +499,26 @@ public class SceneManager {
 	public Runnable prepararRestauracaoMundo(save.DadosSave dados) {
 		save.ContextoMundo contexto = new save.ContextoMundo();
 		java.util.List<Runnable> acoes = new java.util.ArrayList<>();
-		cenasParaSave()
-				.forEach((id, cena) -> acoes.add(cena.prepararEstadoMundo(dados, "mundo.cenas." + id, contexto)));
+		cenasParaSave().forEach((id, cena) -> {
+			String chave = "mundo.cenas." + id;
+			// Inicializa cenas que ainda não existiam no save.
+			if (cena instanceof CenarioDoAbrigo && !dados.contem(chave + ".baus.quantidade")) {
+				save.DadosSave vazio = new save.DadosSave();
+				Scene modelo = switch (id) {
+					case "floresta" -> new Floresta(player, hotbar);
+					case "sobAPonte" -> new SobAPonte(player, hotbar);
+					case "barraca" -> new BarracaInterior(player, hotbar);
+					case "bambuzalProfundo" -> new BambuzalProfundo(player, hotbar);
+					case "passagemEntreIlhas" -> new PassagemEntreIlhas(player, hotbar);
+					case "ilhaDaTravessia" -> new IlhaDaTravessia(player, hotbar);
+					default -> throw new IllegalStateException("Cenário do abrigo desconhecido: " + id);
+				};
+				modelo.salvarEstadoMundo(vazio, chave);
+				acoes.add(cena.prepararEstadoMundo(vazio, chave, contexto));
+			} else {
+				acoes.add(cena.prepararEstadoMundo(dados, chave, contexto));
+			}
+		});
 		contexto.resolver();
 		return () -> acoes.forEach(Runnable::run);
 	}

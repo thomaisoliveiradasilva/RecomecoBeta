@@ -126,6 +126,7 @@ public class ColetorItens {
             for (Plataforma plataforma : plataformas)
                 if (plataforma instanceof plataformas.PlataformaAndar bloco)
                     item.colidirComBloco(bloco, anteriores.get(item));
+            item.corrigirPenetracaoNoSolo(world.Collision.limiteDoSolo(anteriores.get(item), item.getHitbox(), plataformas));
         }
 	}
 
@@ -219,12 +220,13 @@ public class ColetorItens {
 		x = Math.max(0, Math.min(x, limiteDireito - item.getWidth()));
 		int pes = player.getHitbox().y + player.getHitbox().height;
 
-		Plataforma apoio = null;
+		int alturaApoio = Integer.MAX_VALUE;
 
 		for (Plataforma plataforma : plataformas) {
+			int altura = plataforma.alturaEm(x + item.getWidth() / 2);
 			if (x < plataforma.getX() + plataforma.getWidth() && x + item.getWidth() > plataforma.getX()
-					&& plataforma.getY() >= pes - 1 && (apoio == null || plataforma.getY() < apoio.getY())) {
-				apoio = plataforma;
+					&& (altura >= pes - 1 || plataforma instanceof plataformas.PlataformaInclinada)) {
+				alturaApoio = Math.min(alturaApoio, altura);
 			}
 		}
 
@@ -259,11 +261,11 @@ public class ColetorItens {
 		}
 
 		// SEM PROJETO OU CHÃO VÁLIDO, MANTÉM O ITEM NA HOTBAR.
-		if (alturaProjeto == null && apoio == null) {
+		if (alturaProjeto == null && alturaApoio == Integer.MAX_VALUE) {
 			return false;
 		}
 
-		int alturaDestino = alturaProjeto != null ? alturaProjeto : apoio.getY();
+		int alturaDestino = alturaProjeto != null ? alturaProjeto : alturaApoio;
 		// VERIFICA O DESTINO REAL ANTES DE RETIRAR O ITEM DA HOTBAR.
 		Rectangle destinoLancamento = new Rectangle(x, alturaDestino - item.getHeight(), item.getWidth(),
 				item.getHeight());
@@ -316,14 +318,14 @@ public class ColetorItens {
 				centroX = Math.max(inicio, Math.min(centroX, fim));
 			}
 			int pes = origem.y + origem.height;
-			Plataforma apoio = null;
+			int alturaApoio = Integer.MAX_VALUE;
 			for (Plataforma plataforma : plataformas) {
+				int alturaNoDestino = plataforma.alturaEm(destinoX + item.getWidth() / 2);
 				if (destinoX < plataforma.getX() + plataforma.getWidth()
-						&& destinoX + item.getWidth() > plataforma.getX() && plataforma.getY() >= pes - 1
-						&& (apoio == null || plataforma.getY() < apoio.getY()))
-					apoio = plataforma;
+						&& destinoX + item.getWidth() > plataforma.getX() && alturaNoDestino >= pes - 1)
+					alturaApoio = Math.min(alturaApoio, alturaNoDestino);
 			}
-			int destinoY = (apoio == null ? pes : apoio.getY()) - item.getHeight();
+			int destinoY = (alturaApoio == Integer.MAX_VALUE ? pes : alturaApoio) - item.getHeight();
 			item.iniciarLancamento(centroX, pes - item.getHeight() - 12, destinoX, destinoY, duracao, altura);
 			adicionar(item);
 		}
@@ -358,12 +360,12 @@ public class ColetorItens {
 
 		int xDesejado = centroX + sorteio.nextInt(-raio, raio + 1);
 
-		Plataforma apoio = null;
+		int alturaApoio = Integer.MAX_VALUE;
 		int destinoX = 0;
 		double melhorDistancia = Double.MAX_VALUE;
 
 		for (Plataforma plataforma : plataformas) {
-			if (plataforma.getWidth() < item.getWidth() || plataforma.getY() < pes - 1) {
+			if (plataforma.getWidth() < item.getWidth()) {
 				continue;
 			}
 
@@ -377,17 +379,19 @@ public class ColetorItens {
 			}
 
 			int candidatoX = Math.max(minimoX, Math.min(xDesejado, maximoX));
+			int alturaNoDestino = plataforma.alturaEm(candidatoX + item.getWidth() / 2);
+			if (alturaNoDestino < pes - 1) continue;
 
-			double distancia = Math.abs(candidatoX - xDesejado) + Math.abs(plataforma.getY() - pes);
+			double distancia = Math.abs(candidatoX - xDesejado) + Math.abs(alturaNoDestino - pes);
 
 			if (distancia < melhorDistancia) {
 				melhorDistancia = distancia;
-				apoio = plataforma;
+				alturaApoio = alturaNoDestino;
 				destinoX = candidatoX;
 			}
 		}
 
-		if (apoio == null) {
+		if (alturaApoio == Integer.MAX_VALUE) {
 			return null;
 		}
 
@@ -399,7 +403,7 @@ public class ColetorItens {
 
 		int inicioY = (int) origem.getCenterY() - item.getHeight() / 2;
 
-		item.iniciarLancamento(centroX, inicioY, destinoX, apoio.getY() - item.getHeight(), duracao, altura);
+		item.iniciarLancamento(centroX, inicioY, destinoX, alturaApoio - item.getHeight(), duracao, altura);
 
 		item.configurarQuiques(2, altura * 0.16);
 

@@ -1,5 +1,6 @@
 package world;
 
+import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
@@ -7,6 +8,7 @@ import java.util.List;
 
 import entidades.Entity;
 import entidades.Player;
+import graficos.SpritePixel;
 import graficos.Spritsheet;
 import inventario.Hotbar;
 import itens.materiais.ItemCarvao;
@@ -20,22 +22,30 @@ import objetos.Objeto;
 import objetos.Pedra;
 import objetos.Poco;
 import plataformas.Plataforma;
-import tiles.GroundTile;
-import tiles.Rio;
-import tiles.Tile;
 
 public class ForestBambu extends SceneRecursos {
+	static final BufferedImage ARTE = carregarFundo();
+	private static final int PORTA_FUNDO_X = 932;
+	private static final int PISO_ANTERIOR = 295;
+	private static final int DESLOCAMENTO_Y = 72;
+	private static final int PISO = PISO_ANTERIOR + DESLOCAMENTO_Y;
+	private static final int LARGURA_ARTE = (int) (ARTE.getWidth() * Game.WORLD_SCALE);
+	private static final int ALTURA_ARTE = (int) (ARTE.getHeight() * Game.WORLD_SCALE);
+	private static final int TOPO_REFERENCIA = PISO_ANTERIOR - (int) (160 * Game.WORLD_SCALE);
+	private static final int TOPO_ARTE = TOPO_REFERENCIA + DESLOCAMENTO_Y - 8;
+	private static final Color COR_FUNDO = new Color(ARTE.getRGB(0, 0));
+	private static final int TOPO_CHAO = PISO - (int) (3 * Game.WORLD_SCALE);
+	private static final int MARGEM_RIO = PISO + (int) (6 * Game.WORLD_SCALE);
+	private final BufferedImage terra;
+	private final BufferedImage rio;
 
 	// POSIÇÃO DO PLAYER NA FLORESTA DOS BAMBUS
 	public final int PLAYER_ENTRADA_X = 10;
-	public final int PLAYER_ENTRADA_Y = 235;
+	public final int PLAYER_ENTRADA_Y = 235 + DESLOCAMENTO_Y;
 	
 	public List<Entity> entidades; // LISTA DE ENTIDADES
-	public List<Tile> tiles; // LISTA DE TILES
-	public List<Rio> rios; // LISTA DE TILES DO RIO
 	
 	public static Spritsheet sprite; // SPRITES DO JOGO
-	public static BufferedImage background; // BACKGROUND
 	
     public static Bambu b1,b2,b3; // BAMBUS COLETAVEIS
     public static Caixa caixa; // CAIXA
@@ -54,25 +64,13 @@ public class ForestBambu extends SceneRecursos {
 		// CRIAÇÃO DOS OBJETOS PARA SEREM COLOCADOS NO CENARIO
         entidades = new ArrayList<Entity>();
         objetos = new ArrayList<>();
-        tiles = new ArrayList<>();
-        rios = new ArrayList<>();
         plataformas = new ArrayList<>();
         
         sprite = new Spritsheet("/res/Spritesheetudo1.0.png");
-        background = new Spritsheet("/res/backgroundBambu1.0.png").getSprite(0,0,160, 128);
-        
-        // ADICIONANDO AS PLATAFORMAS
-        plataformas.add(new Plataforma(-MARGEM_CHAO, 295, getLarguraCenario() + MARGEM_CHAO, 16));
-        
-        // ADICIONANDO TILE   
-        int TILE_WORLD_SIZE = (int) (Game.TILE_SIZE * Game.WORLD_SCALE);
-        
-        for(int i = 0; i < getLarguraCenario() / TILE_WORLD_SIZE + 1; i++) {
-        	
-        	tiles.add(new GroundTile(i * TILE_WORLD_SIZE, 276, sprite.getSprite(64, 160, 16, 32)));// TILE CHAO
-        	rios.add(new Rio(i * TILE_WORLD_SIZE, 307, sprite.getSprite(80, 192, 16, 16))); // TILE RIO
-        	
-        }
+        terra = sprite.getSprite(64, 160, 16, 32);
+        rio = sprite.getSprite(80, 192, 16, 16);
+        configurarLarguraCenario(LARGURA_ARTE);
+        plataformas.add(new Plataforma(-MARGEM_CHAO, PISO, getLarguraCenario() + MARGEM_CHAO, 16));
 
         // BAMBU BACKGROUND
         
@@ -113,11 +111,9 @@ public class ForestBambu extends SceneRecursos {
 
             objeto.vy = 0;
         }
+        adicionarBambusExtras();
 
-     // A PLATAFORMA ESTÁ EM Y 295.
-     // OS ÍCONES TÊM 32 PIXELS DE ALTURA COM A ESCALA ATUAL.
-     // PORTANTO, 295 MENOS 32 POSICIONA OS ITENS SOBRE O CHÃO.
-     int itemY = 295 - (int) (16 * Game.WORLD_SCALE);
+     int itemY = PISO - (int) (16 * Game.WORLD_SCALE);
 
      // CADA INSTÂNCIA REPRESENTA UMA UNIDADE DO RECURSO.
      coletorItens.adicionar(new ItemPedra(380-16, itemY));
@@ -139,6 +135,51 @@ public class ForestBambu extends SceneRecursos {
      // MADERIA
      coletorItens.adicionar(new items.ItemColetavel(460, itemY, items.TipoItem.MADEIRA_FINA));
 
+	}
+
+	private static BufferedImage carregarFundo() {
+		var original = new Spritsheet("/res/backgroundBambu1.0.png").spritsheet;
+		var realce = new BufferedImage(original.getWidth(), original.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		for (int y = 0; y < original.getHeight(); y++) {
+			for (int x = 0; x < original.getWidth(); x++) {
+				int pixel = original.getRGB(x, y);
+				int cor = switch (pixel & 0xffffff) {
+					case 0x5c612f -> 0x99943c;
+					case 0x514e11 -> 0xc1a641;
+					default -> pixel & 0xffffff;
+				};
+				realce.setRGB(x, y, (pixel & 0xff000000) | cor);
+			}
+		}
+		return realce;
+	}
+
+	private void adicionarBambusExtras() {
+		var arteBambu = sprite.getSprite(368, 80, 16, 208);
+		for (int x : new int[] {574, 665, 758, 850}) {
+			var bambu = new Bambu(x, 0, 16, 192, arteBambu);
+			bambu.setY(PISO - (int) bambu.getHitbox().getMaxY());
+			objetos.add(bambu);
+		}
+	}
+
+	@Override
+	public boolean temPortaEmContato(Player jogador) {
+		return CenarioDoAbrigo.perto(jogador, PORTA_FUNDO_X, PISO, 32) || super.temPortaEmContato(jogador);
+	}
+
+	@Override
+	public boolean interagirPorta(Player jogador) {
+		if (CenarioDoAbrigo.perto(jogador, PORTA_FUNDO_X, PISO, 32) && CenarioDoAbrigo.podeInteragir(jogador)) {
+			return Game.sceneManager.getBambuzalProfundo().entrar(jogador);
+		}
+		return super.interagirPorta(jogador);
+	}
+
+	boolean voltarDoFundo(Player jogador) {
+		if (!CenarioDoAbrigo.viajar(jogador, this, PORTA_FUNDO_X - 38, PISO, true)) return false;
+		jogador.direcaoAtual = jogador.esquerda;
+		return true;
 	}
 	
 	// METODO QUE PERMITE ENTRAR NA FLORESTA
@@ -165,29 +206,61 @@ public class ForestBambu extends SceneRecursos {
 	}
 
 	@Override
+	protected boolean centralizarCenarioEstreito() {
+		return true;
+	}
+
+	@Override
+	protected int getLimiteInferiorVisivel() {
+		return TOPO_REFERENCIA + ALTURA_ARTE;
+	}
+
+	@Override
+	public int getLimiteSuperiorVisivel() {
+		return Math.min(TOPO_REFERENCIA, (int) Math.floor(getLimiteInferiorVisivel() - Game.CANVASHEIGHT / getZoom()));
+	}
+
+	@Override
+	public int getLimiteInferiorConstrucao() {
+		return PISO;
+	}
+
+	void renderizarCenario(Graphics g) {
+		preencherFundoDaCamera(g, COR_FUNDO);
+		int topoVisivel = (int) Math.floor(getCameraRenderY());
+		if (topoVisivel < TOPO_ARTE) {
+			SpritePixel.desenhar(g, ARTE, 0, topoVisivel, LARGURA_ARTE, TOPO_ARTE,
+					0, 0, ARTE.getWidth(), 1, null);
+		}
+		SpritePixel.desenhar(g, ARTE, 0, TOPO_ARTE, LARGURA_ARTE, ALTURA_ARTE, null);
+
+		int larguraTile = (int) (terra.getWidth() * Game.WORLD_SCALE);
+		int alturaTerra = (int) (terra.getHeight() * Game.WORLD_SCALE);
+		int alturaRio = (int) (rio.getHeight() * Game.WORLD_SCALE);
+		int fimMargem = MARGEM_RIO + alturaRio;
+		int base = getLimiteInferiorVisivel();
+		Graphics terreno = g.create(0, TOPO_CHAO, LARGURA_ARTE, base - TOPO_CHAO);
+		try {
+			terreno.translate(0, -TOPO_CHAO);
+			for (int x = 0; x < LARGURA_ARTE; x += larguraTile) {
+				SpritePixel.desenhar(terreno, terra, x, TOPO_CHAO, larguraTile, alturaTerra, null);
+				SpritePixel.desenhar(terreno, rio, x, MARGEM_RIO, larguraTile, alturaRio, null);
+				if (fimMargem < base) {
+					SpritePixel.desenhar(terreno, rio, x, fimMargem, x + larguraTile, base,
+							0, rio.getHeight() - 1, rio.getWidth(), rio.getHeight(), null);
+				}
+			}
+		} finally {
+			terreno.dispose();
+		}
+	}
+
+	@Override
 	public void render(Graphics g) {
 		iniciarCamera2D(g, player);
-		
-		// BACKGROUND DO CENARIO BAMBU
-        renderizarFundo(g,background);
-        renderizarAstros(g, 130);
-
-        // DESENHA TODOS OS TILES 
-        for(Tile tile : tiles) {
-        	tile.render(g);
-        }
-        
+		renderizarCenario(g);
         renderizarConstrucoes(g);
-         
-        // RIO
-        for(Rio rio : rios) {
-        	rio.render(g);
-        }
-         
-        // PLATAFORMA 
-//        for(Plataforma plataforma : plataformas) {
-//        	plataforma.render(g);
-//        }
+		BambuzalProfundo.desenharPorta(g, PORTA_FUNDO_X, PISO);
         
         // USA A MESMA SEPARAÇÃO DE OBJETOS E CARROÇAS DAS PRAIAS.
         renderizarObjetos(g);
@@ -230,6 +303,42 @@ public class ForestBambu extends SceneRecursos {
 	}
 
 
+
+    @Override public void salvarEstadoMundo(save.DadosSave dados, String chave) {
+        super.salvarEstadoMundo(dados, chave);
+        dados.inteiro(chave + ".alturaPiso", PISO);
+        dados.logico(chave + ".bambusExtras", true);
+    }
+
+    @Override public Runnable prepararEstadoMundo(save.DadosSave dados, String chave, save.ContextoMundo contexto) {
+        String chavePiso = chave + ".alturaPiso";
+        int pisoSalvo = dados.contem(chavePiso) ? dados.intervalo(chavePiso, 0, 10000) : PISO_ANTERIOR;
+        int deslocamento = PISO - pisoSalvo;
+        Runnable restaurar = prepararPosicoesDoSave(dados, chave, contexto, deslocamento);
+        if (dados.contem(chave + ".bambusExtras")) return restaurar;
+        return () -> {
+            restaurar.run();
+            adicionarBambusExtras();
+        };
+    }
+
+    private Runnable prepararPosicoesDoSave(save.DadosSave dados, String chave, save.ContextoMundo contexto, int deslocamento) {
+        if (deslocamento == 0) return super.prepararEstadoMundo(dados, chave, contexto);
+        var propriedades = dados.copiarPropriedades();
+        var ajustados = new save.DadosSave(propriedades);
+        var posicaoDaCena = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(chave)
+                + "\\.[^.]+\\.\\d+\\.y");
+        var trajetoDeItem = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(chave)
+                + "\\.itens\\.\\d+\\.(inicioY|destinoY)");
+        for (String campo : propriedades.stringPropertyNames()) {
+            if (posicaoDaCena.matcher(campo).matches()) {
+                ajustados.decimal(campo, dados.decimal(campo) + deslocamento);
+            } else if (trajetoDeItem.matcher(campo).matches()) {
+                ajustados.inteiro(campo, dados.inteiro(campo) + deslocamento);
+            }
+        }
+        return super.prepararEstadoMundo(ajustados, chave, contexto);
+    }
 
     // REMOVE REFERÊNCIAS A RECURSOS QUE JÁ NÃO EXISTEM NO SAVE.
     @Override protected void atualizarReferenciasSave() {
