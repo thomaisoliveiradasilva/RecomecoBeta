@@ -64,7 +64,15 @@ public enum TipoItem {
 	BALDE_DAGUA("BALDE D’ÁGUA", "Água coletada na bomba manual.", 99,
 			new Spritsheet("/res/balde-dagua.png").spritsheet),
 	BALDE_MADEIRA("BALDE DE MADEIRA", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIconeMadeira()),
-	BALDE_METAL("BALDE DE METAL", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIcone());
+	BALDE_METAL("BALDE DE METAL", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIcone()),
+	ACO("AÇO", "Fundido com um lingote de ferro e pó de carvão.", 99, graficos.ArteForja.lingote(2)),
+	ACO_MELHORADO("AÇO REFORÇADO", "Aço combinado com pó de cobre e pó de pedra.", 99, graficos.ArteForja.lingote(3)),
+	ACO_MAGICO("AÇO MÁGICO", "Aço reforçado imbuído com pó de rubi.", 99, graficos.ArteForja.lingote(4)),
+	ACO_MALIGNO("AÇO MALIGNO", "Aço mágico combinado com pó de rubi e pó de carvão.", 99, graficos.ArteForja.lingote(5)),
+	ESPADA("ESPADA", "Arma forjada. Também corta bambu e quebra caixas.", 1, graficos.ArteForja.espada()),
+	MACA_DE_GUERRA("MAÇA DE GUERRA", "Arma de impacto que também quebra pedra.", 1, graficos.ArteForja.maca()),
+	PO_DE_COBRE("PÓ DE COBRE", "Minério de cobre triturado. Usado para produzir aço reforçado.", 999, Imagens.po(0xa3603b, 0xe9a471)),
+	PO_DE_RUBI("PÓ DE RUBI", "Rubi triturado. Usado nas ligas mágica e maligna.", 999, Imagens.po(0x902649, 0xf27798));
 
 	public int getPrecoCompraLivro() {
 		return getNivelLivroMarceneiro() == 0 ? 0 : 15 + 5 * (getNivelLivroMarceneiro() - 1);
@@ -72,6 +80,11 @@ public enum TipoItem {
 
 	public int getValorVenda() {
 		return switch (this) {
+			case ACO -> 24;
+			case ACO_MELHORADO -> 34;
+			case ACO_MAGICO -> 52;
+			case ACO_MALIGNO -> 68;
+			case ESPADA, MACA_DE_GUERRA -> 22;
 			case BALDE_DAGUA -> 0;
 			case BALDE_MADEIRA -> 6;
 			case BALDE_METAL -> 20;
@@ -86,6 +99,8 @@ public enum TipoItem {
 			case MOTOR_SERRA_REFORCADO -> 24;
 			case MOTOR_SERRA_INDUSTRIAL -> 38;
 			case RUBI -> 18;
+			case PO_DE_COBRE -> 3;
+			case PO_DE_RUBI -> 18;
 			case PICARRETA, MACHADO, MARRETA, ENXADA, SERROTE, PEDERNEIRA -> 12;
 			case LIVRO_MARCENEIRO_I, LIVRO_MARCENEIRO_II, LIVRO_MARCENEIRO_III,
 					LIVRO_MARCENEIRO_IV, LIVRO_MARCENEIRO_V, LIVRO_MARCENEIRO_VI -> getPrecoCompraLivro() / 2;
@@ -220,7 +235,7 @@ public enum TipoItem {
 	// METODO QUE DECIDE QUE SÓ AS FERRAMENTAS OCUPARAM OS SLOTS DA LATEAL
 	public boolean podeEquiparNaLateral() {
 		return this == MACHADO || this == PICARRETA || this == MARRETA || this == ENXADA || this == SERROTE
-				|| this == PEDERNEIRA || this == LAMPIAO;
+				|| this == PEDERNEIRA || this == LAMPIAO || this == ESPADA || this == MACA_DE_GUERRA;
 	}
 
 	// METODOS ACESSORES

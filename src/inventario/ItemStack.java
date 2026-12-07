@@ -45,6 +45,14 @@ public class ItemStack {
 	}
 	
 	public int getNivelFerramenta() { return nivelFerramenta; }
+
+	public java.awt.image.BufferedImage getIcone() {
+		return graficos.ArteForja.equipamento(tipo, nivelFerramenta);
+	}
+
+	public java.awt.image.BufferedImage getSpriteColetavel() {
+		return nivelFerramenta > 1 ? getIcone() : tipo.getSpriteColetavel();
+	}
 	
 	public void setNivelFerramenta(int nivel) {
 		if (!tipo.podeEquiparNaLateral() || nivel < 1)
@@ -71,7 +79,14 @@ public class ItemStack {
 	}
 	
 	public String getNome() {
-		return tipo.getNome();
+		String qualidade = switch (nivelFerramenta) {
+			case 2 -> " · AÇO";
+			case 3 -> " · " + TipoItem.ACO_MELHORADO.getNome();
+			case 4 -> " · AÇO MÁGICO";
+			case 5 -> " · AÇO MALIGNO";
+			default -> "";
+		};
+		return tipo.getNome() + qualidade;
 	}
 	
 	public int getQuantidade() {

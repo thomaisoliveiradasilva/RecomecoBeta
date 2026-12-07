@@ -15,6 +15,7 @@ public class WorldMap extends Scene {
 	BufferedImage mapa; // ADICIONANDO O MAPA
 	private final BufferedImage arteCompleta;
 	private final int margemDaArte;
+	private final java.awt.Rectangle[] areasEntradas;
 	private Player player; // ADICIONANDO O PLAYER
 	private CameraTopDown camera; // ADICIONANDO A CÂMERA
 
@@ -32,6 +33,14 @@ public class WorldMap extends Scene {
 	private static final SceneType[] DESTINOS_ENTRADAS = { SceneType.PIER, SceneType.BEACHPEQUENA,
 			SceneType.BEACHCOQUEIRAL, SceneType.PONTADEPEDRA, SceneType.FOREST_BAMBU, SceneType.SOB_A_PONTE,
 			SceneType.FLORESTA };
+	private record Travessia(String nome, int x, int y, int destinoX, int destinoY) {}
+	private static final Travessia[] TRAVESSIAS = {
+			new Travessia("Travessia para a Ilha", 143, 228, 123, 343),
+			new Travessia("Travessia para o continente", 111, 338, 132, 225),
+			new Travessia("Travessia para a Ilha Distante", 403, 250, 1168, 331),
+			new Travessia("Travessia para o vilarejo", 1155, 329, 392, 249)
+	};
+	private static final RegiaoMapa[] REGIOES = RegiaoMapa.values();
 	private static final java.awt.Rectangle AREA_PONTE = new java.awt.Rectangle(168, 153, 12, 25);
 	private static final java.awt.Rectangle AREA_FLORESTA = new java.awt.Rectangle(205, 170, 30, 20);
 	private static final int DISTANCIA_SAIDA_FLORESTA = 5;
@@ -92,6 +101,7 @@ public class WorldMap extends Scene {
 		margemDaArte = Math.max(0, arteCompleta.getHeight() - 388);
 		mapa = arteCompleta.getSubimage(margemDaArte, margemDaArte,
 				arteCompleta.getWidth() - margemDaArte, arteCompleta.getHeight() - margemDaArte);
+		areasEntradas = montarAreasEntradas();
 		camera = new CameraTopDown(mapa.getWidth(), mapa.getHeight());
 
 	}
@@ -110,7 +120,11 @@ public class WorldMap extends Scene {
 	}
 
 	private java.awt.Rectangle[] getAreasEntradas() {
-		return new java.awt.Rectangle[] {
+		return areasEntradas;
+	}
+
+	private java.awt.Rectangle[] montarAreasEntradas() {
+		java.awt.Rectangle[] existentes = {
 				new java.awt.Rectangle(entradaPierX, entradaPierY, entradaPierWidth, entradaPierHeight),
 
 				new java.awt.Rectangle(entradaPraiaPequenaX, entradaPraiaPequenaY, entradaPraiaPequenaWidth,
@@ -124,6 +138,41 @@ public class WorldMap extends Scene {
 
 				new java.awt.Rectangle(entradaFlorestaX, entradaFlorestaY, entradaFlorestaWidth,
 						entradaFlorestaHeight), AREA_PONTE, AREA_FLORESTA };
+		var areas = java.util.Arrays.copyOf(existentes, existentes.length + REGIOES.length + TRAVESSIAS.length);
+		for (int i = 0; i < REGIOES.length; i++) areas[existentes.length + i] = REGIOES[i].entrada(margemDaArte);
+		for (int i = 0; i < TRAVESSIAS.length; i++) {
+			Travessia travessia = TRAVESSIAS[i];
+			areas[existentes.length + REGIOES.length + i] = new java.awt.Rectangle(
+					travessia.x - margemDaArte - 6, travessia.y - margemDaArte - 5, 13, 11);
+		}
+		return areas;
+	}
+
+	private String nomeDaEntrada(int entrada) {
+		if (entrada < NOMES_ENTRADAS.length) return NOMES_ENTRADAS[entrada];
+		int nova = entrada - NOMES_ENTRADAS.length;
+		return nova < REGIOES.length ? REGIOES[nova].nome : TRAVESSIAS[nova - REGIOES.length].nome;
+	}
+
+	private void ativarEntrada(int entrada) {
+		int nova = entrada - DESTINOS_ENTRADAS.length;
+		if (nova >= REGIOES.length) {
+			Travessia travessia = TRAVESSIAS[nova - REGIOES.length];
+			int x = travessia.destinoX - margemDaArte - player.mapaIdle[0].getWidth() / 2;
+			int y = travessia.destinoY - margemDaArte - player.mapaIdle[0].getHeight() + ALTURA_PES / 2;
+			player.restaurarPosicaoNoMapa(x, y);
+			player.cancelarAcao();
+			entradaEmAproximacao = -1;
+			caravana.reiniciarCaminho();
+			camera = new CameraTopDown(mapa.getWidth(), mapa.getHeight());
+			camera.tick(player);
+			avisoViagem = "";
+			return;
+		}
+		ultimaPosicaoX = player.getXPreciso();
+		ultimaPosicaoY = player.getYPreciso();
+		SceneType destino = nova < 0 ? DESTINOS_ENTRADAS[entrada] : REGIOES[nova].tipo();
+		Game.sceneManager.changeScene(destino, aproximacaoPelaDireita);
 	}
 
 	public boolean temCarrocasViagem() {
@@ -372,11 +421,8 @@ public class WorldMap extends Scene {
 		}
 
 		if (entrada >= 0 && player.action) {
-			ultimaPosicaoX = player.getXPreciso();
-			ultimaPosicaoY = player.getYPreciso();
-
 			audios.Audio.tocarConfirmar();
-			Game.sceneManager.changeScene(DESTINOS_ENTRADAS[entrada], aproximacaoPelaDireita);
+			ativarEntrada(entrada);
 			return;
 		}
 
@@ -398,7 +444,7 @@ public class WorldMap extends Scene {
 		Graphics desenho = g.create();
 
 		try {
-			String nome = NOMES_ENTRADAS[escolhida];
+			String nome = nomeDaEntrada(escolhida);
 			java.awt.Rectangle entrada = getAreasEntradas()[escolhida];
 
 			desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
@@ -434,6 +480,7 @@ public class WorldMap extends Scene {
 			((java.awt.Graphics2D)mundo).translate(-camera.getRenderX(player), -camera.getRenderY(player));
 
 			graficos.SpritePixel.desenhar(mundo, mapa, 0, 0, null);
+			desenharNovosPontos(mundo);
 			caravana.render(mundo, false);
 			player.renderTopDown(mundo);
 			caravana.render(mundo, true);
@@ -460,6 +507,18 @@ public class WorldMap extends Scene {
 			} finally {
 				aviso.dispose();
 			}
+		}
+	}
+
+	private void desenharNovosPontos(Graphics g) {
+		for (int i = DESTINOS_ENTRADAS.length; i < areasEntradas.length; i++) {
+			var area = areasEntradas[i];
+			int x = (int) area.getCenterX();
+			int y = (int) area.getCenterY();
+			g.setColor(new Color(0x282633));
+			g.fillPolygon(new int[] {x, x + 3, x, x - 3}, new int[] {y - 3, y, y + 3, y}, 4);
+			g.setColor(new Color(i < DESTINOS_ENTRADAS.length + REGIOES.length ? 0xffdf96 : 0x8be3ee));
+			g.fillRect(x - 1, y - 1, 3, 3);
 		}
 	}
 

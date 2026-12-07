@@ -45,6 +45,7 @@ public class InventoryMenu {
 	private boolean painelConstrucaoAberto;
 	private final MenuMarceneiro menuMarceneiro = new MenuMarceneiro(this);
 	private final MenuFerreiro menuFerreiro = new MenuFerreiro(this);
+	private final MenuForja menuForja = new MenuForja(this);
 	private final MenuFornalha menuFornalha = new MenuFornalha(this);
 
 	// 0 = mover; 1 = desmontar.
@@ -192,7 +193,16 @@ public class InventoryMenu {
 	}
 
 	public boolean estaComOficinaAberta() {
-		return estaComMarceneiroAberto() || estaComFerreiroAberto() || estaComFornalhaAberta();
+		return estaComMarceneiroAberto() || estaComFerreiroAberto() || estaComFornalhaAberta() || menuForja.estaAberto();
+	}
+
+	public boolean abrirForja(plataformaTiles.ForjaRustica forja) {
+		if (estaAberto() || itemNaMao != null || !forja.estaPronta() || forja.estaDestruido()
+				|| forja.estaQuebrando() || forja.estaMarcadoParaDesmontar()) return false;
+		alternar();
+		menuForja.abrir(forja);
+		Audio.tocarConfirmar();
+		return true;
 	}
 
 	public boolean abrirFerreiro(world.Scene cena, construcao.MesaFerreiro mesa) {
@@ -210,7 +220,9 @@ public class InventoryMenu {
 	}
 
 	public void receberTeclaOficina(int tecla) {
-	    if (estaComFornalhaAberta()) {
+	    if (menuForja.estaAberto()) {
+	        menuForja.receberTecla(tecla);
+	    } else if (estaComFornalhaAberta()) {
 	        menuFornalha.receberTecla(tecla);
 	    } else if (estaComFerreiroAberto()) {
 	        menuFerreiro.receberTecla(tecla);
@@ -220,7 +232,9 @@ public class InventoryMenu {
 	}
 
 	public void clicarOficina(int mouseX, int mouseY) {
-	    if (estaComFornalhaAberta()) {
+	    if (menuForja.estaAberto()) {
+	        menuForja.clicar(mouseX, mouseY);
+	    } else if (estaComFornalhaAberta()) {
 	        menuFornalha.clicar(mouseX, mouseY);
 	    } else if (estaComFerreiroAberto()) {
 	        menuFerreiro.clicar(mouseX, mouseY);
@@ -839,6 +853,7 @@ public class InventoryMenu {
 
 		menuMarceneiro.fechar();
 		menuFerreiro.fechar();
+		menuForja.fechar();
 		menuFornalha.fechar();
 		inventory.getCursor().getConstrucoes().limpar();
 		painelConstrucaoAberto = false;
@@ -1450,7 +1465,7 @@ public class InventoryMenu {
 			return;
 		}
 
-		BufferedImage imagem = pilha.getTipo().getSprite();
+		BufferedImage imagem = pilha.getIcone();
 
 		// PRESERVA A PROPORÇÃO DE ITENS COM FORMATOS DIFERENTES.
 		int limiteIcone = pilha.getMetaEstudo() > 0 ? 24 : 16;
@@ -1964,6 +1979,7 @@ public class InventoryMenu {
 		if (!estaAberto()) { entradaMenu.reiniciar(); return; }
 		Object chave = lojaVovoAberta ? menuLojaVovo
 				: missoesAbertas ? menuMissoes
+				: menuForja.estaAberto() ? menuForja
 				: estaComFornalhaAberta() ? menuFornalha
 				: estaComFerreiroAberto() ? menuFerreiro
 				: estaComMarceneiroAberto() ? menuMarceneiro
@@ -1996,6 +2012,10 @@ public class InventoryMenu {
 			return;
 		}
 
+		if (menuForja.estaAberto()) {
+			menuForja.render(g);
+			return;
+		}
 		if (estaComFornalhaAberta()) {
 		    menuFornalha.render(g);
 		    return;
@@ -2360,8 +2380,8 @@ public class InventoryMenu {
 			return;
 
 		items.TipoItem tipo = item.getTipo();
-		descricao.definir(tipo.getNome(), tipo.getDescricao());
-		desenharDescricaoItem(g, tipo, descricao.getDescricao(), x + 12, y + 292);
+		descricao.definir(item.getNome(), tipo.getDescricao());
+		desenharDescricaoItem(g, item.getNome(), descricao.getDescricao(), x + 12, y + 292, 344);
 	}
 
 	static void desenharDescricaoItem(Graphics g, items.TipoItem tipo, String descricao, int px, int py) {
@@ -2370,6 +2390,11 @@ public class InventoryMenu {
 
 	static void desenharDescricaoItem(Graphics g, items.TipoItem tipo, String descricao,
 			int px, int py, int largura) {
+		desenharDescricaoItem(g, tipo.getNome(), descricao, px, py, largura);
+	}
+
+	private static void desenharDescricaoItem(Graphics g, String nome, String descricao,
+			int px, int py, int largura) {
 		Graphics texto = g.create();
 
 		try {
@@ -2377,7 +2402,7 @@ public class InventoryMenu {
 			texto.setColor(TINTA_DETALHES_ITEM);
 			texto.setFont(FONTE_TITULO);
 			int baseTitulo = py + 11;
-			texto.drawString(tipo.getNome(), px, baseTitulo);
+			texto.drawString(nome, px, baseTitulo);
 			texto.drawLine(px, baseTitulo + 3, px + largura - 1, baseTitulo + 3);
 			texto.setFont(FONTE_DETALHES_ITEM);
 			var metricas = texto.getFontMetrics();
@@ -2427,7 +2452,7 @@ public class InventoryMenu {
 		g.setFont(FONTE_MENU);
 
 		if (pilha.getTipo() == items.TipoItem.TABUA || pilha.getMetaEstudo() > 0) {
-			BufferedImage imagem = pilha.getTipo().getSprite();
+			BufferedImage imagem = pilha.getIcone();
 
 			// CENTRALIZA A TÁBUA NA ÁREA DO ÍCONE SEM DEFORMAR O SPRITE.
 			int imagemX = px + (tamanho - imagem.getWidth()) / 2;
@@ -2436,7 +2461,7 @@ public class InventoryMenu {
 			graficos.SpritePixel.desenhar(g, imagem, imagemX, imagemY, null);
 		} else {
 			// PRESERVA O TAMANHO ATUAL DOS OUTROS ÍCONES.
-			g.drawImage(pilha.getTipo().getSprite(), px, py, tamanho, tamanho, null);
+			g.drawImage(pilha.getIcone(), px, py, tamanho, tamanho, null);
 		}
 
 		if (pilha.getMetaEstudo() > 0)
@@ -2450,6 +2475,7 @@ public class InventoryMenu {
 
 		menuMarceneiro.fechar();
 		menuFerreiro.fechar();
+		menuForja.fechar();
 		menuFornalha.fechar();
 		painelConstrucaoAberto = false;
 		focoBotoesEdicao = false;
@@ -2540,13 +2566,13 @@ public class InventoryMenu {
 	static void desenharItemMochila(Graphics g, ItemStack pilha, int px, int py, int quantidade, int salto) {
 		if (pilha == null || quantidade <= 0) return;
 		if (pilha.getMetaEstudo() > 0) {
-			BufferedImage imagem = pilha.getTipo().getSprite();
+			BufferedImage imagem = pilha.getIcone();
 			int imagemX = px + (ESPACAMENTO_MOCHILA - imagem.getWidth()) / 2;
 			int imagemY = py + (ESPACAMENTO_MOCHILA - imagem.getHeight()) / 2 - 2 - salto;
 			graficos.SpritePixel.desenhar(g, imagem, imagemX, imagemY, null);
 			Experiencia.desenharProgressoLivro(g, pilha, imagemX, imagemY + imagem.getHeight() + 1, imagem.getWidth());
 		} else {
-			BufferedImage imagem = pilha.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : pilha.getTipo().getSprite();
+			BufferedImage imagem = pilha.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : pilha.getIcone();
 			double escala = Math.min(1.0, 20.0 / Math.max(imagem.getWidth(), imagem.getHeight()));
 			int largura = Math.max(1, (int) Math.round(imagem.getWidth() * escala));
 			int altura = Math.max(1, (int) Math.round(imagem.getHeight() * escala));
@@ -2568,7 +2594,7 @@ public class InventoryMenu {
 					continue;
 				int px = i < 5 ? x + 312 : x + 205 + (i - 5) * ESPACAMENTO_MOCHILA;
 				int py = i < 5 ? y + 39 + i * ESPACAMENTO_MOCHILA : y + 174;
-				desenho.drawImage(pilha.getTipo().getSprite(), px + 6, py + 4, 16, 16, null);
+				desenho.drawImage(pilha.getIcone(), px + 6, py + 4, 16, 16, null);
 				if (pilha.getQuantidade() > 1) {
 					graficos.NumerosPixel.desenharQuantidade(desenho, pilha.getQuantidade(), px + 25, py + 24);
 				}
@@ -2615,7 +2641,7 @@ public class InventoryMenu {
 
 	void desenharItemHotbar(Graphics g, ItemStack pilha, int px, int py, int quantidade, int salto) {
 		if (pilha == null || quantidade <= 0) return;
-		BufferedImage imagem = pilha.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : pilha.getTipo().getSprite();
+		BufferedImage imagem = pilha.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : pilha.getIcone();
 		int ajusteLivro = pilha.getMetaEstudo() > 0 ? 1 : 0;
 		int imagemY = py + 2 + (24 - imagem.getHeight()) / 2 - ajusteLivro - salto;
 		int imagemX = px + (32 - imagem.getWidth()) / 2 - ajusteLivro;

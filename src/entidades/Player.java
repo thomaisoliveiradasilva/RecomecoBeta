@@ -949,21 +949,7 @@ public class Player extends Entity {
 			}
 		}
 
-		// PRIMEIRO LIMITA O JOGADOR CONSIDERANDO TODOS OS TRONCOS.
-		for (Entity tronco : troncos) {
-			int offsetX = (direcaoAtual == direita ? 24 : 8) - tronco.getWidth() / 2;
-
-			limitarJogadorComObjeto(tronco, offsetX);
-		}
-
-		// DEPOIS POSICIONA A PILHA NO OMBRO.
-		for (int i = 0; i < troncos.size(); i++) {
-			Entity tronco = troncos.get(i);
-
-			tronco.setX(troncoOmbroX(tronco));
-			tronco.setY(troncoOmbroY(i, alturaApoioNoOmbro(tronco)));
-			tronco.vy = 0;
-		}
+		posicionarCargaNoOmbro();
 
 		segurando = !troncos.isEmpty();
 		objetoSegurando = troncoEmMovimento != null ? troncoEmMovimento
@@ -1814,12 +1800,14 @@ public class Player extends Entity {
 
 		switch (equipamento.getTipo().name()) {
 		case "MACHADO":
+		case "ESPADA":
 			linhaFerramentas = 0;
 			break;
 		case "PICARRETA":
 			linhaFerramentas = 1;
 			break;
 		case "MARRETA":
+		case "MACA_DE_GUERRA":
 			linhaFerramentas = 2;
 			break;
 		case "ENXADA":
@@ -1954,7 +1942,6 @@ public class Player extends Entity {
 		Entity objeto = (Entity) objetoSegurando;
 		objeto.vy = 0;
 		int offsetX = direcaoAtual == direita ? 28 : -28;
-		limitarJogadorComObjeto(objeto, offsetX);
 
 		// MOVIMENTO VERTICAL DO OBJETO
 		int movimentoY = 0;
@@ -1978,18 +1965,8 @@ public class Player extends Entity {
 
 		int offsetY = OFFSET_Y_OBJETO_NA_MAO + (objeto instanceof objetos.Pedra ? 0 : movimentoY);
 
-		// POSIÇÃO PARA DIREITA
-		if (direcaoAtual == direita) {
-
-			objeto.setX(this.getX() + 28);
-			objeto.setY(this.getY() + offsetY);
-
-		} else {
-
-			objeto.setX(this.getX() - 28);
-			objeto.setY(this.getY() + offsetY);
-
-		}
+		objeto.setX(getX() + offsetX);
+		objeto.setY(getY() + offsetY);
 
 	}
 
@@ -2552,19 +2529,6 @@ public class Player extends Entity {
 		return Math.max(0, Math.min(destinoX, limiteDireito));
 	}
 
-	private void limitarJogadorComObjeto(Entity objeto, int offsetX) {
-		int larguraCenario = Game.sceneManager.getCurrentScene().getLarguraCenario();
-
-		int larguraJogador = (int) (16 * Game.WORLD_SCALE);
-
-		// MANTEM O JOGADOR E O OBJETO DENTRO DO CENARIO.
-		int minimoX = Math.max(0, -offsetX);
-
-		int maximoX = Math.min(larguraCenario - larguraJogador, larguraCenario - offsetX - objeto.getLarguraVisual());
-
-		x = Math.max(minimoX, Math.min(x, maximoX));
-	}
-
 	private java.awt.Graphics2D criarDesenhoPreciso(Graphics g) {
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
 		double visualX = Game.getJogadorVisualX(this), visualY = Game.getJogadorVisualY(this);
@@ -2953,7 +2917,7 @@ public class Player extends Entity {
 		default:
 			break;
 		}
-		BufferedImage imagem = item.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : item.getTipo().getSprite();
+		BufferedImage imagem = item.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : item.getIcone();
 		int largura = (int) (imagem.getWidth() * Game.WORLD_SCALE);
 		int altura = (int) (imagem.getHeight() * Game.WORLD_SCALE);
 

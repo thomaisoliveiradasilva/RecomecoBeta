@@ -18,11 +18,15 @@ import tiles.Rio;
 import tiles.Tile;
 
 public class Pier extends SceneRecursos {
-	private static final BufferedImage VOVO = new Spritsheet("/res/Npcs/vovo.png").spritsheet;
-	private static final int VOVO_X = 375;
+	private static final BufferedImage FAROL = new Spritsheet("/res/COSTRUÇAO/CASAS/casa-farol.png").spritsheet;
+	private static final int PORTA_FAROL = 383;
+	private static final int LARGURA_FAROL = (int) (FAROL.getWidth() * Game.WORLD_SCALE);
+	private static final int ALTURA_FAROL = (int) (FAROL.getHeight() * Game.WORLD_SCALE);
+	private static final int FAROL_X = PORTA_FAROL - (int) (83 * Game.WORLD_SCALE);
 	private static final int ACESSO_ABRIGO = 600;
 	private static final int ACESSO_FLORESTA = 744;
 	private static final int PISO_PONTE = 285;
+	private static final int FAROL_Y = PISO_PONTE - ALTURA_FAROL;
 
 	private boolean pertoDoAcesso(Player jogador, int acesso) {
 		return estaPisandoNaPonte(jogador) && CenarioDoAbrigo.perto(jogador, acesso, PISO_PONTE, 29);
@@ -32,6 +36,7 @@ public class Pier extends SceneRecursos {
 	public boolean temPortaEmContato(Player jogador) {
 		return (barco != null && barco.podeEntrar(jogador))
 				|| pertoDoAcesso(jogador, ACESSO_ABRIGO) || pertoDoAcesso(jogador, ACESSO_FLORESTA)
+				|| CenarioDoAbrigo.perto(jogador, PORTA_FAROL, PISO_PONTE, 24)
 				|| super.temPortaEmContato(jogador);
 	}
 
@@ -39,6 +44,8 @@ public class Pier extends SceneRecursos {
 	public boolean interagirPorta(Player jogador) {
 		if (CenarioDoAbrigo.podeInteragir(jogador)) {
 			if (barco != null && barco.podeEntrar(jogador)) return barco.entrar(jogador, hotbar, this);
+			if (CenarioDoAbrigo.perto(jogador, PORTA_FAROL, PISO_PONTE, 24))
+				return Game.sceneManager.getCasaFarol().entrar(jogador);
 			if (pertoDoAcesso(jogador, ACESSO_ABRIGO))
 				return Game.sceneManager.getSobAPonte().entrarPeloPier(jogador);
 			if (pertoDoAcesso(jogador, ACESSO_FLORESTA))
@@ -52,22 +59,12 @@ public class Pier extends SceneRecursos {
 		jogador.direcaoAtual = jogador.direita;
 		return true;
 	}
-	private static final int VOVO_PES = 285;
-
-	private boolean pertoDaVovo(Player jogador) {
-		java.awt.Rectangle corpo = jogador.getHitbox();
-		return Math.abs(corpo.getCenterX() - (VOVO_X + 15)) <= 35
-				&& Math.abs(corpo.getMaxY() - VOVO_PES) <= 8;
+	boolean voltarDoFarol(Player jogador) {
+		return CenarioDoAbrigo.viajar(jogador, this, PORTA_FAROL + 32, PISO_PONTE, true);
 	}
 
-	public boolean interagirVovo(Player jogador, inventario.InventoryMenu menu) {
-		return pertoDaVovo(jogador) && !jogador.segurando && !jogador.temTransporteTroncos()
-				&& !jogador.estaPuxandoCarroca() && !jogador.estaUsandoFerramenta()
-				&& !jogador.pegando && !jogador.pegandoItem && !jogador.colocando && menu.abrirLojaVovo();
-	}
-
-	private void renderizarVovo(Graphics g) {
-		g.drawImage(VOVO, VOVO_X, VOVO_PES - 70, 30, 70, null);
+	java.awt.Point centroDaLuzDoFarol() {
+		return new java.awt.Point(FAROL_X + (int) (72 * Game.WORLD_SCALE), FAROL_Y + (int) (56 * Game.WORLD_SCALE));
 	}
 	
 	public List<Tile> tiles;
@@ -182,6 +179,9 @@ public class Pier extends SceneRecursos {
 		for(Tile tile : tiles) {
 			tile.render(g);
 		}
+		graficos.SpritePixel.desenhar(g, FAROL, FAROL_X, FAROL_Y, LARGURA_FAROL, ALTURA_FAROL, null);
+		if (!manobrando && CenarioDoAbrigo.perto(player, PORTA_FAROL, PISO_PONTE, 24))
+			CenarioDoAbrigo.placa(g, "Loja da Vovó · J", PORTA_FAROL, PISO_PONTE - 68);
 		
 		renderizarConstrucoes(g);
 		
@@ -208,7 +208,6 @@ public class Pier extends SceneRecursos {
 			}
 		}
 		renderizarItensNoChao(g);
-		renderizarVovo(g);
 		if (!manobrando) player.render(g);
 		if (!manobrando && barco != null) {
 			barco.renderizarCamada(g, true);

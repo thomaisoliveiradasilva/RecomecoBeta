@@ -17,7 +17,7 @@ import objetos.Barco;
 
 public final class NavegacaoBarco extends Scene {
     private enum Etapa { SAINDO, NO_MAR, EXPLORANDO, ATRACANDO }
-    private enum Rumo { DIREITA, ESQUERDA }
+    private enum Rumo { DIREITA, ESQUERDA, CIMA, BAIXO }
 
     private static final int PIER_X_ORIGINAL = 84;
     private static final int MAR_AO_NORTE = 64;
@@ -29,6 +29,7 @@ public final class NavegacaoBarco extends Scene {
     private static final double VELOCIDADE = 1.1;
     private static final Spritsheet FOLHA = new Spritsheet("/res/Spritesheetudo1.0.png");
     private static final BufferedImage HORIZONTAL = FOLHA.getSprite(144, 128, 32, 16);
+    private static final BufferedImage VERTICAL = FOLHA.getSprite(176, 112, 16, 32);
 
     private final Player jogador;
     private final BarcoInterior cabine;
@@ -180,9 +181,13 @@ public final class NavegacaoBarco extends Scene {
                 navegando = true;
             }
         }
-        if (dy != 0 && podeNavegar(x, y + dy * passo, rumo)) {
-            y += dy * passo;
-            navegando = true;
+        if (dy != 0) {
+            Rumo novo = dx != 0 ? rumo : dy < 0 ? Rumo.CIMA : Rumo.BAIXO;
+            if (podeNavegar(x, y + dy * passo, novo)) {
+                y += dy * passo;
+                rumo = novo;
+                navegando = true;
+            }
         }
     }
 
@@ -198,7 +203,7 @@ public final class NavegacaoBarco extends Scene {
     }
 
     private boolean podeNavegar(double centroX, double centroY, Rumo direcao) {
-        BufferedImage sprite = HORIZONTAL;
+        BufferedImage sprite = imagemDoBarco(direcao);
         int largura = sprite.getWidth(), altura = sprite.getHeight();
         int esquerda = (int) Math.round(centroX) - largura / 2;
         int topo = (int) Math.round(centroY) - altura / 2;
@@ -208,10 +213,15 @@ public final class NavegacaoBarco extends Scene {
             for (int sx = 0; sx < largura; sx++) {
                 if (sprite.getRGB(sx, sy) >>> 24 == 0) continue;
                 int px = direcao == Rumo.ESQUERDA ? largura - 1 - sx : sx;
-                if (!WorldMap.ehAzulDaAgua(mapa.getRGB(esquerda + px, topo + sy) & 0xffffff)) return false;
+                int py = direcao == Rumo.BAIXO ? altura - 1 - sy : sy;
+                if (!WorldMap.ehAzulDaAgua(mapa.getRGB(esquerda + px, topo + py) & 0xffffff)) return false;
             }
         }
         return true;
+    }
+
+    private static BufferedImage imagemDoBarco(Rumo direcao) {
+        return direcao == Rumo.CIMA || direcao == Rumo.BAIXO ? VERTICAL : HORIZONTAL;
     }
 
 
@@ -238,22 +248,41 @@ public final class NavegacaoBarco extends Scene {
 
         SpritePixel.desenhar(g, mapa, -cameraX(), -cameraY(), null);
         Point centro = getCentroPlayerNaTela(jogador);
-        BufferedImage sprite = HORIZONTAL;
+        BufferedImage sprite = imagemDoBarco(rumo);
         int largura = sprite.getWidth(), altura = sprite.getHeight();
         int px = centro.x - largura / 2, py = centro.y - altura / 2;
         if (navegando) {
-            int rastroX = rumo == Rumo.DIREITA ? -18 : 18;
-            g.setColor(new Color(144, 207, 252));
-            g.fillRect(centro.x + rastroX - 2, centro.y, 5, 1);
+            desenharRastro(g, centro);
         }
+        boolean espelharX = rumo == Rumo.ESQUERDA;
+        boolean espelharY = rumo == Rumo.BAIXO;
         SpritePixel.desenhar(g, sprite,
-                rumo == Rumo.ESQUERDA ? px + largura : px, py,
-                rumo == Rumo.ESQUERDA ? px : px + largura, py + altura,
+                espelharX ? px + largura : px, espelharY ? py + altura : py,
+                espelharX ? px : px + largura, espelharY ? py : py + altura,
                 0, 0, largura, altura, null);
         Game.cicloDiaNoite.renderEscuridao(g, centro);
         if (temPortaEmContato(jogador)) CenarioDoAbrigo.placa(g, "Píer", pierX - cameraX(),
                 Math.max(18, pierY - cameraY() - 15));
         if (perguntaAberta) desenharPergunta(g);
+    }
+
+    private void desenharRastro(Graphics g, Point centro) {
+        int x = centro.x;
+        int y = centro.y;
+        g.setColor(new Color(144, 207, 252));
+        switch (rumo) {
+            case DIREITA, ESQUERDA -> {
+                int tras = rumo == Rumo.DIREITA ? -1 : 1;
+                g.fillRect(x + tras * 19 - 2, y + 2, 5, 1);
+                g.fillRect(x + tras * 25 - 2, y + 4, 4, 1);
+            }
+            case CIMA, BAIXO -> {
+                int tras = rumo == Rumo.CIMA ? 1 : -1;
+                g.fillRect(x - 2, y + tras * 18, 5, 1);
+                g.fillRect(x - 4, y + tras * 22, 3, 1);
+                g.fillRect(x + 2, y + tras * 22, 3, 1);
+            }
+        }
     }
 
     private void desenharPergunta(Graphics g) {

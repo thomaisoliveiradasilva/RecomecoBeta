@@ -305,7 +305,8 @@ public abstract class SceneRecursos extends Scene {
 	public List<Plataforma> getPlataformasConstrucao() {
 		var pisos = new ArrayList<Plataforma>(plataformas);
         for (var bloco : getPlataformasTiles())
-            if (bloco.estaPronta() && !bloco.estaDestruido())
+            if (!(bloco instanceof plataformaTiles.ForjaRustica) && !(bloco instanceof plataformaTiles.BombaDagua)
+                    && bloco.estaPronta() && !bloco.estaDestruido())
                 pisos.add(bloco.getColisao());
         return pisos;
 	}
@@ -491,14 +492,14 @@ public abstract class SceneRecursos extends Scene {
 		if (!permiteSaidaPelasBordas() || Game.sceneManager.estaEmTransicao()) return;
 		Rectangle corpo = player.getCorpoParaParede();
 		double deslocamento = player.getXPreciso() - xAntes;
-		int ajuste;
-		if (deslocamento < 0 && corpo.x <= 0) ajuste = -corpo.x;
-		else if (deslocamento > 0 && corpo.getMaxX() >= getLarguraCenario())
-			ajuste = getLarguraCenario() - (int) corpo.getMaxX();
-		else return;
+		int largura = getLarguraCenario();
+		boolean saiuEsquerda = deslocamento < 0 && corpo.x <= 0;
+		boolean saiuDireita = deslocamento > 0 && corpo.getMaxX() >= largura;
+		if (!(saiuEsquerda || saiuDireita)) return;
 
-		if (solicitarSaidaPelaBorda(deslocamento > 0)) {
-			player.setX(player.getX() + ajuste);
+		if (solicitarSaidaPelaBorda(saiuDireita)) {
+			if (saiuEsquerda) player.setX(player.getX() - corpo.x);
+			if (saiuDireita) player.setX(player.getX() + largura - (int) corpo.getMaxX());
 			player.vy = 0;
 			player.movimentacao = 0;
 		}

@@ -33,7 +33,7 @@ public class ItemColetavel extends Entity {
 
 	// CONTRUTOR
 	public ItemColetavel(int x, int y, inventario.ItemStack conteudo) {
-		this(x, y, conteudo, conteudo.getTipo().getSpriteColetavel());
+		this(x, y, conteudo, conteudo.getSpriteColetavel());
 	}
 
 	private ItemColetavel(int x, int y, inventario.ItemStack conteudo, BufferedImage imagem) {

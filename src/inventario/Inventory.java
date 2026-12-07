@@ -133,6 +133,31 @@ public class Inventory {
 		return "Compra concluída.";
 	}
 
+	static int precoDeCompraNaLoja(TipoItem tipo) {
+		if (tipo.getNivelLivroMarceneiro() > 0) return tipo.getPrecoCompraLivro();
+		return switch (tipo) {
+			case PEDRA, MADEIRA_FINA -> 2;
+			case CARVAO, MADEIRA -> 4;
+			case TOCHA -> 6;
+			case ESCADA -> 10;
+			case BALDE_MADEIRA -> 12;
+			case BARRA_COBRE -> 14;
+			case BARRA_FERRO -> 18;
+			case BALDE_METAL -> 32;
+			default -> 0;
+		};
+	}
+
+	synchronized String comprarNaLoja(TipoItem tipo) {
+		if (tipo.getNivelLivroMarceneiro() > 0) return comprarLivro(tipo);
+		int preco = precoDeCompraNaLoja(tipo);
+		if (preco <= 0) return "Produto indisponível.";
+		if (economia.saldo() < preco) return "Moedas insuficientes.";
+		if (hotbar.receberPilhaColetada(new ItemStack(tipo, 1)) != 1) return "Inventário cheio.";
+		economia.debitar(preco);
+		return "Compra concluída.";
+	}
+
 	synchronized String vender(TipoItem tipo, int quantidade) {
 		if (quantidade < 1 || contarItensParaVenda(tipo) < quantidade) return "Quantidade indisponível.";
 		int valor = tipo.getValorVenda() * quantidade;
@@ -191,6 +216,13 @@ public class Inventory {
 	}
 
 	record DestinoFabricacao(InventoryArea area, int indice) {}
+
+	synchronized boolean forjarEquipamento(TipoItem tipo, int nivel, ItemStack[] custo) {
+		ItemStack resultado = new ItemStack(tipo, 1);
+		resultado.setNivelFerramenta(nivel);
+		if (!hotbar.podeReceberColeta(resultado) || !consumirMateriais(custo)) return false;
+		return hotbar.receberPilhaColetada(resultado) == 1;
+	}
 
 	synchronized DestinoFabricacao fabricar(TipoItem produto, ItemStack[] custo) {
 		if (!temMateriais(custo)) return null;

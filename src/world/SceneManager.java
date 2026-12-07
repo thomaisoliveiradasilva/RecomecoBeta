@@ -9,8 +9,10 @@ public class SceneManager {
 	private Scene currentScene;
 	private WorldMap worldMap;
 	private Pier pier;
+	private final CasaFarol casaFarol;
 	private final Floresta floresta;
 	private final SobAPonte sobAPonte;
+	private final java.util.EnumMap<SceneType, RegiaoExploravel> regioes = new java.util.EnumMap<>(SceneType.class);
 	private final BarracaInterior barraca;
 	private PraiaPequena praiaPequena;
 	private PraiaCoqueiral praiaCoqueiral;
@@ -51,6 +53,7 @@ public class SceneManager {
 		// CRIA OS CENARIOS
 		worldMap = new WorldMap(player, hotbar);
 		pier = new Pier(player, hotbar);
+		casaFarol = new CasaFarol(player, hotbar, pier);
 		floresta = new Floresta(player, hotbar);
 		sobAPonte = new SobAPonte(player, hotbar);
 		barraca = new BarracaInterior(player, hotbar);
@@ -61,6 +64,8 @@ public class SceneManager {
 		pontaDePedra = new PontaDePedra(player, hotbar);
 		passagemEntreIlhas = new PassagemEntreIlhas(player, hotbar);
 		ilhaDaTravessia = new IlhaDaTravessia(player, hotbar);
+		for (RegiaoMapa regiao : RegiaoMapa.values())
+			regioes.put(regiao.tipo(), new RegiaoExploravel(player, hotbar, regiao));
 		this.hotbar = hotbar;
 
 		// CENÁRIO INICIAL
@@ -73,6 +78,7 @@ public class SceneManager {
 
 		cenas.put("mapa", worldMap);
 		cenas.put("pier", pier);
+		cenas.put("casaFarol", casaFarol);
 		cenas.put("floresta", floresta);
 		cenas.put("sobAPonte", sobAPonte);
 		cenas.put("barraca", barraca);
@@ -83,6 +89,8 @@ public class SceneManager {
 		cenas.put("ilhaDaTravessia", ilhaDaTravessia);
 		cenas.put("forestBambu", forestBambu);
 		cenas.put("bambuzalProfundo", bambuzalProfundo);
+		for (RegiaoMapa regiao : RegiaoMapa.values())
+			cenas.put("regiao_" + regiao.name(), regioes.get(regiao.tipo()));
 
 		return cenas;
 	}
@@ -97,7 +105,7 @@ public class SceneManager {
 		case FOREST_BAMBU -> forestBambu;
 		case SOB_A_PONTE -> sobAPonte;
 		case FLORESTA -> floresta;
-		default -> null;
+		default -> regioes.get(tipo);
 		};
 	}
 
@@ -167,6 +175,10 @@ public class SceneManager {
 			recursos.soltarCarrocas();
 		}
 
+		if (origem != null && (origem instanceof WorldMap || origem instanceof SceneRecursos)
+				&& (alvo instanceof WorldMap || alvo instanceof SceneRecursos)) {
+			origem.transferirCargaCarregada(player, alvo);
+		}
 		currentScene = alvo;
 
 		switch (scene) {
@@ -179,6 +191,7 @@ public class SceneManager {
 		case SOB_A_PONTE -> sobAPonte.entrarPeloMapa(player);
 		case FLORESTA -> floresta.entrarPeloMapa(player);
 		default -> {
+			if (alvo instanceof RegiaoExploravel regiao) regiao.entrarPeloMapa(player);
 		}
 		}
 
@@ -192,6 +205,7 @@ public class SceneManager {
 
 			worldMap.limparCarrocasViagem();
 		}
+		if (alvo instanceof SceneRecursos) player.atualizarCargaAposTransicao();
 		if (origem != alvo && alvo instanceof PontaDePedra ponta) ponta.renovarPedras();
         if (origem != alvo && alvo instanceof PraiaCoqueiral coqueiral) coqueiral.renovarArvores();
 	}
@@ -211,7 +225,7 @@ public class SceneManager {
 		if (alvo == null) {
 			return false;
 		}
-		pelaDireita = pelaDireita && scene.temAcessoPelaDireita();
+		pelaDireita = pelaDireita && (scene.temAcessoPelaDireita() || alvo instanceof RegiaoExploravel);
 
 		if (scene == SceneType.WORLD_MAP && currentScene instanceof SceneRecursos origem && player.estaPuxandoCarroca()
 				&& origem.getCarrocasParaViagem().isEmpty()) {
@@ -477,6 +491,11 @@ public class SceneManager {
 
 	// RETORNA A CENA ATUAL
 	public Floresta getFloresta() { return floresta; }
+	CasaFarol getCasaFarol() { return casaFarol; }
+
+	public boolean abrirLojaDaVovo(inventario.InventoryMenu menu) {
+		return currentScene == casaFarol && casaFarol.interagirVovo(player, menu);
+	}
 	BambuzalProfundo getBambuzalProfundo() { return bambuzalProfundo; }
 	PontaDePedra getPontaDePedra() { return pontaDePedra; }
 	PassagemEntreIlhas getPassagemEntreIlhas() { return passagemEntreIlhas; }
@@ -508,10 +527,14 @@ public class SceneManager {
 					case "floresta" -> new Floresta(player, hotbar);
 					case "sobAPonte" -> new SobAPonte(player, hotbar);
 					case "barraca" -> new BarracaInterior(player, hotbar);
+					case "casaFarol" -> new CasaFarol(player, hotbar, pier);
 					case "bambuzalProfundo" -> new BambuzalProfundo(player, hotbar);
 					case "passagemEntreIlhas" -> new PassagemEntreIlhas(player, hotbar);
 					case "ilhaDaTravessia" -> new IlhaDaTravessia(player, hotbar);
-					default -> throw new IllegalStateException("Cenário do abrigo desconhecido: " + id);
+					default -> {
+						if (cena instanceof RegiaoExploravel regiao) yield regiao.criarModeloInicial();
+						throw new IllegalStateException("Cenário do abrigo desconhecido: " + id);
+					}
 				};
 				modelo.salvarEstadoMundo(vazio, chave);
 				acoes.add(cena.prepararEstadoMundo(vazio, chave, contexto));

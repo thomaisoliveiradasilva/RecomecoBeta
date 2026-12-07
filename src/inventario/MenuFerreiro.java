@@ -119,7 +119,7 @@ public final class MenuFerreiro {
 
     private void desenharPilha(Graphics g, ItemStack pilha, Rectangle slot) {
         if (pilha == null) return;
-        BufferedImage sprite = pilha.getTipo().getSprite();
+        BufferedImage sprite = pilha.getIcone();
         double escala = Math.min(1, Math.min(20.0 / sprite.getWidth(), 20.0 / sprite.getHeight()));
         int largura = Math.max(1, (int) Math.round(sprite.getWidth() * escala));
         int altura = Math.max(1, (int) Math.round(sprite.getHeight() * escala));

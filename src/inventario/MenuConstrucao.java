@@ -517,6 +517,7 @@ public final class MenuConstrucao {
 		return produtoFabricado(receita) != null
 				|| id == plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR
 				|| id == plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR
+				|| id == plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR
 				|| id == construcao.Longarina.RECEITA_CONSTRUTOR ? base
 				: inventario.getInventory().getExperiencia().custoProjeto(material.getTipo(), base);
 	}
@@ -544,6 +545,8 @@ public final class MenuConstrucao {
 					detalhe += " Encoste as peças no projeto e dê 10 marteladas.";
 				if (receitas.getIdConstrutor(receita) == plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR)
 					detalhe += " Deixe um balde sob o bocal e aperte J várias vezes na alavanca.";
+				if (receitas.getIdConstrutor(receita) == plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR)
+					detalhe += " Finalize com " + plataformaTiles.ForjaRustica.MARTELADAS + " marteladas e use J sob a cobertura.";
 				yield new DescricaoSelecao(receitas.getReceita(receita), detalhe);
 			}
 		};

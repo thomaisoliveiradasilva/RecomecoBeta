@@ -329,7 +329,7 @@ public class Hotbar {
 
 				ItemStack item = lateral.getItem(equipamentos.get(posicao));
 
-				BufferedImage imagem = item.getTipo().getSprite();
+				BufferedImage imagem = item.getIcone();
 
 				int tamanho = deslocamento == 0 ? 24 : 16;
 				double escala = Math.min(tamanho / (double) imagem.getWidth(), tamanho / (double) imagem.getHeight());
@@ -549,7 +549,7 @@ public class Hotbar {
 			int slotX = x + i * 32;
 
 			// PRESERVA TODOS OS ÍCONES NO TAMANHO ORIGINAL, INCLUSIVE BARROTES.
-			BufferedImage imagem = pilha.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : pilha.getTipo().getSprite();
+			BufferedImage imagem = pilha.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : pilha.getIcone();
 			int imagemX = slotX + (32 - imagem.getWidth()) / 2;
 			int imagemY = y + 2 + (24 - imagem.getHeight()) / 2;
 			g.drawImage(imagem, imagemX, imagemY, null);

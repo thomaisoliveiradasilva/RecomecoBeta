@@ -138,6 +138,8 @@ public final class Triturador extends MoverConstrucao {
         TipoItem produto = switch (tipo) {
             case PEDRA, PO_DE_PEDRA -> TipoItem.PO_DE_PEDRA;
             case CARVAO, PO_DE_CARVAO -> TipoItem.PO_DE_CARVAO;
+            case MINERIO_COBRE, PO_DE_COBRE -> TipoItem.PO_DE_COBRE;
+            case RUBI, PO_DE_RUBI -> TipoItem.PO_DE_RUBI;
             case MADEIRA, MADEIRA_FINA, BAMBU, LENHA, TABUA, LINHA, COLUNA,
                     BARROTE_PEQUENO, BARROTE, BARROTE_GRANDE, SERRAGEM -> TipoItem.SERRAGEM;
             default -> TipoItem.RESIDUO_TRITURADO;

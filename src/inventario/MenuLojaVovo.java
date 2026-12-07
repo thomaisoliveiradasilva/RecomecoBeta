@@ -16,8 +16,8 @@ import items.TipoItem;
 import main.Game;
 
 final class MenuLojaVovo {
-    private static final List<TipoItem> LIVROS = Arrays.stream(TipoItem.values())
-            .filter(tipo -> tipo.getNivelLivroMarceneiro() > 0).toList();
+    private static final List<TipoItem> PRODUTOS = Arrays.stream(TipoItem.values())
+            .filter(tipo -> Inventory.precoDeCompraNaLoja(tipo) > 0).toList();
     private static final BufferedImage FUNDO = new Spritsheet("/res/menus/inventario.png")
             .getSprite(2308, 352, 560, 336);
     private static final int COLUNAS = 2;
@@ -41,7 +41,8 @@ final class MenuLojaVovo {
     }
 
     private List<TipoItem> itens() {
-        if (!vendendo) return LIVROS.stream().filter(inventario.getExperiencia()::podeLerLivro).toList();
+        if (!vendendo) return PRODUTOS.stream().filter(tipo -> tipo.getNivelLivroMarceneiro() == 0
+                || inventario.getExperiencia().podeLerLivro(tipo)).toList();
         return Arrays.stream(TipoItem.values()).filter(tipo -> inventario.contarItensParaVenda(tipo) > 0).toList();
     }
 
@@ -122,7 +123,7 @@ final class MenuLojaVovo {
         if (lista.isEmpty()) return;
         TipoItem tipo = lista.get(selecao);
         if (!vendendo) {
-            aviso = inventario.comprarLivro(tipo);
+            aviso = inventario.comprarNaLoja(tipo);
         } else {
             String resultado = inventario.vender(tipo, quantidade);
             int restantes = itens().size();
@@ -182,7 +183,7 @@ final class MenuLojaVovo {
             for (int i = 0; i < TOTAL_SLOTS && i + inicio < lista.size(); i++) {
                 Rectangle linha = slot(i);
                 TipoItem tipo = lista.get(i + inicio);
-                boolean exemplar = !vendendo && inventario.temExemplar(tipo);
+                boolean exemplar = !vendendo && tipo.getNivelLivroMarceneiro() > 0 && inventario.temExemplar(tipo);
                 int centroY = linha.y + linha.height / 2;
                 if (i + inicio == selecao) {
                     exemplarSelecionado = exemplar;
@@ -192,12 +193,12 @@ final class MenuLojaVovo {
                 desenho.setColor(MenuMissoes.OURO);
                 desenharNome(desenho, tipo.getNome(), linha.x + 42, linha.y + 13, 101);
                 desenho.setFont(FONTE_ITEM);
-                int preco = vendendo ? tipo.getValorVenda() : tipo.getPrecoCompraLivro();
+                int preco = vendendo ? tipo.getValorVenda() : Inventory.precoDeCompraNaLoja(tipo);
                 desenho.drawString(exemplar ? "Já adquirido" : Economia.formatarMoedas(preco), linha.x + 42, linha.y + 24);
             }
             desenho.setColor(MenuMissoes.TINTA);
             desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
-            centralizar(desenho, vendendo ? "Comprar livros" : "▶ Comprar livros", (int) ABA_COMPRA.getCenterX(), 252);
+            centralizar(desenho, vendendo ? "Comprar" : "▶ Comprar", (int) ABA_COMPRA.getCenterX(), 252);
             centralizar(desenho, vendendo ? "▶ Vender" : "Vender", (int) ABA_VENDA.getCenterX(), 252);
             if (focoAbas) graficos.SeletorAnimado.desenhar(desenho, abaVendaApontada ? ABA_VENDA : ABA_COMPRA,
                     MenuMissoes.TINTA);
@@ -218,10 +219,14 @@ final class MenuLojaVovo {
                     desenho.drawString("Total  " + Economia.formatarMoedas(quantidade * tipo.getValorVenda()), 410, 187);
                     desenho.drawString("U ou Y muda a quantidade", 410, 209);
                 } else {
-                    desenho.drawString(tipo.ehLivroSecretoMarceneiro() ? "Edição secreta"
-                            : "Volume " + tipo.getNivelLivroMarceneiro(), 410, 148);
+                    if (tipo.getNivelLivroMarceneiro() > 0) {
+                        desenho.drawString(tipo.ehLivroSecretoMarceneiro() ? "Edição secreta"
+                                : "Volume " + tipo.getNivelLivroMarceneiro(), 410, 148);
+                    } else {
+                        desenho.drawString("No inventário  " + inventario.contarMaterial(tipo), 410, 148);
+                    }
                     desenho.drawString(exemplarSelecionado ? "Você já tem este volume."
-                            : "Preço  " + tipo.getPrecoCompraLivro() + " moedas", 410, 170);
+                            : "Preço  " + Inventory.precoDeCompraNaLoja(tipo) + " moedas", 410, 170);
                 }
                 if (!exemplarSelecionado) {
                     desenho.drawRect(BOTAO_NEGOCIAR.x, BOTAO_NEGOCIAR.y, BOTAO_NEGOCIAR.width - 1, BOTAO_NEGOCIAR.height - 1);

@@ -112,6 +112,12 @@ public class ConstructionGrid {
 		BufferedImage baldeMetal = TipoItem.BALDE_METAL.getSprite();
 		definir(SLOT_BALDE_METAL, -1, "Balde de metal", baldeMetal, baldeMetal,
 				new ItemStack(TipoItem.BARRA_FERRO, FERRO_POR_BALDE));
+		BufferedImage forja = plataformaTiles.ForjaRustica.getPrevia();
+		definir(25, plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR, "Forja rústica",
+				miniatura(forja, 16), forja,
+				new ItemStack(TipoItem.LINHA, plataformaTiles.ForjaRustica.LINHAS),
+				new ItemStack(TipoItem.PEDRA, plataformaTiles.ForjaRustica.PEDRAS),
+				new ItemStack(TipoItem.CARVAO, plataformaTiles.ForjaRustica.CARVOES));
 	}
 
 	private void definirTrituradorPequeno(int slot) {

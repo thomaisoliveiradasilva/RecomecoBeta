@@ -141,11 +141,12 @@ public class Objeto extends Entity {
 			return 0;
 		items.TipoItem tipo = ferramenta.getTipo();
 		int dano = 0;
-		if (material == Material.MADEIRA && tipo == items.TipoItem.MACHADO)
+		if (material == Material.MADEIRA && (tipo == items.TipoItem.MACHADO || tipo == items.TipoItem.ESPADA))
 			dano = 3;
 		if (material == Material.PEDRA && (tipo == items.TipoItem.PICARRETA || tipo == items.TipoItem.MACHADO))
 			dano = 3;
-		if ((material == Material.PEDRA || material == Material.MINERIO_DURO) && tipo == items.TipoItem.MARRETA)
+		if ((material == Material.PEDRA || material == Material.MINERIO_DURO)
+				&& (tipo == items.TipoItem.MARRETA || tipo == items.TipoItem.MACA_DE_GUERRA))
 			dano = 5;
 		return dano * ferramenta.getNivelFerramenta();
 	}

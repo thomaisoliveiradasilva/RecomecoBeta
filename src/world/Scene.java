@@ -16,6 +16,7 @@ import construcao.Longarina;
 import entidades.Entity;
 import plataformaTiles.CoberturaMaquinas;
 import plataformaTiles.BombaDagua;
+import plataformaTiles.ForjaRustica;
 
 public abstract class Scene {
 	// Cenas sem troncos não mantêm o áudio de serragem ativo.
@@ -109,7 +110,8 @@ public abstract class Scene {
 		List<Rectangle> coberturas = new ArrayList<>();
 		for (var bloco : getPlataformasTiles()) {
 			if (bloco.estaPronta() && !bloco.estaDestruido()) {
-				coberturas.add(bloco instanceof CoberturaMaquinas cobertura ? cobertura.areaTelhado() : bloco.getHitbox());
+				coberturas.add(bloco instanceof CoberturaMaquinas cobertura ? cobertura.areaTelhado()
+						: bloco instanceof ForjaRustica forja ? forja.areaCoberta() : bloco.getHitbox());
 			}
 		}
 		return coberturas;
@@ -148,6 +150,10 @@ public abstract class Scene {
 			if (area.getMaxX() <= esquerda || area.x >= direita) continue;
 			if (bloco instanceof CoberturaMaquinas cobertura) {
 				cobertura.adicionarSombraDaChuva(sombra, fundo);
+			} else if (bloco instanceof ForjaRustica forja) {
+				Rectangle teto = forja.areaCoberta();
+				if (teto.y < fundo) sombra.append(new java.awt.geom.Rectangle2D.Double(teto.x, teto.y,
+						teto.width, fundo - teto.y), false);
 			} else if (area.getMaxY() < fundo) {
 				sombra.append(new java.awt.geom.Rectangle2D.Double(area.x, area.getMaxY(),
 						area.width, fundo - area.getMaxY()), false);
@@ -377,6 +383,15 @@ public abstract class Scene {
 		for (var bloco : plataformasTiles) {
 			if (bloco instanceof BombaDagua bomba && bombaApoiadaNaTerra(bomba.getHitbox())
 					&& bomba.acionar(jogador)) return true;
+		}
+		return false;
+	}
+
+	public boolean abrirForjaEmContato(Player jogador, inventario.InventoryMenu menu) {
+		if (!jogador.podeSentarParaEstudar()) return false;
+		for (var bloco : plataformasTiles) {
+			if (bloco instanceof ForjaRustica forja && forja.areaDeTrabalho().intersects(jogador.getHitbox())
+					&& menu.abrirForja(forja)) return true;
 		}
 		return false;
 	}
@@ -615,6 +630,14 @@ public abstract class Scene {
         if (projeto instanceof plataformaTiles.PlataformaTiles bloco) {
             if (bloco.getMateriaisInvestidos() > 0)
                 materiais.add(new inventario.ItemStack(bloco.getMaterial(), bloco.getMateriaisInvestidos()));
+            if (bloco instanceof ForjaRustica forja) {
+                if (forja.getPedrasRecebidas() > 0)
+                    materiais.add(new inventario.ItemStack(items.TipoItem.PEDRA, forja.getPedrasRecebidas()));
+                if (forja.getCarvoesRecebidos() > 0)
+                    materiais.add(new inventario.ItemStack(items.TipoItem.CARVAO, forja.getCarvoesRecebidos()));
+                if (forja.getFerroAntigo() > 0)
+                    materiais.add(new inventario.ItemStack(items.TipoItem.BARRA_FERRO, forja.getFerroAntigo()));
+            }
             if (bloco instanceof CoberturaMaquinas cobertura) {
                 if (cobertura.getTabuasAntigas() > 0)
                     materiais.add(new inventario.ItemStack(items.TipoItem.TABUA, cobertura.getTabuasAntigas()));
@@ -1044,7 +1067,7 @@ public abstract class Scene {
 
 	private Rectangle encaixarLongarina(objetos.Objeto selecionada, Rectangle livre) {
 
-		if (selecionada instanceof CoberturaMaquinas || selecionada instanceof BombaDagua) return livre;
+		if (selecionada instanceof CoberturaMaquinas || selecionada instanceof BombaDagua || selecionada instanceof ForjaRustica) return livre;
         boolean bloco = selecionada instanceof plataformaTiles.PlataformaTiles;
 		if (!bloco && !(selecionada instanceof construcao.Longarina) && !(selecionada instanceof construcao.Escada)) {
 			return livre;
@@ -1059,6 +1082,7 @@ public abstract class Scene {
 		for (MoverConstrucao outra : construcoesEdicao()) {
             boolean mesmoTipo = bloco ? outra instanceof plataformaTiles.PlataformaTiles
 					&& !(outra instanceof CoberturaMaquinas) && !(outra instanceof BombaDagua)
+					&& !(outra instanceof ForjaRustica)
                     : selecionada instanceof construcao.Escada ? outra instanceof construcao.Escada
                     : outra instanceof construcao.Longarina;
 			if (outra == selecionada || !mesmoTipo || outra.estaDestruido()
@@ -1668,6 +1692,7 @@ public abstract class Scene {
 		}
 
 		if (ignorado instanceof CoberturaMaquinas cobertura) area = cobertura.areaTelhado(area.x, area.y);
+		if (ignorado instanceof ForjaRustica && (ambienteFechado() || !temApoioSolido(area, ignorado))) return false;
 		if (ignorado instanceof BombaDagua bomba) {
 			if (!bombaApoiadaNaTerra(area)) return false;
 			area = bomba.areaDoCorpo(area.x, area.y);
@@ -1966,6 +1991,8 @@ public abstract class Scene {
 		for (objetos.Objeto carga : jogador.getObjetosTransportados()) {
 			getObjetosConstrucao().remove(carga);
 			escadas.remove(carga);
+			// Durante a viagem, a carga pertence ao jogador e não ocupa o mapa.
+			if (destino instanceof WorldMap) continue;
 			if (carga instanceof construcao.Escada escada) {
 				if (!destino.escadas.contains(escada)) destino.escadas.add(escada);
 			} else if (!destino.getObjetosConstrucao().contains(carga)) {
@@ -2019,7 +2046,7 @@ public abstract class Scene {
 	}
 	public static boolean receitaExigeAreaAberta(int receita) {
 		return receita == construcao.Fornalha.RECEITA_CONSTRUTOR || receita == construcao.SerraCircular.RECEITA_CONSTRUTOR
-				|| receita == BombaDagua.RECEITA_CONSTRUTOR;
+				|| receita == BombaDagua.RECEITA_CONSTRUTOR || receita == ForjaRustica.RECEITA_CONSTRUTOR;
 	}
 	protected boolean processarImpactoEspecial(inventario.ItemStack ferramenta, Player jogador) { return false; }
 	public boolean apoiarTochaNoChao(objetos.Tocha tocha) {

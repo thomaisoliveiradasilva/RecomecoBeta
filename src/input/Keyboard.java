@@ -1020,6 +1020,13 @@ public class Keyboard implements KeyListener, FocusListener {
 			return;
 		}
 
+		if (novoPressionamentoJ && Game.sceneManager.getCurrentScene().abrirForjaEmContato(player, inventoryMenu)) {
+			pararComandosDoPlayer();
+			repeticaoItemParar();
+			player.iniciarIdleAoEntrar();
+			return;
+		}
+
 		// O contato com a serra precede as demais interações do cenário.
 		if (novoPressionamentoJ
 				&& Game.sceneManager.getCurrentScene().abrirSerraEmContato(player, inventoryMenu)) {
@@ -1044,8 +1051,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		}
 
 		if (tecla == KeyEvent.VK_J && novoPressionamentoJ
-				&& Game.sceneManager.getCurrentScene() instanceof world.Pier pier
-				&& pier.interagirVovo(player, inventoryMenu)) {
+				&& Game.sceneManager.abrirLojaDaVovo(inventoryMenu)) {
 			pararColetaContinua();
 			pararDescarteContinuo();
 			repeticaoItemParar();

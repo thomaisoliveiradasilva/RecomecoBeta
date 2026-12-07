@@ -123,7 +123,7 @@ public class Construtor {
 	// 0 = BAÚ; 1 = LONGARINA.
 	public synchronized boolean iniciar(Scene destino, int receita) {
 		if (posicionando || destino == null || !destino.permiteReceitaConstrucao(receita) || receita < 0
-				|| receita > plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR
+				|| receita > plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR
 				|| receita == Triturador.RECEITA_GRANDE
 				|| !inventario.MenuInventarioEstudar.receitaAprendida(receita)) {
 			return false;
@@ -154,6 +154,7 @@ public class Construtor {
 		case plataformaTiles.BlocoMadeira.RECEITA_CONSTRUTOR -> new plataformaTiles.BlocoMadeira(0, 0, cena);
 		case plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR -> new plataformaTiles.CoberturaMaquinas(0, 0, cena);
 		case plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR -> new plataformaTiles.BombaDagua(0, 0, cena);
+		case plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR -> new plataformaTiles.ForjaRustica(0, 0, cena);
         case PortaInterior.RECEITA_CONSTRUTOR -> new PortaInterior(0, 0);
         case Alcapao.RECEITA_CONSTRUTOR -> new Alcapao(0, 0);
         case ArmarioLivros.RECEITA_CONSTRUTOR -> new ArmarioLivros(0, 0);

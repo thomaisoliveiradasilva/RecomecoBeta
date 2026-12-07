@@ -327,6 +327,19 @@ public class CicloDiaNoite {
 			}
 		}
 		abrirLuzDosLampioes(g, cena, subsolo);
+		if (cena instanceof Pier pier) {
+			Point luz = pier.centroDaLuzDoFarol();
+			abrirLuz(g, (luz.x - cena.getCameraRenderX()) * zoom,
+					(luz.y - cena.getCameraRenderY()) * zoom, (float) (110 * zoom), 200);
+		}
+		for (var bloco : cena.getPlataformasTiles()) {
+			if (bloco instanceof plataformaTiles.ForjaRustica forja && forja.estaPronta()
+					&& !forja.estaDestruido() && !forja.estaQuebrando()) {
+				Point fogo = forja.centroDoFogo();
+				abrirLuz(g, (fogo.x - cena.getCameraRenderX()) * zoom,
+						(fogo.y - cena.getCameraRenderY()) * zoom, (float) (100 * zoom), 160);
+			}
+		}
 	}
 
 	private static void abrirLuzDosLampioes(Graphics2D g, Scene cena, boolean subsolo) {
