@@ -123,6 +123,7 @@ final class PassagemEntreIlhas extends CenarioDoAbrigo {
         }
         g.setColor(AGUA);
         g.fillRect(880, 496, 600, 4);
+        tiles.Mar.renderizarSuperficie(g, 880, 496, 600, 4);
         EntradaNaRocha.desenhar(g, PONTA.x, PONTA.y);
         EntradaNaRocha.desenhar(g, ILHA.x, ILHA.y);
         segredo.desenhar(g, player, PEDRA);

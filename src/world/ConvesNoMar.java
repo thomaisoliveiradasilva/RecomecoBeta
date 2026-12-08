@@ -47,10 +47,7 @@ final class ConvesNoMar extends CenarioDoAbrigo {
         int y = BORDA_CONVES_Y - 30;
         g.setColor(new Color(26, 89, 147));
         g.fillRect(-640, y, 1920, 480);
-        g.setColor(new Color(87, 157, 194));
-        for (int x = -640; x < 1280; x += 65)
-            for (int faixa = 0; faixa < 6; faixa++)
-                g.fillRect(x + (faixa % 2) * 24, y + 9 + faixa * 17, 31, 2);
+        tiles.Mar.renderizarSuperficie(g, -640, y, 1920, 32);
     }
 
     @Override

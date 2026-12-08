@@ -13,6 +13,7 @@ import java.util.SplittableRandom;
 
 import graficos.SpritePixel;
 import graficos.Spritsheet;
+import tiles.Mar;
 
 final class CostaPontaDePedra {
     static final int LARGURA_TABLADO = 224;
@@ -115,22 +116,7 @@ final class CostaPontaDePedra {
         try {
             chao.translate(0, -270);
             chao.clip(terreno);
-            chao.setColor(new Color(0x70503e));
-            chao.fillRect(0, 270, fim, BASE - 270);
-            var estrato = areia.getSubimage(0, 16, 16, 16);
-            int trecho = 0;
-            for (int x = 0; x < fim; x += 32) {
-                while (trecho + 1 < terreno.npoints - 3 && x >= terreno.xpoints[trecho + 1]) trecho++;
-                int dx = terreno.xpoints[trecho + 1] - terreno.xpoints[trecho];
-                int inclinacao = terreno.ypoints[trecho + 1] - terreno.ypoints[trecho];
-                int t = Math.min(dx, x + (inclinacao < 0 ? 32 : 0) - terreno.xpoints[trecho]);
-                int y = terreno.ypoints[trecho] + t * inclinacao / dx;
-                for (int camada = y + 48; camada < BASE; camada += 32)
-                    SpritePixel.desenhar(chao, estrato, x, camada, 32, 32, null);
-                chao.setColor(new Color(0xb15c4945, true));
-                chao.fillRect(x, y + 48, 32, BASE - y - 48);
-                SpritePixel.desenhar(chao, areia, x, y, 32, 64, null);
-            }
+            texturizarTerreno(chao, areia, terreno, 0, fim, 270, BASE);
             chao.setPaint(new GradientPaint(margemDaAgua, 0, new Color(0x0032576b, true),
                     margemDaAgua + 92, 0, new Color(0x6332576b, true)));
             chao.fillRect(margemDaAgua, superficie, fim - margemDaAgua, BASE - superficie);
@@ -138,6 +124,26 @@ final class CostaPontaDePedra {
             chao.dispose();
         }
         return imagem;
+    }
+
+    static void texturizarTerreno(Graphics2D chao, BufferedImage areia, Polygon terreno,
+            int inicio, int fim, int topo, int base) {
+        chao.setColor(new Color(0x70503e));
+        chao.fillRect(inicio, topo, fim - inicio, base - topo);
+        var estrato = areia.getSubimage(0, 16, 16, 16);
+        int trecho = 0;
+        for (int x = inicio; x < fim; x += 32) {
+            while (trecho + 1 < terreno.npoints - 2 && x >= terreno.xpoints[trecho + 1]) trecho++;
+            int dx = terreno.xpoints[trecho + 1] - terreno.xpoints[trecho];
+            int inclinacao = terreno.ypoints[trecho + 1] - terreno.ypoints[trecho];
+            int t = Math.min(dx, x + (inclinacao < 0 ? 32 : 0) - terreno.xpoints[trecho]);
+            int y = terreno.ypoints[trecho] + t * inclinacao / dx;
+            for (int camada = y + 48; camada < base; camada += 32)
+                SpritePixel.desenhar(chao, estrato, x, camada, 32, 32, null);
+            chao.setColor(new Color(0xb15c4945, true));
+            chao.fillRect(x, y + 48, 32, base - y - 48);
+            SpritePixel.desenhar(chao, areia, x, y, 32, 64, null);
+        }
     }
 
     private static BufferedImage recortarNuvem() {
@@ -174,18 +180,13 @@ final class CostaPontaDePedra {
         }
     }
 
-    void renderSuperficie(Graphics g, int tempo) {
+    void renderSuperficie(Graphics g) {
         var camada = vistaComMarAEsquerda(g);
         try {
             camada.clip(agua);
             camada.setColor(new Color(0x2934a3b9, true));
             camada.fillRect(margemDaAgua, superficie, fim - margemDaAgua, BASE - superficie);
-            camada.setColor(new Color(0xb78de0df, true));
-            camada.fillRect(margemDaAgua, superficie, fim - margemDaAgua, 2);
-            for (int x = margemDaAgua - 60 + tempo / 5 % 60; x < fim; x += 60) {
-                camada.fillRect(x, superficie + 3, 19, 2);
-                camada.fillRect(x + 29, superficie + 7, 9, 2);
-            }
+            Mar.renderizarSuperficie(camada, margemDaAgua, superficie, fim - margemDaAgua, 32);
         } finally {
             camada.dispose();
         }

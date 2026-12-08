@@ -119,11 +119,7 @@ final class CaisDeDesembarque extends CenarioDoAbrigo {
         g.fillPolygon(new int[] {0, 54, 136, 206, 282, 0}, new int[] {225, 178, 206, 232, PISO, PISO}, 6);
         g.setColor(new Color(43, 111, 163));
         g.fillRect(0, PISO + 18, LARGURA, 132);
-        g.setColor(new Color(105, 169, 196));
-        for (int x = 16; x < LARGURA; x += 72) {
-            g.fillRect(x, PISO + 36, 32, 2);
-            g.fillRect(x + 22, PISO + 65, 25, 2);
-        }
+        tiles.Mar.renderizarSuperficie(g, COSTA, PISO + 18, LARGURA - COSTA, 32);
         g.setColor(new Color(192, 135, 83));
         g.fillRect(0, PISO, COSTA, 112);
         g.setColor(new Color(231, 186, 119));
@@ -136,7 +132,7 @@ final class CaisDeDesembarque extends CenarioDoAbrigo {
         super.desenharCamadaDoCenario(g);
         Barco barco = pierPrincipal.barco;
         if (barco != null && barco.getPontoAtracado() == ponto) desenharBarco(g, barco, 0);
-        if (costaContinental != null) costaContinental.renderSuperficie(g, tempoAgua);
+        if (costaContinental != null) costaContinental.renderSuperficie(g);
         if (perto(player, xNoCais(SAIDA_X), PISO, 26))
             placa(g, costaContinental == null ? "←  Seguir por terra" : "Seguir por terra  →",
                     xNoCais(SAIDA_X + 18), PISO - 73);
@@ -150,7 +146,7 @@ final class CaisDeDesembarque extends CenarioDoAbrigo {
         iniciarCamera2D(g, player);
         renderizarCenario(g);
         desenharBarco(g, barco, deslocamento);
-        if (costaContinental != null) costaContinental.renderSuperficie(g, tempoAgua);
+        if (costaContinental != null) costaContinental.renderSuperficie(g);
         renderizarInterface(g);
     }
 

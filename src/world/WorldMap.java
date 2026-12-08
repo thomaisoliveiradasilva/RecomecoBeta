@@ -3,6 +3,7 @@ package world;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.Graphics;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 
 import entidades.Player;
@@ -15,6 +16,7 @@ public class WorldMap extends Scene {
 	BufferedImage mapa; // ADICIONANDO O MAPA
 	private final BufferedImage arteCompleta;
 	private final int margemDaArte;
+	private final java.awt.Shape aguaNoMapa;
 	private final java.awt.Rectangle[] areasEntradas;
 	private Player player; // ADICIONANDO O PLAYER
 	private CameraTopDown camera; // ADICIONANDO A CÂMERA
@@ -95,6 +97,7 @@ public class WorldMap extends Scene {
 		margemDaArte = Math.max(0, arteCompleta.getHeight() - 388);
 		mapa = arteCompleta.getSubimage(margemDaArte, margemDaArte,
 				arteCompleta.getWidth() - margemDaArte, arteCompleta.getHeight() - margemDaArte);
+		aguaNoMapa = contornoDaAgua(mapa);
 		areasEntradas = montarAreasEntradas();
 		camera = new CameraTopDown(mapa.getWidth(), mapa.getHeight());
 
@@ -294,6 +297,23 @@ public class WorldMap extends Scene {
 		return cor == 0x146CDA || cor == 0x285CC4 || cor == 0x1056AE;
 	}
 
+	static java.awt.Shape contornoDaAgua(BufferedImage imagem) {
+		var agua = new java.awt.geom.Path2D.Double();
+		for (int y = 0; y < imagem.getHeight(); y++) {
+			int x = 0;
+			while (x < imagem.getWidth()) {
+				if (!ehAzulDaAgua(imagem.getRGB(x, y) & 0xFFFFFF)) {
+					x++;
+					continue;
+				}
+				int inicio = x++;
+				while (x < imagem.getWidth() && ehAzulDaAgua(imagem.getRGB(x, y) & 0xFFFFFF)) x++;
+				agua.append(new Rectangle(inicio, y, x - inicio, 1), false);
+			}
+		}
+		return agua;
+	}
+
 	public boolean posicaoSaveValida(int x, int y) {
 		return x >= 0 && y >= 0 && x + player.getWidth() <= mapa.getWidth()
 				&& y + player.getHeight() <= mapa.getHeight();
@@ -473,6 +493,7 @@ public class WorldMap extends Scene {
 			((java.awt.Graphics2D)mundo).translate(-camera.getRenderX(player), -camera.getRenderY(player));
 
 			graficos.SpritePixel.desenhar(mundo, mapa, 0, 0, null);
+			tiles.Mar.renderizarReflexosNoMapa(mundo, aguaNoMapa);
 			desenharNovosPontos(mundo);
 			caravana.render(mundo, false);
 			player.renderTopDown(mundo);

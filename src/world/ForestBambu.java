@@ -244,12 +244,12 @@ public class ForestBambu extends SceneRecursos {
 			terreno.translate(0, -TOPO_CHAO);
 			for (int x = 0; x < LARGURA_ARTE; x += larguraTile) {
 				SpritePixel.desenhar(terreno, terra, x, TOPO_CHAO, larguraTile, alturaTerra, null);
-				SpritePixel.desenhar(terreno, rio, x, MARGEM_RIO, larguraTile, alturaRio, null);
 				if (fimMargem < base) {
 					SpritePixel.desenhar(terreno, rio, x, fimMargem, x + larguraTile, base,
 							0, rio.getHeight() - 1, rio.getWidth(), rio.getHeight(), null);
 				}
 			}
+			tiles.Mar.renderizarSuperficie(terreno, 0, MARGEM_RIO, LARGURA_ARTE, alturaRio);
 		} finally {
 			terreno.dispose();
 		}

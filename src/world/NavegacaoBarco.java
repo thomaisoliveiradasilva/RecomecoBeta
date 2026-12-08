@@ -40,6 +40,7 @@ public final class NavegacaoBarco extends Scene {
     private final Pier pier;
     private final Barco barco;
     private final BufferedImage mapa;
+    private final java.awt.Shape aguaNoMapa;
     private final Atracadouro[] atracadouros;
     private Atracadouro localDaManobra;
     private final AtomicBoolean pedidoAtracacao = new AtomicBoolean();
@@ -70,6 +71,7 @@ public final class NavegacaoBarco extends Scene {
             atracadouros[i + 1] = new Atracadouro(ponto, ponto.marX, ponto.marY + marExtra);
         }
         this.mapa = prepararMapaMaritimo(worldMap.getArteCompleta(), margem, marExtra);
+        this.aguaNoMapa = WorldMap.contornoDaAgua(mapa);
         this.conves = new ConvesNoMar(jogador, hotbar, cabine, barco);
     }
 
@@ -303,6 +305,13 @@ public final class NavegacaoBarco extends Scene {
 
         int cameraX = cameraX(), cameraY = cameraY();
         SpritePixel.desenhar(g, mapa, -cameraX, -cameraY, null);
+        Graphics reflexos = g.create();
+        try {
+            reflexos.translate(-cameraX, -cameraY);
+            tiles.Mar.renderizarReflexosNoMapa(reflexos, aguaNoMapa);
+        } finally {
+            reflexos.dispose();
+        }
         for (Atracadouro local : atracadouros)
             PontoDesembarque.desenharMarcador(g, local.x() - cameraX, local.y() - cameraY);
         Point centro = getCentroPlayerNaTela(jogador);

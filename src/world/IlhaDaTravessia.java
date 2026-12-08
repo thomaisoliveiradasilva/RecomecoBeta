@@ -17,7 +17,6 @@ final class IlhaDaTravessia extends CenarioDoAbrigo {
     private static final Spritsheet FOLHA = new Spritsheet("/res/Spritesheetudo1.0.png");
     private static final BufferedImage FUNDO = new Spritsheet("/res/praia_pequena.png").getSprite(0, 0, 416, 160);
     private static final BufferedImage AREIA = FOLHA.getSprite(32, 192, 16, 32);
-    private static final BufferedImage AGUA = FOLHA.getSprite(0, 208, 16, 16);
     private final PassagemSecreta segredo = new PassagemSecreta(this, 0, 196, 196, 66, PISO);
 
     IlhaDaTravessia(Player jogador, Hotbar hotbar) {
@@ -57,8 +56,8 @@ final class IlhaDaTravessia extends CenarioDoAbrigo {
         int tamanho = (int) (16 * Game.WORLD_SCALE);
         for (int x = 0; x < LARGURA; x += tamanho) {
             SpritePixel.desenhar(g, AREIA, x, PISO - 9, tamanho, tamanho * 2, null);
-            SpritePixel.desenhar(g, AGUA, x, PISO + 40, tamanho, tamanho, null);
         }
+        tiles.Mar.renderizarSuperficie(g, 0, PISO + 40, LARGURA, tamanho);
         EntradaNaRocha.desenhar(g, ACESSO_X, PISO);
         segredo.desenhar(g, player);
     }

@@ -214,7 +214,7 @@ public class PontaDePedra extends SceneRecursos {
 		player.renderObjetoNasMaos(g);
 		if (nadando && player.getY() + 18 > SUPERFICIE)
 			costa.renderBolhas(g, player.getX() + 16, player.getY() + 18, tempoAgua);
-		costa.renderSuperficie(g, tempoAgua);
+		costa.renderSuperficie(g);
 		if (pertoDaCaverna(player))
 			CenarioDoAbrigo.placa(g, "J  Entrar na caverna", ACESSO_ROCHA_X, pisoDaCaverna - 95);
 		if (CenarioDoAbrigo.perto(player, PIER_X + 120, PISO, 94))
