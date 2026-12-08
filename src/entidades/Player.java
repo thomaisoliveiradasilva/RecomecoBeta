@@ -991,7 +991,12 @@ public class Player extends Entity {
 
 	// PULO VARIAVEL: VALORES EM PIXELS/TICK (60 TICKS POR SEGUNDO).
 	private final BufferedImage[] puloSprites = new BufferedImage[3];
-	private final BufferedImage[] flutuacaoSprites = new BufferedImage[4];
+	private static final int LARGURA_QUADRO_NADO = 48;
+	private static final int ALTURA_QUADRO_NADO = 63;
+	private static final int[] FIM_QUADROS_FLUTUACAO_MS = {190, 365, 540, 745, 920, 1095};
+	private static final int[] FIM_QUADROS_MERGULHO_MS = {150, 300, 450, 550, 650, 800, 950, 1100, 1250, 1400, 1550};
+	private final BufferedImage[] flutuacaoSprites = new BufferedImage[FIM_QUADROS_FLUTUACAO_MS.length];
+	private final BufferedImage[] mergulhoSprites = new BufferedImage[FIM_QUADROS_MERGULHO_MS.length];
 	private final BufferedImage[] nadoLateralSprites = new BufferedImage[4];
 	private final BufferedImage[] puloComItemSprites = new BufferedImage[3];
 	private volatile boolean puloPressionado;
@@ -1372,10 +1377,14 @@ public class Player extends Entity {
 			puloSprites[i] = Game.sprite.getSprite(16 + i * 16, 64, 16, 32);
 		for (int i = 0; i < 3; i++)
 			puloComItemSprites[i] = Game.sprite.getSprite(1072 + i * 16, 32, 16, 32);
-		for (int i = 0; i < flutuacaoSprites.length; i++) {
-			flutuacaoSprites[i] = Game.sprite.getSprite(640 + i * 32, 96, 32, 48);
+		var folhaNado = new Spritsheet("/res/player/nado.png");
+		for (int i = 0; i < mergulhoSprites.length; i++)
+			mergulhoSprites[i] = folhaNado.getSprite(i * LARGURA_QUADRO_NADO, 0, LARGURA_QUADRO_NADO, ALTURA_QUADRO_NADO);
+		for (int i = 0; i < flutuacaoSprites.length; i++)
+			flutuacaoSprites[i] = folhaNado.getSprite((mergulhoSprites.length + i) * LARGURA_QUADRO_NADO, 0,
+					LARGURA_QUADRO_NADO, ALTURA_QUADRO_NADO);
+		for (int i = 0; i < nadoLateralSprites.length; i++)
 			nadoLateralSprites[i] = Game.sprite.getSprite(768 + i * 32, 96, 32, 48);
-		}
 		this.animationMap();
 		this.carregarAnimacoesFerramentas();
 		// NOVOS SPRITES: SETE FRAMES EM X=576..672 E DOIS PARA EMPILHAR EM X=688..704.
@@ -2389,19 +2398,40 @@ public class Player extends Entity {
 		if (segurando && !colocando) atualizarPosicaoObjeto();
 	}
 
-	public void renderNado(Graphics g, int tempo, int direcaoNado, boolean mergulhando) {
-		BufferedImage[] quadros = direcaoNado == 0 ? flutuacaoSprites : nadoLateralSprites;
-		BufferedImage pose = quadros[tempo / 18 % quadros.length];
+	public void renderNado(Graphics g, int tempo, int direcaoNado) {
+		if (direcaoNado == 0) {
+			long milissegundos = tempo * 1000L / engine.GameLoop.FREQUENCIA;
+			int ciclo = FIM_QUADROS_FLUTUACAO_MS[flutuacaoSprites.length - 1];
+			int quadro = quadroDoNado(FIM_QUADROS_FLUTUACAO_MS, Math.floorMod(milissegundos, ciclo));
+			desenharPoseDeNado(g, flutuacaoSprites[quadro], 1, 0);
+			return;
+		}
+		BufferedImage pose = nadoLateralSprites[tempo / 18 % nadoLateralSprites.length];
+		desenharPoseDeNado(g, pose, direcaoNado, Math.sin(tempo / 16.0));
+	}
+
+	public void renderMergulho(Graphics g, double progresso, int direcao) {
+		int duracao = FIM_QUADROS_MERGULHO_MS[mergulhoSprites.length - 1];
+		int instante = Math.min(duracao - 1, (int) (progresso * duracao));
+		desenharPoseDeNado(g, mergulhoSprites[quadroDoNado(FIM_QUADROS_MERGULHO_MS, instante)], direcao, 0);
+	}
+
+	private static int quadroDoNado(int[] fimDosQuadros, int instante) {
+		int quadro = 0;
+		while (instante >= fimDosQuadros[quadro]) quadro++;
+		return quadro;
+	}
+
+	private void desenharPoseDeNado(Graphics g, BufferedImage pose, int sentido, double oscilacao) {
 		Rectangle corpo = getHitbox();
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
 		try {
-			int sentido = direcaoNado == 0 ? (direcaoAtual == esquerda ? -1 : 1) : direcaoNado;
-			double oscilacao = mergulhando ? 0 : Math.sin(tempo / 16.0);
 			double centro = Game.getJogadorVisualX(this) + corpo.getCenterX() - getX();
 			double pes = Game.getJogadorVisualY(this) + corpo.getMaxY() - getY() + oscilacao;
 			desenho.translate(centro, pes);
 			desenho.scale(sentido, 1);
-			graficos.SpritePixel.desenhar(desenho, pose, -32, -96, 64, 96, null);
+			graficos.SpritePixel.desenhar(desenho, pose, -pose.getWidth(), -96,
+					pose.getWidth() * 2, pose.getHeight() * 2, null);
 		} finally {
 			desenho.dispose();
 		}

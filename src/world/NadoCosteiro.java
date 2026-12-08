@@ -55,6 +55,11 @@ final class NadoCosteiro {
     }
 
     void render(Graphics g, Player jogador) {
-        jogador.renderNado(g, tempoAnimacao, direcaoAnimacao, mergulhando());
+        if (mergulhando()) {
+            double progresso = (passoMergulho - 1.0) / (DURACAO_MERGULHO - 2);
+            jogador.renderMergulho(g, progresso, direcaoMergulho);
+        } else {
+            jogador.renderNado(g, tempoAnimacao, direcaoAnimacao);
+        }
     }
 }
