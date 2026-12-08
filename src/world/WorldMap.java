@@ -16,7 +16,6 @@ public class WorldMap extends Scene {
 	BufferedImage mapa; // ADICIONANDO O MAPA
 	private final BufferedImage arteCompleta;
 	private final int margemDaArte;
-	private final java.awt.Shape aguaNoMapa;
 	private final java.awt.Rectangle[] areasEntradas;
 	private Player player; // ADICIONANDO O PLAYER
 	private CameraTopDown camera; // ADICIONANDO A CÂMERA
@@ -97,7 +96,6 @@ public class WorldMap extends Scene {
 		margemDaArte = Math.max(0, arteCompleta.getHeight() - 388);
 		mapa = arteCompleta.getSubimage(margemDaArte, margemDaArte,
 				arteCompleta.getWidth() - margemDaArte, arteCompleta.getHeight() - margemDaArte);
-		aguaNoMapa = contornoDaAgua(mapa);
 		areasEntradas = montarAreasEntradas();
 		camera = new CameraTopDown(mapa.getWidth(), mapa.getHeight());
 
@@ -493,7 +491,6 @@ public class WorldMap extends Scene {
 			((java.awt.Graphics2D)mundo).translate(-camera.getRenderX(player), -camera.getRenderY(player));
 
 			graficos.SpritePixel.desenhar(mundo, mapa, 0, 0, null);
-			tiles.Mar.renderizarReflexosNoMapa(mundo, aguaNoMapa);
 			desenharNovosPontos(mundo);
 			caravana.render(mundo, false);
 			player.renderTopDown(mundo);
