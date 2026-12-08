@@ -10,7 +10,6 @@ final class NadoCosteiro {
     private static final double VELOCIDADE_DESCIDA = 2.2;
     private static final double VELOCIDADE_SUBIDA = 2.4;
     private double profundidade;
-    private double limiteMergulho;
     private boolean descendo;
     private boolean aguardandoSoltarCima;
     private int direcaoMergulho;
@@ -66,7 +65,7 @@ final class NadoCosteiro {
             sair();
             return;
         }
-        limiteMergulho = Math.min(fundo - pesNaSuperficie, PROFUNDIDADE_MERGULHO);
+        int limiteMergulho = Math.min(fundo - pesNaSuperficie, PROFUNDIDADE_MERGULHO);
         if (jogador.up && profundidade > 0) {
             profundidade = Math.max(0, profundidade - VELOCIDADE_SUBIDA);
         } else if (descendo) {
@@ -80,13 +79,6 @@ final class NadoCosteiro {
     }
 
     void render(Graphics g, Player jogador) {
-        if (descendo) {
-            double progresso = limiteMergulho > 0 ? profundidade / limiteMergulho : 0;
-            jogador.renderMergulho(g, progresso, direcaoMergulho);
-        } else if (mergulhando() && direcaoAnimacao == 0) {
-            jogador.renderMergulho(g, 1, jogador.direcaoAtual == jogador.esquerda ? -1 : 1);
-        } else {
-            jogador.renderNado(g, tempoAnimacao, direcaoAnimacao);
-        }
+        jogador.renderNado(g, tempoAnimacao, direcaoAnimacao, mergulhando());
     }
 }
