@@ -992,6 +992,7 @@ public class Player extends Entity {
 	// PULO VARIAVEL: VALORES EM PIXELS/TICK (60 TICKS POR SEGUNDO).
 	private final BufferedImage[] puloSprites = new BufferedImage[3];
 	private final BufferedImage[] flutuacaoSprites = new BufferedImage[4];
+	private final BufferedImage[] nadoLateralSprites = new BufferedImage[4];
 	private final BufferedImage[] puloComItemSprites = new BufferedImage[3];
 	private volatile boolean puloPressionado;
 	private volatile boolean pedidoPulo;
@@ -1367,8 +1368,10 @@ public class Player extends Entity {
 			puloSprites[i] = Game.sprite.getSprite(16 + i * 16, 64, 16, 32);
 		for (int i = 0; i < 3; i++)
 			puloComItemSprites[i] = Game.sprite.getSprite(1072 + i * 16, 32, 16, 32);
-		for (int i = 0; i < flutuacaoSprites.length; i++)
+		for (int i = 0; i < flutuacaoSprites.length; i++) {
 			flutuacaoSprites[i] = Game.sprite.getSprite(640 + i * 32, 96, 32, 48);
+			nadoLateralSprites[i] = Game.sprite.getSprite(768 + i * 32, 96, 32, 48);
+		}
 		this.animationMap();
 		this.carregarAnimacoesFerramentas();
 		// NOVOS SPRITES: SETE FRAMES EM X=576..672 E DOIS PARA EMPILHAR EM X=688..704.
@@ -2382,12 +2385,13 @@ public class Player extends Entity {
 		if (segurando && !colocando) atualizarPosicaoObjeto();
 	}
 
-	public void renderNado(Graphics g, int tempo, boolean mergulhando) {
-		BufferedImage pose = flutuacaoSprites[tempo / 18 % flutuacaoSprites.length];
+	public void renderNado(Graphics g, int tempo, int direcaoNado, boolean mergulhando) {
+		BufferedImage[] quadros = direcaoNado == 0 ? flutuacaoSprites : nadoLateralSprites;
+		BufferedImage pose = quadros[tempo / 18 % quadros.length];
 		Rectangle corpo = getHitbox();
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
 		try {
-			int sentido = direcaoAtual == esquerda ? -1 : 1;
+			int sentido = direcaoNado == 0 ? (direcaoAtual == esquerda ? -1 : 1) : direcaoNado;
 			double oscilacao = mergulhando ? 0 : Math.sin(tempo / 16.0);
 			double centro = Game.getJogadorVisualX(this) + corpo.getCenterX() - getX();
 			double pes = Game.getJogadorVisualY(this) + corpo.getMaxY() - getY() + oscilacao;

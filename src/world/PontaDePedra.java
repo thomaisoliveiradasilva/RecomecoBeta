@@ -39,6 +39,7 @@ public class PontaDePedra extends SceneRecursos {
 	private boolean nadando;
 	private int tempoAgua;
 	private int tempoNado;
+	private int direcaoNado;
 
 	private static Point[] relevoEspelhado() {
 		Point[] perfil = new Point[RELEVO.length];
@@ -83,17 +84,19 @@ public class PontaDePedra extends SceneRecursos {
 		if (!dentroDaAgua || player.estaNaEscada()) {
 			nadando = false;
 			tempoNado = 0;
+			direcaoNado = 0;
 			if (player.down && centro >= PIER_X && centro < PIER_X + PIER_LARGURA
 					&& corpo.getMaxY() == PISO && solo.alturaEm(centro) > PISO)
 				player.solicitarDescidaApoio();
 			super.atualizarMovimentoDoJogador();
 			return;
 		}
+		int direcao = (player.right ? 1 : 0) - (player.left ? 1 : 0);
 		if (!nadando) player.vy = Math.clamp(player.vy, -2, 2);
-		else tempoNado++;
+		tempoNado = nadando && direcao == direcaoNado ? tempoNado + 1 : 0;
+		direcaoNado = direcao;
 		nadando = true;
-		int deslocamento = (player.right ? 2 : 0) - (player.left ? 2 : 0);
-		player.nadar(deslocamento);
+		player.nadar(direcaoNado * 2);
 	}
 
 	@Override
@@ -197,7 +200,7 @@ public class PontaDePedra extends SceneRecursos {
 
 		player.renderTroncos(g);
 		renderizarItensNoChao(g);
-		if (nadando) player.renderNado(g, tempoNado, player.getY() + 28 > SUPERFICIE + 16);
+		if (nadando) player.renderNado(g, tempoNado, direcaoNado, player.getY() + 28 > SUPERFICIE + 16);
 		else player.render(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
