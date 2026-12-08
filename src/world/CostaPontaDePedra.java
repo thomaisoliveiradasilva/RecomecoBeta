@@ -15,6 +15,7 @@ import graficos.SpritePixel;
 import graficos.Spritsheet;
 
 final class CostaPontaDePedra {
+    static final int LARGURA_TABLADO = 224;
     private static final int BASE = 576;
     private static final Color[] AGUA = {
         new Color(0x278fae), new Color(0x217e9b), new Color(0x1c6b88),
@@ -64,7 +65,23 @@ final class CostaPontaDePedra {
         fundoTerra = desenharTerreno();
     }
 
+    private Graphics2D vistaComMarAEsquerda(Graphics g) {
+        var vista = (Graphics2D) g.create();
+        vista.translate(fim, 0);
+        vista.scale(-1, 1);
+        return vista;
+    }
+
     void renderFundo(Graphics g, int tempo) {
+        var vista = vistaComMarAEsquerda(g);
+        try {
+            desenharFundo(vista, tempo);
+        } finally {
+            vista.dispose();
+        }
+    }
+
+    private void desenharFundo(Graphics g, int tempo) {
         desenharHorizonte(g, tempo);
         Graphics2D mar = (Graphics2D) g.create();
         try {
@@ -158,7 +175,7 @@ final class CostaPontaDePedra {
     }
 
     void renderSuperficie(Graphics g, int tempo) {
-        var camada = (Graphics2D) g.create();
+        var camada = vistaComMarAEsquerda(g);
         try {
             camada.clip(agua);
             camada.setColor(new Color(0x2934a3b9, true));

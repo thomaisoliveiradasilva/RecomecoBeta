@@ -991,6 +991,7 @@ public class Player extends Entity {
 
 	// PULO VARIAVEL: VALORES EM PIXELS/TICK (60 TICKS POR SEGUNDO).
 	private final BufferedImage[] puloSprites = new BufferedImage[3];
+	private final BufferedImage[] flutuacaoSprites = new BufferedImage[4];
 	private final BufferedImage[] puloComItemSprites = new BufferedImage[3];
 	private volatile boolean puloPressionado;
 	private volatile boolean pedidoPulo;
@@ -1366,6 +1367,8 @@ public class Player extends Entity {
 			puloSprites[i] = Game.sprite.getSprite(16 + i * 16, 64, 16, 32);
 		for (int i = 0; i < 3; i++)
 			puloComItemSprites[i] = Game.sprite.getSprite(1072 + i * 16, 32, 16, 32);
+		for (int i = 0; i < flutuacaoSprites.length; i++)
+			flutuacaoSprites[i] = Game.sprite.getSprite(640 + i * 32, 96, 32, 48);
 		this.animationMap();
 		this.carregarAnimacoesFerramentas();
 		// NOVOS SPRITES: SETE FRAMES EM X=576..672 E DOIS PARA EMPILHAR EM X=688..704.
@@ -2380,15 +2383,17 @@ public class Player extends Entity {
 	}
 
 	public void renderNado(Graphics g, int tempo, boolean mergulhando) {
-		BufferedImage pose = puloSprites[tempo / 9 % 2];
+		BufferedImage pose = flutuacaoSprites[tempo / 9 % flutuacaoSprites.length];
+		Rectangle corpo = getHitbox();
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
 		try {
 			int sentido = direcaoAtual == esquerda ? -1 : 1;
 			double oscilacao = mergulhando ? 0 : Math.sin(tempo / 8.0);
-			desenho.translate(Game.getJogadorVisualX(this) + 16, Game.getJogadorVisualY(this) + 34 + oscilacao);
-			desenho.rotate(sentido * (mergulhando ? 1.05 : 0.55));
+			double centro = Game.getJogadorVisualX(this) + corpo.getCenterX() - getX();
+			double pes = Game.getJogadorVisualY(this) + corpo.getMaxY() - getY() + oscilacao;
+			desenho.translate(centro, pes);
 			desenho.scale(sentido, 1);
-			graficos.SpritePixel.desenhar(desenho, pose, -16, -30, 32, 64, null);
+			graficos.SpritePixel.desenhar(desenho, pose, -32, -96, 64, 96, null);
 		} finally {
 			desenho.dispose();
 		}
