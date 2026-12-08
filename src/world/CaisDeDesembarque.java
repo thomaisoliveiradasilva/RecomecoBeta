@@ -138,7 +138,7 @@ final class CaisDeDesembarque extends CenarioDoAbrigo {
                     xNoCais(SAIDA_X + 18), PISO - 73);
         if (perto(player, xNoCais(EMBARQUE_X), PISO, 29)) {
             boolean atracado = barco != null && barco.getPontoAtracado() == ponto;
-            placa(g, atracado ? "J  Embarcar" : "Píer sem barco", xNoCais(EMBARQUE_X), PISO - 77);
+            if (!atracado) placa(g, "Píer sem barco", xNoCais(EMBARQUE_X), PISO - 77);
         }
     }
 

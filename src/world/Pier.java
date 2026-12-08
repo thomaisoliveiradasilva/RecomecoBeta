@@ -291,8 +291,6 @@ public class Pier extends SceneRecursos {
 			praia.dispose();
 		}
 		graficos.SpritePixel.desenhar(g, FAROL, FAROL_X, FAROL_Y, LARGURA_FAROL, ALTURA_FAROL, null);
-		if (!manobrando && CenarioDoAbrigo.perto(player, PORTA_FAROL, PISO_PONTE, 24))
-			CenarioDoAbrigo.placa(g, "Loja da Vovó · J", PORTA_FAROL, PISO_PONTE - 68);
 		
 		renderizarConstrucoes(g);
 		
@@ -381,12 +379,7 @@ public class Pier extends SceneRecursos {
 	private void renderizarAcessoAoMar(Graphics g) {
 		Rectangle corpo = player.getHitbox();
 		int centro = (int) corpo.getCenterX();
-		if (nadando && corpo.getMaxY() <= PE_FLUTUANDO + 10) {
-			if (podeSubirNoBarco(centro))
-				CenarioDoAbrigo.placa(g, "W / ↑  Subir no barco", centro, SUPERFICIE - 86);
-			else if (podeDescerDaPonte(centro))
-				CenarioDoAbrigo.placa(g, "W / ↑  Subir no píer", centro, SUPERFICIE - 86);
-		} else if (estaPisandoNaPonte(player) && podeDescerDaPonte(centro)
+		if (!nadando && estaPisandoNaPonte(player) && podeDescerDaPonte(centro)
 				&& !pertoDoAcesso(player, ACESSO_ABRIGO) && !pertoDoAcesso(player, ACESSO_FLORESTA)) {
 			CenarioDoAbrigo.placa(g, "S / ↓ + K  Descer para o mar", centro, PISO_PONTE - 72);
 		}

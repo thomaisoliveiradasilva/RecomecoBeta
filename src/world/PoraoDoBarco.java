@@ -91,7 +91,6 @@ final class PoraoDoBarco extends CenarioDoAbrigo {
         SpritePixel.desenhar(g, ArteInteriorBarco.PORAO, 0, TOPO_ARTE, LARGURA,
                 Barco.escala(ArteInteriorBarco.PORAO.getHeight()), null);
         if (temPortaEmContato(player)) placa(g, "J  Sala de máquinas", PORTA_MAQUINAS_X, PISO - 70);
-        if (perto(player, ESCADA_X, PISO, 30)) placa(g, "↑  Subir", ESCADA_X, PISO - 89);
     }
 
     @Override
