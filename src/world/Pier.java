@@ -45,9 +45,7 @@ public class Pier extends SceneRecursos {
 	};
 	private final PlataformaInclinada fundoDoMar = new PlataformaInclinada(RELEVO);
 	private final BufferedImage terrenoSubmerso;
-	private boolean nadando;
-	private int tempoNado;
-	private int direcaoNado;
+	private final NadoCosteiro nado = new NadoCosteiro();
 	private static final int FAROL_Y = PISO_PONTE - ALTURA_FAROL;
 
 	private boolean pertoDoAcesso(Player jogador, int acesso) {
@@ -192,14 +190,12 @@ public class Pier extends SceneRecursos {
 		boolean naAgua = centro >= INICIO_PONTE && corpo.getMaxY() >= PE_FLUTUANDO
 				&& fundoDoMar.alturaEm(centro) >= PE_FLUTUANDO && !player.estaNaEscada();
 		if (!naAgua) {
-			nadando = false;
-			tempoNado = 0;
-			direcaoNado = 0;
+			nado.sair();
 			super.atualizarMovimentoDoJogador();
 			return;
 		}
 
-		if (player.up && corpo.getMaxY() <= PE_FLUTUANDO + 10 && CenarioDoAbrigo.podeInteragir(player)) {
+		if (player.up && !nado.mergulhando() && corpo.getMaxY() <= PE_FLUTUANDO + 10 && CenarioDoAbrigo.podeInteragir(player)) {
 			if (podeSubirNoBarco(centro)) {
 				int popa = barco.getX() + Barco.escala(22);
 				subirDaAgua(popa, barco.getConves().y);
@@ -211,38 +207,26 @@ public class Pier extends SceneRecursos {
 			}
 		}
 
-		int direcao = (player.right ? 1 : 0) - (player.left ? 1 : 0);
-		if (!nadando) player.vy = Math.clamp(player.vy, -2, 2);
-		tempoNado = nadando && direcao == direcaoNado ? tempoNado + 1 : 0;
-		direcaoNado = direcao;
-		nadando = true;
-		player.nadar(direcaoNado * 2);
+		nado.movimentar(player);
 	}
 
 	private void subirDaAgua(int centro, int piso) {
 		CenarioDoAbrigo.posicionarNaEntrada(player, centro, piso);
 		player.confirmarApoioPulo();
-		nadando = false;
+		nado.sair();
 	}
 
 	@Override
-	protected boolean jogadorColideComBarco() { return !nadando; }
+	protected boolean jogadorColideComBarco() { return !nado.ativo(); }
 
 	@Override
 	protected void aplicarGravidadeAoJogador() {
-		if (!nadando) {
+		if (!nado.ativo()) {
 			super.aplicarGravidadeAoJogador();
 			return;
 		}
-		Rectangle corpo = player.getHitbox();
-		int fundo = fundoDoMar.alturaEm((int) corpo.getCenterX());
-		double alvo = player.down ? 2.4 : -2.2;
-		player.vy += (alvo - player.vy) * 0.24;
-		int offsetPes = (int) corpo.getMaxY() - player.getY();
-		double pes = player.getYPreciso() + offsetPes + player.vy;
-		double destino = Math.clamp(pes, Math.min(PE_FLUTUANDO, fundo), fundo);
-		player.y = destino - offsetPes;
-		if (destino != pes) player.vy = 0;
+		int centro = (int) player.getHitbox().getCenterX();
+		nado.ajustarProfundidade(player, PE_FLUTUANDO, fundoDoMar.alturaEm(centro));
 	}
 
 	// METODO ENTRADA NA PRAIA
@@ -317,12 +301,11 @@ public class Pier extends SceneRecursos {
 			}
 		}
 		renderizarItensNoChao(g);
-		if (!manobrando && !nadando) player.render(g);
+		if (!manobrando && !nado.ativo()) player.render(g);
 		if (!manobrando && barco != null && barco.getPontoAtracado() == null) {
 			barco.renderizarCamada(g, true);
 		}
-		if (!manobrando && nadando)
-			player.renderNado(g, tempoNado, direcaoNado, player.getY() + 28 > SUPERFICIE + 16);
+		if (!manobrando && nado.ativo()) nado.render(g, player);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
 
@@ -379,7 +362,7 @@ public class Pier extends SceneRecursos {
 	private void renderizarAcessoAoMar(Graphics g) {
 		Rectangle corpo = player.getHitbox();
 		int centro = (int) corpo.getCenterX();
-		if (!nadando && estaPisandoNaPonte(player) && podeDescerDaPonte(centro)
+		if (!nado.ativo() && estaPisandoNaPonte(player) && podeDescerDaPonte(centro)
 				&& !pertoDoAcesso(player, ACESSO_ABRIGO) && !pertoDoAcesso(player, ACESSO_FLORESTA)) {
 			CenarioDoAbrigo.placa(g, "S / ↓ + K  Descer para o mar", centro, PISO_PONTE - 72);
 		}

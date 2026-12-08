@@ -2,14 +2,20 @@ package world;
 
 import java.awt.Color;
 import java.awt.Graphics;
+import java.awt.Graphics2D;
 
 final class EntradaNaRocha {
     private EntradaNaRocha() {}
 
     static void desenhar(Graphics g, int centro, int piso) {
-        Graphics rocha = g.create();
+        desenhar(g, centro, piso, 1);
+    }
+
+    static void desenhar(Graphics g, int centro, int piso, double escala) {
+        var rocha = (Graphics2D) g.create();
         try {
             rocha.translate(centro, piso);
+            rocha.scale(escala, escala);
             rocha.setColor(new Color(36, 34, 47));
             rocha.fillPolygon(new int[]{-98, -86, -60, -23, 32, 73, 92, 104},
                     new int[]{0, -48, -104, -132, -124, -96, -52, 0}, 8);

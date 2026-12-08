@@ -17,7 +17,7 @@ import plataformas.PlataformaInclinada;
 import objetos.Objeto;
 import objetos.Pedra;
 public class PontaDePedra extends SceneRecursos {
-	private static final int ACESSO_ROCHA_X = 304;
+	private static final int ACESSO_ROCHA_X = 585;
 	private static final int PISO = 295;
 	private static final int LARGURA_DA_PRAIA = 2400;
 	private static final int LARGURA_CENARIO = 3200;
@@ -36,10 +36,8 @@ public class PontaDePedra extends SceneRecursos {
 	private final PlataformaInclinada solo = new PlataformaInclinada(relevoEspelhado());
 	private final int pisoDaCaverna = solo.alturaEm(ACESSO_ROCHA_X);
 	private final CostaPontaDePedra costa;
-	private boolean nadando;
+	private final NadoCosteiro nado = new NadoCosteiro();
 	private int tempoAgua;
-	private int tempoNado;
-	private int direcaoNado;
 
 	private static Point[] relevoEspelhado() {
 		Point[] perfil = new Point[RELEVO.length];
@@ -82,39 +80,24 @@ public class PontaDePedra extends SceneRecursos {
 		int centro = (int) corpo.getCenterX();
 		boolean dentroDaAgua = corpo.getMaxY() >= PE_FLUTUANDO && solo.alturaEm(centro) >= PE_FLUTUANDO;
 		if (!dentroDaAgua || player.estaNaEscada()) {
-			nadando = false;
-			tempoNado = 0;
-			direcaoNado = 0;
+			nado.sair();
 			if (player.down && centro >= PIER_X && centro < PIER_X + PIER_LARGURA
 					&& corpo.getMaxY() == PISO && solo.alturaEm(centro) > PISO)
 				player.solicitarDescidaApoio();
 			super.atualizarMovimentoDoJogador();
 			return;
 		}
-		int direcao = (player.right ? 1 : 0) - (player.left ? 1 : 0);
-		if (!nadando) player.vy = Math.clamp(player.vy, -2, 2);
-		tempoNado = nadando && direcao == direcaoNado ? tempoNado + 1 : 0;
-		direcaoNado = direcao;
-		nadando = true;
-		player.nadar(direcaoNado * 2);
+		nado.movimentar(player);
 	}
 
 	@Override
 	protected void aplicarGravidadeAoJogador() {
-		if (!nadando) {
+		if (!nado.ativo()) {
 			super.aplicarGravidadeAoJogador();
 			return;
 		}
-		Rectangle corpo = player.getHitbox();
-		int alturaFundo = solo.alturaEm((int) corpo.getCenterX());
-		double alvo = player.down ? 2.4 : -2.2;
-		player.vy += (alvo - player.vy) * 0.24;
-		int offsetPes = (int) corpo.getMaxY() - player.getY();
-		double pes = player.getYPreciso() + offsetPes + player.vy;
-		double limiteRaso = Math.min(PE_FLUTUANDO, alturaFundo);
-		double destino = Math.clamp(pes, limiteRaso, alturaFundo);
-		player.y = destino - offsetPes;
-		if (destino != pes) player.vy = 0;
+		int centro = (int) player.getHitbox().getCenterX();
+		nado.ajustarProfundidade(player, PE_FLUTUANDO, solo.alturaEm(centro));
 	}
 
 	// Renova somente os recursos naturais; construções e cargas permanecem no cenário.
@@ -158,12 +141,12 @@ public class PontaDePedra extends SceneRecursos {
 	private boolean pertoDaCaverna(Player jogador) {
 		Rectangle corpo = jogador.getHitbox();
 		return Math.abs(corpo.getCenterX() - ACESSO_ROCHA_X) <= 34
-				&& corpo.getMaxY() >= pisoDaCaverna - 56
+				&& corpo.getMaxY() >= pisoDaCaverna - 40
 				&& corpo.getMaxY() <= pisoDaCaverna + 3;
 	}
 
 	boolean voltarDaPassagem(Player jogador) {
-		if (!CenarioDoAbrigo.viajar(jogador, this, ACESSO_ROCHA_X + 48, solo.alturaEm(ACESSO_ROCHA_X + 48) - 12, true)) return false;
+		if (!CenarioDoAbrigo.viajar(jogador, this, ACESSO_ROCHA_X + 48, PE_FLUTUANDO, true)) return false;
 		jogador.direcaoAtual = jogador.direita;
 		return true;
 	}
@@ -186,7 +169,7 @@ public class PontaDePedra extends SceneRecursos {
 		renderizarAstros(g, 130);
 		costa.renderFundo(g, tempoAgua);
 
-		EntradaNaRocha.desenhar(g, ACESSO_ROCHA_X, pisoDaCaverna);
+		EntradaNaRocha.desenhar(g, ACESSO_ROCHA_X, pisoDaCaverna, 0.65);
 
 		renderizarConstrucoes(g);
 
@@ -200,7 +183,7 @@ public class PontaDePedra extends SceneRecursos {
 
 		player.renderTroncos(g);
 		renderizarItensNoChao(g);
-		if (nadando) player.renderNado(g, tempoNado, direcaoNado, player.getY() + 28 > SUPERFICIE + 16);
+		if (nado.ativo()) nado.render(g, player);
 		else player.render(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
@@ -212,7 +195,7 @@ public class PontaDePedra extends SceneRecursos {
 		// A ESCADA JÁ É DESENHADA NO OMBRO PELO PLAYER.
 		// IMPEDE QUE ELA TAMBÉM APAREÇA NA POSIÇÃO ANTIGA DO CENÁRIO.
 		player.renderObjetoNasMaos(g);
-		if (nadando && player.getY() + 18 > SUPERFICIE)
+		if (nado.mergulhando())
 			costa.renderBolhas(g, player.getX() + 16, player.getY() + 18, tempoAgua);
 		costa.renderSuperficie(g);
 		if (CenarioDoAbrigo.perto(player, PIER_X + 120, PISO, 94))

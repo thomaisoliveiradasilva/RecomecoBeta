@@ -1216,12 +1216,16 @@ public class Player extends Entity {
 			pedidoPulo = false;
 	}
 
+	public boolean consumirPedidoPulo() {
+		if (!pedidoPulo) return false;
+		pedidoPulo = false;
+		return true;
+	}
+
 	private void atualizarPulo() {
 		if (tempoAterrissagem > 0)
 			tempoAterrissagem--;
-		if (pedidoPulo) {
-			pedidoPulo = false;
-
+		if (consumirPedidoPulo()) {
 			// Pulo salta da escada; baixo + pulo solta sem impulso para cima.
 			if (naEscada) {
 				naEscada = false;
@@ -2374,7 +2378,7 @@ public class Player extends Entity {
 	}
 
 	public void nadar(int deslocamentoX) {
-		noChao = pulando = apoioAtravessavel = descendoDoApoio = pedidoPulo = false;
+		noChao = pulando = apoioAtravessavel = descendoDoApoio = false;
 		tempoAterrissagem = 0;
 		cancelarDescidaApoio();
 		postura = Postura.EM_PE;
