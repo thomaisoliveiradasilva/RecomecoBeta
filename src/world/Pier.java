@@ -195,7 +195,7 @@ public class Pier extends SceneRecursos {
 			return;
 		}
 
-		if (player.up && !nado.mergulhando() && corpo.getMaxY() <= PE_FLUTUANDO + 10 && CenarioDoAbrigo.podeInteragir(player)) {
+		if (player.up && nado.podeSairDaAgua() && corpo.getMaxY() <= PE_FLUTUANDO + 10 && CenarioDoAbrigo.podeInteragir(player)) {
 			if (podeSubirNoBarco(centro)) {
 				int popa = barco.getX() + Barco.escala(22);
 				subirDaAgua(popa, barco.getConves().y);
