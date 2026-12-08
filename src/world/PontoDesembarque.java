@@ -29,7 +29,7 @@ public enum PontoDesembarque {
         return new Rectangle(terraX - margem - 6, terraY - margem - 5, 13, 11);
     }
 
-    String nomeCais() { return "Píer · " + nome; }
+    String nomeCais() { return this == CONTINENTE ? "Píer das Pedras" : "Píer · " + nome; }
 
     static void desenharMarcador(Graphics g, int x, int y) {
         g.setColor(new Color(65, 41, 32));

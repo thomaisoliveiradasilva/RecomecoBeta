@@ -1,6 +1,9 @@
 package world;
 
+import java.awt.Color;
 import java.awt.Graphics;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -13,6 +16,8 @@ import objetos.Barco;
 import objetos.Objeto;
 import objetos.Ponte;
 import plataformas.Plataforma;
+import plataformas.PlataformaAtravessavel;
+import plataformas.PlataformaInclinada;
 import tiles.GroundTile;
 import tiles.Rio;
 import tiles.Tile;
@@ -26,6 +31,19 @@ public class Pier extends SceneRecursos {
 	private static final int ACESSO_ABRIGO = 600;
 	private static final int ACESSO_FLORESTA = 744;
 	private static final int PISO_PONTE = 285;
+	private static final int INICIO_PONTE = 550;
+	private static final int FIM_PONTE = INICIO_PONTE + CostaPontaDePedra.LARGURA_TABLADO;
+	private static final int LARGURA_PIER = 1520;
+	private static final int FIM_AREIA = 584;
+	private static final int SUPERFICIE = 307;
+	private static final int PE_FLUTUANDO = SUPERFICIE + 38;
+	private static final int PROFUNDIDADE = 510;
+	private final PlataformaInclinada fundoDoMar = new PlataformaInclinada(
+			new Point(INICIO_PONTE, PISO_PONTE), new Point(640, 396), new Point(816, 466),
+			new Point(1056, PROFUNDIDADE), new Point(LARGURA_PIER, PROFUNDIDADE));
+	private boolean nadando;
+	private int tempoNado;
+	private int direcaoNado;
 	private static final int FAROL_Y = PISO_PONTE - ALTURA_FAROL;
 
 	private boolean pertoDoAcesso(Player jogador, int acesso) {
@@ -85,7 +103,7 @@ public class Pier extends SceneRecursos {
 		
 		// CRIANDO OS OBJETOS 
 		super(player, hotbar);
-		configurarLarguraCenario(1200);
+		configurarLarguraCenario(LARGURA_PIER);
 		plataformas = new ArrayList<>();
         objetos = new ArrayList<>();
 		mar = new ArrayList<>();
@@ -95,8 +113,10 @@ public class Pier extends SceneRecursos {
 		sprite = new Spritsheet("/res/Spritesheetudo1.0.png");
 		backgroundPier = new Spritsheet("/res/backgroundPier.png").getSprite(0, 0, 416, 160);
 		
-		plataformas.add(new Plataforma(-MARGEM_CHAO, 285, 774 + MARGEM_CHAO, 16));
-		ponte = new Ponte(550,252,112, 48,sprite.getSprite(256, 224, 112, 64)); // ADICIONANDO PONTE
+		plataformas.add(new Plataforma(-MARGEM_CHAO, PISO_PONTE, INICIO_PONTE + MARGEM_CHAO, 16));
+		plataformas.add(new PlataformaAtravessavel(INICIO_PONTE, PISO_PONTE, FIM_PONTE - INICIO_PONTE));
+		plataformas.add(fundoDoMar);
+		ponte = new Ponte(INICIO_PONTE,252,112, 48,sprite.getSprite(256, 224, 112, 64)); // ADICIONANDO PONTE
 		barco = new Barco(775, 120, 112, 49, sprite.getSprite(400,112,208,112)); // ADICONA BARCO 
 		
         objetos.add(ponte);
@@ -104,15 +124,17 @@ public class Pier extends SceneRecursos {
 
 		int TILE_WORLD_SIZE = (int) (Game.TILE_SIZE * Game.WORLD_SCALE);
 		
-		// TILES DO CHAO DO JOGO 
-		for(int i = 0; i < getLarguraCenario() / TILE_WORLD_SIZE + 1; i++) {
-			
-			tiles.add(new GroundTile(i * TILE_WORLD_SIZE - 664, 276, sprite.getSprite(32, 192,  16,  32))); // AREIA
-			tiles.add(new GroundTile(i * TILE_WORLD_SIZE - 664, 340, sprite.getSprite(32, 208, 16, 16)));
-			mar.add(new tiles.AguaFundo(i * TILE_WORLD_SIZE - 664, 340, sprite.getSprite(0, 208, 16, 16)));
-			mar.add(new tiles.Mar(i * TILE_WORLD_SIZE, 307, sprite.getSprite(0, 208, 16, 16)));
-			
+		var areia = sprite.getSprite(32, 192, 16, 32);
+		var areiaDeFundo = sprite.getSprite(32, 208, 16, 16);
+		var margemAgua = sprite.getSprite(0, 208, 16, 16);
+		for (int x = -664; x < FIM_AREIA; x += TILE_WORLD_SIZE) {
+			tiles.add(new GroundTile(x, 276, areia));
+			tiles.add(new GroundTile(x, 340, areiaDeFundo));
 		}
+		for (int x = -664; x < getLarguraCenario(); x += TILE_WORLD_SIZE)
+			mar.add(new tiles.AguaFundo(x, SUPERFICIE + 33, margemAgua));
+		for (int x = 0; x < getLarguraCenario(); x += TILE_WORLD_SIZE)
+			mar.add(new tiles.Mar(x, SUPERFICIE, margemAgua));
 
 	}
 	
@@ -140,6 +162,88 @@ public class Pier extends SceneRecursos {
 	    return sobreMadeira && pesNoTablado;
 	}
 	
+	@Override public double getZoom() { return 1; }
+
+	@Override
+	protected int getLimiteInferiorVisivel() { return PROFUNDIDADE + 55; }
+
+	@Override
+	protected double getTopoCameraDesejado(Player jogador, double alturaVisivel) {
+		return super.getTopoCameraDesejado(jogador, alturaVisivel)
+				+ Math.max(0, jogador.getHitbox().getMaxY() - PISO_PONTE);
+	}
+
+	private boolean podeDescerDaPonte(int centro) {
+		return centro >= INICIO_PONTE && centro < FIM_PONTE && fundoDoMar.alturaEm(centro) >= PE_FLUTUANDO;
+	}
+
+	private boolean podeSubirNoBarco(int centro) {
+		return barco != null && barco.getPontoAtracado() == null
+				&& centro >= barco.getX() - 12 && centro <= barco.getX() + Barco.escala(24);
+	}
+
+	@Override
+	protected void atualizarMovimentoDoJogador() {
+		Rectangle corpo = player.getHitbox();
+		int centro = (int) corpo.getCenterX();
+		boolean naAgua = centro >= INICIO_PONTE && corpo.getMaxY() >= PE_FLUTUANDO
+				&& fundoDoMar.alturaEm(centro) >= PE_FLUTUANDO && !player.estaNaEscada();
+		if (!naAgua) {
+			nadando = false;
+			tempoNado = 0;
+			direcaoNado = 0;
+			if (player.down && podeDescerDaPonte(centro) && estaPisandoNaPonte(player))
+				player.solicitarDescidaApoio();
+			super.atualizarMovimentoDoJogador();
+			return;
+		}
+
+		if (player.up && corpo.getMaxY() <= PE_FLUTUANDO + 10 && CenarioDoAbrigo.podeInteragir(player)) {
+			if (podeSubirNoBarco(centro)) {
+				int popa = barco.getX() + Barco.escala(22);
+				subirDaAgua(popa, barco.getConves().y);
+				return;
+			}
+			if (podeDescerDaPonte(centro)) {
+				subirDaAgua(centro, PISO_PONTE);
+				return;
+			}
+		}
+
+		int direcao = (player.right ? 1 : 0) - (player.left ? 1 : 0);
+		if (!nadando) player.vy = Math.clamp(player.vy, -2, 2);
+		tempoNado = nadando && direcao == direcaoNado ? tempoNado + 1 : 0;
+		direcaoNado = direcao;
+		nadando = true;
+		player.nadar(direcaoNado * 2);
+	}
+
+	private void subirDaAgua(int centro, int piso) {
+		CenarioDoAbrigo.posicionarNaEntrada(player, centro, piso);
+		player.confirmarApoioPulo();
+		nadando = false;
+	}
+
+	@Override
+	protected boolean jogadorColideComBarco() { return !nadando; }
+
+	@Override
+	protected void aplicarGravidadeAoJogador() {
+		if (!nadando) {
+			super.aplicarGravidadeAoJogador();
+			return;
+		}
+		Rectangle corpo = player.getHitbox();
+		int fundo = fundoDoMar.alturaEm((int) corpo.getCenterX());
+		double alvo = player.down ? 2.4 : -2.2;
+		player.vy += (alvo - player.vy) * 0.24;
+		int offsetPes = (int) corpo.getMaxY() - player.getY();
+		double pes = player.getYPreciso() + offsetPes + player.vy;
+		double destino = Math.clamp(pes, Math.min(PE_FLUTUANDO, fundo), fundo);
+		player.y = destino - offsetPes;
+		if (destino != pes) player.vy = 0;
+	}
+
 	// METODO ENTRADA NA PRAIA
 	public void entradaNaPraia() {
 		
@@ -176,10 +280,7 @@ public class Pier extends SceneRecursos {
 		renderizarFundo(g,backgroundPier);		
 		renderizarAstros(g, 130);
 		
-		// PLATAFORMA 
-//		for(Plataforma plataforma : plataformas) {
-//			plataforma.render(g);
-//		}
+		desenharFundoDoMar(g);
 
 		for(Tile tile : tiles) {
 			tile.render(g);
@@ -213,7 +314,10 @@ public class Pier extends SceneRecursos {
 			}
 		}
 		renderizarItensNoChao(g);
-		if (!manobrando) player.render(g);
+		if (!manobrando) {
+			if (nadando) player.renderNado(g, tempoNado, direcaoNado, player.getY() + 28 > SUPERFICIE + 16);
+			else player.render(g);
+		}
 		if (!manobrando && barco != null && barco.getPontoAtracado() == null) {
 			barco.renderizarCamada(g, true);
 		}
@@ -230,11 +334,41 @@ public class Pier extends SceneRecursos {
 			mar.render(g);
 		}
       
+		if (!manobrando) renderizarAcessoAoMar(g);
+
 		// RENDERIZA A HOTBAR POR CIMA DE TODOS O CENARIO
 		renderizarInterface(g);
 	}
 
 
+
+	private void desenharFundoDoMar(Graphics g) {
+		int fim = getLarguraCenario();
+		g.setColor(new Color(0x1d6580));
+		g.fillRect(INICIO_PONTE, SUPERFICIE, fim - INICIO_PONTE, PROFUNDIDADE - SUPERFICIE + 55);
+		g.setColor(new Color(0x19566d));
+		g.fillRect(INICIO_PONTE, 383, fim - INICIO_PONTE, PROFUNDIDADE - 383 + 55);
+		g.setColor(new Color(0x174859));
+		g.fillRect(INICIO_PONTE, 447, fim - INICIO_PONTE, PROFUNDIDADE - 447 + 55);
+		g.setColor(new Color(0x4c5854));
+		g.fillPolygon(new int[] {INICIO_PONTE, 640, 816, 1056, fim, fim, INICIO_PONTE},
+				new int[] {PISO_PONTE, 396, 466, PROFUNDIDADE, PROFUNDIDADE, PROFUNDIDADE + 55,
+						PROFUNDIDADE + 55}, 7);
+	}
+
+	private void renderizarAcessoAoMar(Graphics g) {
+		Rectangle corpo = player.getHitbox();
+		int centro = (int) corpo.getCenterX();
+		if (nadando && corpo.getMaxY() <= PE_FLUTUANDO + 10) {
+			if (podeSubirNoBarco(centro))
+				CenarioDoAbrigo.placa(g, "W / ↑  Subir no barco", centro, SUPERFICIE - 86);
+			else if (podeDescerDaPonte(centro))
+				CenarioDoAbrigo.placa(g, "W / ↑  Subir no píer", centro, SUPERFICIE - 86);
+		} else if (estaPisandoNaPonte(player) && podeDescerDaPonte(centro)
+				&& !pertoDoAcesso(player, ACESSO_ABRIGO) && !pertoDoAcesso(player, ACESSO_FLORESTA)) {
+			CenarioDoAbrigo.placa(g, "S / ↓  Descer para o mar", centro, PISO_PONTE - 72);
+		}
+	}
 
     // APONTA PARA OS OBJETOS RESTAURADOS, NÃO PARA OS OBJETOS INICIAIS.
     @Override protected void atualizarReferenciasSave() {

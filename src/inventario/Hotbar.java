@@ -495,46 +495,13 @@ public class Hotbar {
 		return localX / 32;
 	}
 
-	private BufferedImage camadaCenario;
-
 	public java.awt.Rectangle areaNoCenario() {
 		return new java.awt.Rectangle(xCenario(), Y_CENARIO, larguraCenario(), alturaCenario());
 	}
 
 	public void render(Graphics g) {
-		render(g, false);
-	}
-
-	public void render(Graphics g, boolean translucida) {
-
-		// OCULTA A HOTBAR DO CENÁRIO ENQUANTO O MENU DO BAÚ ESTIVER ABERTO.
-		if (Game.inventoryMenuAtivo != null && Game.inventoryMenuAtivo.estaComBauAberto()) {
-			return;
-		}
-
-		if (!translucida) {
-			desenharBarra(g, xCenario(), Y_CENARIO);
-			return;
-		}
-
-		if (camadaCenario == null)
-			camadaCenario = new BufferedImage(larguraCenario() + 1, alturaCenario(), BufferedImage.TYPE_INT_ARGB);
-		var camada = camadaCenario.createGraphics();
-		try {
-			camada.setComposite(java.awt.AlphaComposite.Clear);
-			camada.fillRect(0, 0, camadaCenario.getWidth(), camadaCenario.getHeight());
-			camada.setComposite(java.awt.AlphaComposite.SrcOver);
-			desenharBarra(camada, 0, 0);
-		} finally {
-			camada.dispose();
-		}
-		var desenho = (java.awt.Graphics2D) g.create();
-		try {
-			desenho.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.55f));
-			desenho.drawImage(camadaCenario, xCenario(), Y_CENARIO, null);
-		} finally {
-			desenho.dispose();
-		}
+		if (Game.inventoryMenuAtivo != null && Game.inventoryMenuAtivo.estaComBauAberto()) return;
+		desenharBarra(g, xCenario(), Y_CENARIO);
 	}
 
 	// PRANCHAS DE VERIFICAÇÃO DOS ASSETS. O JOGO USA render() NA CAMADA

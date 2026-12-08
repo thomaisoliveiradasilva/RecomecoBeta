@@ -432,7 +432,8 @@ public abstract class SceneRecursos extends Scene {
 		}
 
 		for (Objeto obj : objetos) {
-			if (obj instanceof objetos.Barco barco && barco.getPontoAtracado() == null) {
+			if (obj instanceof objetos.Barco barco && barco.getPontoAtracado() == null
+					&& jogadorColideComBarco()) {
 				barco.colidir(player, corpoAntesDoMovimento, pesAntes);
 
 			}
@@ -489,6 +490,8 @@ public abstract class SceneRecursos extends Scene {
 	protected void atualizarMovimentoDoJogador() { player.tick(); }
 
 	protected void aplicarGravidadeAoJogador() { Gravity.apply(player); }
+
+	protected boolean jogadorColideComBarco() { return true; }
 
 	protected boolean solicitarSaidaPelaBorda(boolean direita) {
 		return Game.sceneManager.changeScene(SceneType.WORLD_MAP);

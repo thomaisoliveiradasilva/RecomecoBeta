@@ -764,9 +764,7 @@ public class Game extends Canvas {
 
 			boolean exibeHudLateral = !(cena instanceof world.WorldMap || cena instanceof world.NavegacaoBarco);
 			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo() && exibeHudLateral) {
-				var hotbar = inventoryMenu.getHotbar();
-				boolean hotbarSobreObjeto = cena.temObjetoAtrasDaInterface(hotbar.areaNoCenario(), player);
-				desenharCamada(g -> hotbar.render(g, hotbarSobreObjeto));
+				desenharCamada(inventoryMenu.getHotbar()::render);
 				desenharCamada(inventoryMenu::renderIndicadores);
 				desenharCamada(inventoryMenu::renderSaldo);
 				desenharCamada(editorBau::renderInstrucoes);
