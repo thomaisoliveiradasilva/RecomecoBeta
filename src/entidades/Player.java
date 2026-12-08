@@ -2383,12 +2383,12 @@ public class Player extends Entity {
 	}
 
 	public void renderNado(Graphics g, int tempo, boolean mergulhando) {
-		BufferedImage pose = flutuacaoSprites[tempo / 9 % flutuacaoSprites.length];
+		BufferedImage pose = flutuacaoSprites[tempo / 18 % flutuacaoSprites.length];
 		Rectangle corpo = getHitbox();
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
 		try {
 			int sentido = direcaoAtual == esquerda ? -1 : 1;
-			double oscilacao = mergulhando ? 0 : Math.sin(tempo / 8.0);
+			double oscilacao = mergulhando ? 0 : Math.sin(tempo / 16.0);
 			double centro = Game.getJogadorVisualX(this) + corpo.getCenterX() - getX();
 			double pes = Game.getJogadorVisualY(this) + corpo.getMaxY() - getY() + oscilacao;
 			desenho.translate(centro, pes);
