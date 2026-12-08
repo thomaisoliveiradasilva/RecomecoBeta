@@ -162,8 +162,6 @@ public class Pier extends SceneRecursos {
 	    return sobreMadeira && pesNoTablado;
 	}
 	
-	@Override public double getZoom() { return 1; }
-
 	@Override
 	protected int getLimiteInferiorVisivel() { return PROFUNDIDADE + 55; }
 
