@@ -251,6 +251,18 @@ public class Objeto extends Entity {
 
 	}
 
+	public Rectangle getAreaVisual() {
+		BufferedImage imagem = getImagemDoObjeto();
+		if (imagem == null) return getHitbox();
+
+		int larguraOriginal = (int) (imagem.getWidth() * Game.WORLD_SCALE);
+		int alturaOriginal = (int) (imagem.getHeight() * Game.WORLD_SCALE);
+		int largura = (int) (larguraOriginal * escalaVisual());
+		int altura = (int) (alturaOriginal * escalaVisual());
+		return new Rectangle(getX() + (larguraOriginal - largura) / 2 + getDeslocamentoTremor(),
+				getY() + alturaOriginal - altura, largura, altura);
+	}
+
 	protected double escalaVisual() {
 		return 1.0;
 	}

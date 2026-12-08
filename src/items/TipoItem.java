@@ -52,6 +52,7 @@ public enum TipoItem {
 			"Desbloqueado após concluir os cinco volumes. Reservado para receitas supremas.",
 			1, Imagens.ICONE_LIVRO, 6),
 	PERGAMINHO("PERGAMINHO", "Documento que pode ser guardado no armário de livros.", 1, Imagens.pergaminho()),
+	MOTOR_BARCO("MOTOR DO BARCO", "Motor avulso que pode ser vendido na loja da Vovó.", 1, 208, 48),
 	MOTOR_SERRA("MOTOR DA SERRA", "Motor padrão da serra circular, com 100% de potência.", 99, 208, 48),
 	MOTOR_SERRA_REFORCADO("MOTOR REFORÇADO", "A serra circular corta a 1,5× da velocidade padrão.", 99, 240, 48),
 	MOTOR_SERRA_INDUSTRIAL("MOTOR INDUSTRIAL", "A serra circular corta ao dobro da velocidade padrão.", 99, 224, 48),
@@ -72,7 +73,10 @@ public enum TipoItem {
 	ESPADA("ESPADA", "Arma forjada. Também corta bambu e quebra caixas.", 1, graficos.ArteForja.espada()),
 	MACA_DE_GUERRA("MAÇA DE GUERRA", "Arma de impacto que também quebra pedra.", 1, graficos.ArteForja.maca()),
 	PO_DE_COBRE("PÓ DE COBRE", "Minério de cobre triturado. Usado para produzir aço reforçado.", 999, Imagens.po(0xa3603b, 0xe9a471)),
-	PO_DE_RUBI("PÓ DE RUBI", "Rubi triturado. Usado nas ligas mágica e maligna.", 999, Imagens.po(0x902649, 0xf27798));
+	PO_DE_RUBI("PÓ DE RUBI", "Rubi triturado. Usado nas ligas mágica e maligna.", 999, Imagens.po(0x902649, 0xf27798)),
+	ENGRENAGEM_PRINCIPAL("ENGRENAGEM PRINCIPAL", "Instale no primeiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.ENGRENAGEM),
+	CORREIA_DE_COMANDO("CORREIA DE COMANDO", "Instale no segundo encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.CORREIA),
+	FILTRO_DE_OLEO("FILTRO DE ÓLEO", "Instale no terceiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.FILTRO);
 
 	public int getPrecoCompraLivro() {
 		return getNivelLivroMarceneiro() == 0 ? 0 : 15 + 5 * (getNivelLivroMarceneiro() - 1);
@@ -95,8 +99,8 @@ public enum TipoItem {
 			case COLUNA, ESCADA -> 6;
 			case BARRA_COBRE -> 8;
 			case BARRA_FERRO -> 10;
-			case MOTOR_SERRA, LAMPIAO -> 12;
-			case MOTOR_SERRA_REFORCADO -> 24;
+			case MOTOR_SERRA, LAMPIAO, ENGRENAGEM_PRINCIPAL, CORREIA_DE_COMANDO, FILTRO_DE_OLEO -> 12;
+			case MOTOR_SERRA_REFORCADO, MOTOR_BARCO -> 24;
 			case MOTOR_SERRA_INDUSTRIAL -> 38;
 			case RUBI -> 18;
 			case PO_DE_COBRE -> 3;
@@ -235,7 +239,7 @@ public enum TipoItem {
 	// METODO QUE DECIDE QUE SÓ AS FERRAMENTAS OCUPARAM OS SLOTS DA LATEAL
 	public boolean podeEquiparNaLateral() {
 		return this == MACHADO || this == PICARRETA || this == MARRETA || this == ENXADA || this == SERROTE
-				|| this == PEDERNEIRA || this == LAMPIAO || this == ESPADA || this == MACA_DE_GUERRA;
+				|| this == PEDERNEIRA || this == ESPADA || this == MACA_DE_GUERRA;
 	}
 
 	// METODOS ACESSORES

@@ -19,6 +19,10 @@ public final class NavegacaoBarco extends Scene {
     private enum Etapa { SAINDO, NO_MAR, EXPLORANDO, ATRACANDO }
     private enum Rumo { DIREITA, ESQUERDA, CIMA, BAIXO }
 
+    private record Atracadouro(PontoDesembarque ponto, int x, int y) {
+        String nome() { return ponto == null ? "Píer principal" : ponto.nomeCais(); }
+    }
+
     private static final int PIER_X_ORIGINAL = 84;
     private static final int MAR_AO_NORTE = 64;
     private static final int PIER_Y_ORIGINAL = 43;
@@ -36,8 +40,8 @@ public final class NavegacaoBarco extends Scene {
     private final Pier pier;
     private final Barco barco;
     private final BufferedImage mapa;
-    private final int pierX;
-    private final int pierY;
+    private final Atracadouro[] atracadouros;
+    private Atracadouro localDaManobra;
     private final AtomicBoolean pedidoAtracacao = new AtomicBoolean();
     private final AtomicBoolean pedidoExplorar = new AtomicBoolean();
     private final ConvesNoMar conves;
@@ -58,8 +62,13 @@ public final class NavegacaoBarco extends Scene {
         this.barco = barco;
         int margem = worldMap.getMargemDaArte();
         int marExtra = Math.max(0, MAR_AO_NORTE - margem);
-        this.pierX = PIER_X_ORIGINAL + margem;
-        this.pierY = PIER_Y_ORIGINAL + margem + marExtra;
+        PontoDesembarque[] pontos = PontoDesembarque.values();
+        this.atracadouros = new Atracadouro[pontos.length + 1];
+        atracadouros[0] = new Atracadouro(null, PIER_X_ORIGINAL + margem, PIER_Y_ORIGINAL + margem + marExtra);
+        for (int i = 0; i < pontos.length; i++) {
+            var ponto = pontos[i];
+            atracadouros[i + 1] = new Atracadouro(ponto, ponto.marX, ponto.marY + marExtra);
+        }
         this.mapa = prepararMapaMaritimo(worldMap.getArteCompleta(), margem, marExtra);
         this.conves = new ConvesNoMar(jogador, hotbar, cabine, barco);
     }
@@ -115,30 +124,66 @@ public final class NavegacaoBarco extends Scene {
     }
 
     void partir() {
-        x = pierX;
-        y = pierY;
+        PontoDesembarque ponto = barco.getPontoAtracado();
+        Atracadouro origem = atracadouros[ponto == null ? 0 : ponto.ordinal() + 1];
+        x = origem.x();
+        y = origem.y();
         rumo = Rumo.DIREITA;
-        iniciarManobra(Etapa.SAINDO);
+        for (Rumo direcao : Rumo.values()) {
+            if (podeNavegar(x, y, direcao)) {
+                rumo = direcao;
+                break;
+            }
+        }
+        iniciarManobra(Etapa.SAINDO, origem);
         Game.sceneManager.mostrarNavegacao(this);
     }
 
-    private void iniciarManobra(Etapa novaEtapa) {
-        etapa = novaEtapa;
+    private void iniciarManobra(Etapa novaEtapa, Atracadouro local) {
+        localDaManobra = local;
         tempo = 0;
         navegando = false;
         pedidoAtracacao.set(false);
-        CenarioDoAbrigo.posicionarNaEntrada(jogador, barco.getX() - 14, barco.getConves().y);
+        var cais = caisDaManobra();
+        if (cais == null) CenarioDoAbrigo.posicionarNaEntrada(jogador, barco.getX() - 14, barco.getConves().y);
+        else cais.posicionarParaManobra(jogador);
+        etapa = novaEtapa;
+        audios.Audio.tocarManobraBarco();
+    }
+
+    private CaisDeDesembarque caisDaManobra() {
+        return localDaManobra.ponto() == null ? null : Game.sceneManager.getCais(localDaManobra.ponto());
+    }
+
+    private void finalizarAtracacao() {
+        var cais = caisDaManobra();
+        boolean chegou = cais == null ? cabine.voltarDaAtracacao() : cais.desembarcar(jogador);
+        if (chegou) barco.atracarEm(localDaManobra.ponto());
     }
 
     public boolean emManobra() { return etapa == Etapa.SAINDO || etapa == Etapa.ATRACANDO; }
     @Override public boolean ambienteFechado() { return true; }
+    @Override protected boolean recebeLuzDaLua() { return true; }
     @Override public boolean permiteConstrucao() { return false; }
+
+    private Atracadouro encontrarAtracadouro() {
+        if (etapa != Etapa.NO_MAR) return null;
+        Atracadouro maisProximo = null;
+        double menorDistancia = DISTANCIA_ATRACAR * DISTANCIA_ATRACAR;
+        for (Atracadouro local : atracadouros) {
+            double dx = x - local.x(), dy = y - local.y();
+            double distancia = dx * dx + dy * dy;
+            if (distancia <= menorDistancia) {
+                maisProximo = local;
+                menorDistancia = distancia;
+            }
+        }
+        return maisProximo;
+    }
 
     @Override
     public boolean temPortaEmContato(Player player) {
-        if (etapa != Etapa.NO_MAR) return false;
-        double dx = x - pierX, dy = y - pierY;
-        return dx * dx + dy * dy <= DISTANCIA_ATRACAR * DISTANCIA_ATRACAR;
+        return encontrarAtracadouro() != null;
     }
 
     @Override
@@ -149,11 +194,12 @@ public final class NavegacaoBarco extends Scene {
     @Override
     public void tick() {
         if (explorando()) return;
+        barco.atualizarFlutuacao();
         if (emManobra()) {
-            barco.atualizarFlutuacao();
             if (++tempo >= duracaoManobra()) {
+                if (tempo == duracaoManobra()) audios.Audio.pararSomManobraBarco();
                 if (etapa == Etapa.SAINDO) etapa = Etapa.NO_MAR;
-                else cabine.voltarDaAtracacao();
+                else finalizarAtracacao();
             }
             return;
         }
@@ -164,8 +210,11 @@ public final class NavegacaoBarco extends Scene {
             return;
         }
         if (pedidoAtracacao.getAndSet(false)) {
-            iniciarManobra(Etapa.ATRACANDO);
-            return;
+            Atracadouro destino = encontrarAtracadouro();
+            if (destino != null) {
+                iniciarManobra(Etapa.ATRACANDO, destino);
+                return;
+            }
         }
         int dx = (jogador.right ? 1 : 0) - (jogador.left ? 1 : 0);
         int dy = (jogador.down ? 1 : 0) - (jogador.up ? 1 : 0);
@@ -235,18 +284,27 @@ public final class NavegacaoBarco extends Scene {
 
     @Override
     public Point getCentroPlayerNaTela(Player player) {
-        if (emManobra()) return pier.getCentroPlayerNaTela(player);
+        if (emManobra()) {
+            var cais = caisDaManobra();
+            return cais == null ? pier.getCentroPlayerNaTela(player) : cais.getCentroPlayerNaTela(player);
+        }
         return new Point((int) Math.round(x) - cameraX(), (int) Math.round(y) - cameraY());
     }
 
     @Override
     public void render(Graphics g) {
         if (emManobra()) {
-            pier.renderizarManobra(g, deslocamentoDaManobra());
+            var cais = caisDaManobra();
+            int deslocamento = deslocamentoDaManobra();
+            if (cais == null) pier.renderizarManobra(g, deslocamento);
+            else cais.renderizarManobra(g, barco, deslocamento);
             return;
         }
 
-        SpritePixel.desenhar(g, mapa, -cameraX(), -cameraY(), null);
+        int cameraX = cameraX(), cameraY = cameraY();
+        SpritePixel.desenhar(g, mapa, -cameraX, -cameraY, null);
+        for (Atracadouro local : atracadouros)
+            PontoDesembarque.desenharMarcador(g, local.x() - cameraX, local.y() - cameraY);
         Point centro = getCentroPlayerNaTela(jogador);
         BufferedImage sprite = imagemDoBarco(rumo);
         int largura = sprite.getWidth(), altura = sprite.getHeight();
@@ -256,13 +314,20 @@ public final class NavegacaoBarco extends Scene {
         }
         boolean espelharX = rumo == Rumo.ESQUERDA;
         boolean espelharY = rumo == Rumo.BAIXO;
-        SpritePixel.desenhar(g, sprite,
-                espelharX ? px + largura : px, espelharY ? py + altura : py,
-                espelharX ? px : px + largura, espelharY ? py : py + altura,
-                0, 0, largura, altura, null);
-        Game.cicloDiaNoite.renderEscuridao(g, centro);
-        if (temPortaEmContato(jogador)) CenarioDoAbrigo.placa(g, "Píer", pierX - cameraX(),
-                Math.max(18, pierY - cameraY() - 15));
+        var casco = (java.awt.Graphics2D) g.create();
+        try {
+            casco.transform(barco.transformacaoBalanco(centro.x, centro.y, 0.5));
+            SpritePixel.desenhar(casco, sprite,
+                    espelharX ? px + largura : px, espelharY ? py + altura : py,
+                    espelharX ? px : px + largura, espelharY ? py : py + altura,
+                    0, 0, largura, altura, null);
+        } finally {
+            casco.dispose();
+        }
+        Game.cicloDiaNoite.renderEscuridao(g, centro, this, jogador);
+        Atracadouro proximo = encontrarAtracadouro();
+        if (proximo != null) CenarioDoAbrigo.placa(g, "J  Atracar · " + proximo.nome(),
+                proximo.x() - cameraX, Math.max(18, proximo.y() - cameraY - 15));
         if (perguntaAberta) desenharPergunta(g);
     }
 

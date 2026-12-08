@@ -1,7 +1,8 @@
 package world;
 
-import java.awt.Color;
 import java.awt.Graphics;
+import java.awt.Point;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
 import java.util.ArrayList;
 import java.util.List;
@@ -11,54 +12,94 @@ import graficos.Spritsheet;
 import inventario.Hotbar;
 import main.Game;
 import plataformas.Plataforma;
+import plataformas.PlataformaAtravessavel;
+import plataformas.PlataformaInclinada;
 import objetos.Objeto;
 import objetos.Pedra;
-import tiles.GroundTile;
-import tiles.Tile;
 public class PontaDePedra extends SceneRecursos {
 	private static final int ACESSO_ROCHA_X = 112;
 	private static final int PISO = 295;
+	private static final int FIM_DA_PRAIA = 2400;
+	private static final int FIM_DO_MAR = 3200;
+	private static final int SUPERFICIE = 328;
+	private static final int PE_FLUTUANDO = SUPERFICIE + 38;
+	private static final int PIER_X = 2376;
+	private static final int PIER_LARGURA = 224;
+	private static final Point[] RELEVO = {new Point(-MARGEM_CHAO, PISO), new Point(FIM_DA_PRAIA, PISO),
+			new Point(2464, 318), new Point(2552, 375), new Point(2656, 451), new Point(2760, 500),
+			new Point(2896, 512), new Point(3032, 490), new Point(FIM_DO_MAR, 505)};
 
 	public List<Objeto> objeto = objetos;
-	private BufferedImage praiaPequena;
+	private final BufferedImage praiaPequena;
+	private final PlataformaInclinada solo = new PlataformaInclinada(
+			java.util.Arrays.copyOfRange(RELEVO, 1, RELEVO.length));
+	private final CostaPontaDePedra costa;
+	private boolean nadando;
+	private int tempoAgua;
 
 	// POSIÇÃO ONDE O PLAYER APARECE QUANDO ENTRA A NA PRAIA
 	public final int PLAYER_ENTRADA_X = 10;
 	public final int PLAYER_ENTRADA_Y = 235;
-	// GUARDA OS SPRITES DE AREIA DO CHÃO.
-	private final List<Tile> tilesAreia = new ArrayList<>();
 
 	public PontaDePedra(Player player, Hotbar hotbar) {
 
 		super(player, hotbar);
-		configurarLarguraCenario(2400);
-		this.player = player;
+		configurarLarguraCenario(FIM_DO_MAR);
 		this.praiaPequena = new Spritsheet("/res/praia_pequena.png").getSprite(0, 0, 416, 160);
-		plataformas = new ArrayList<>();
-		plataformas.add(new Plataforma(-MARGEM_CHAO, PISO, getLarguraCenario() + MARGEM_CHAO, 16));
+		plataformas.add(new Plataforma(-MARGEM_CHAO, PISO, FIM_DA_PRAIA + MARGEM_CHAO, 16));
+		plataformas.add(solo);
+		plataformas.add(new PlataformaAtravessavel(PIER_X, PISO, PIER_LARGURA));
+		costa = new CostaPontaDePedra(RELEVO, SUPERFICIE, PIER_X, PISO, PIER_LARGURA);
 		renovarPedras();
-		
-		// USA O MESMO SPRITE DE AREIA DA PRAIA PEQUENA.
-		Spritsheet folhaChao = new Spritsheet("/res/Spritesheetudo1.0.png");
+	}
 
-		BufferedImage areia = folhaChao.getSprite(32, 192, 16, 32);
+	@Override protected int getLimiteInferiorVisivel() { return 558; }
 
-		// USA A LARGURA REAL DO SPRITE NA ESCALA DO MUNDO.
-		int larguraTile = (int) (areia.getWidth() * Game.WORLD_SCALE);
+	@Override
+	protected double getTopoCameraDesejado(Player jogador, double alturaVisivel) {
+		double costaVisivel = Math.clamp((jogador.getXPreciso() - 2150) / 300, 0, 1);
+		return Math.max(getLimiteSuperiorVisivel(),
+				getLimiteSuperiorVisivel() + 108 * costaVisivel + Math.max(0, jogador.getYPreciso() + 40 - SUPERFICIE));
+	}
 
-		// MANTÉM O MESMO AJUSTE VISUAL DA PRAIA PEQUENA:
-		// O SPRITE COMEÇA 9 PIXELS ACIMA DA COLISÃO DO CHÃO.
-		int areiaY = PISO - 9;
+	@Override protected int limiteChegadaPelaDireita() { return FIM_DA_PRAIA; }
 
-		// PREENCHE TODA A LARGURA DO CENÁRIO.
-		for (int x = 0; x < getLarguraCenario(); x += larguraTile) {
-		    tilesAreia.add(new GroundTile(x, areiaY, areia));
-		    tilesAreia.add(new GroundTile(x, areiaY + (int) (32 * Game.WORLD_SCALE),
-		            areia.getSubimage(0, 16, 16, 16)));
-		    tilesAreia.add(new tiles.AguaFundo(x, areiaY + (int) (32 * Game.WORLD_SCALE),
-		            folhaChao.getSprite(0, 208, 16, 16)));
+	@Override
+	protected void atualizarMovimentoDoJogador() {
+		tempoAgua++;
+		Rectangle corpo = player.getHitbox();
+		int centro = (int) corpo.getCenterX();
+		boolean dentroDaAgua = corpo.getMaxY() >= PE_FLUTUANDO && solo.alturaEm(centro) >= PE_FLUTUANDO;
+		if (!dentroDaAgua || player.estaNaEscada()) {
+			nadando = false;
+			if (player.down && centro >= PIER_X && centro < PIER_X + PIER_LARGURA
+					&& corpo.getMaxY() == PISO && solo.alturaEm(centro) > PISO)
+				player.solicitarDescidaApoio();
+			super.atualizarMovimentoDoJogador();
+			return;
 		}
+		if (!nadando) player.vy = Math.clamp(player.vy, -2, 2);
+		nadando = true;
+		int deslocamento = (player.right ? 2 : 0) - (player.left ? 2 : 0);
+		player.nadar(deslocamento);
+	}
 
+	@Override
+	protected void aplicarGravidadeAoJogador() {
+		if (!nadando) {
+			super.aplicarGravidadeAoJogador();
+			return;
+		}
+		Rectangle corpo = player.getHitbox();
+		int alturaFundo = solo.alturaEm((int) corpo.getCenterX());
+		double alvo = player.down ? 2.4 : -2.2;
+		player.vy += (alvo - player.vy) * 0.24;
+		int offsetPes = (int) corpo.getMaxY() - player.getY();
+		double pes = player.getYPreciso() + offsetPes + player.vy;
+		double limiteRaso = Math.min(PE_FLUTUANDO, alturaFundo);
+		double destino = Math.clamp(pes, limiteRaso, alturaFundo);
+		player.y = destino - offsetPes;
+		if (destino != pes) player.vy = 0;
 	}
 
 	// Renova somente os recursos naturais; construções e cargas permanecem no cenário.
@@ -73,7 +114,7 @@ public class PontaDePedra extends SceneRecursos {
 		java.util.Collections.shuffle(veios);
 		List<Integer> posicoes = new ArrayList<>();
 		// Mantém a entrada livre e espaça as pedras para permitir a exploração.
-		for (int x = 224; x < getLarguraCenario() - 96; x += 64)
+		for (int x = 224; x < FIM_DA_PRAIA - 96; x += 64)
 			posicoes.add(x + sorteio.nextInt(25));
 		java.util.Collections.shuffle(posicoes);
 		int proximo = 0;
@@ -122,14 +163,7 @@ public class PontaDePedra extends SceneRecursos {
 
 		renderizarFundo(g, praiaPequena);
 		renderizarAstros(g, 130);
-		// POR ENQUANTO APENAS UM FUNDO DE TESTE
-//		g.setColor(Color.GRAY);
-//		g.fillRect(0, 0, Game.WIDTH, Game.HEIGHT);
-
-		// DESENHA A AREIA ANTES DAS CONSTRUÇÕES, OBJETOS E JOGADOR.
-		for (Tile tile : tilesAreia) {
-		    tile.render(g);
-		}
+		costa.renderFundo(g, tempoAgua);
 
 		EntradaNaRocha.desenhar(g, ACESSO_ROCHA_X, PISO);
 
@@ -145,7 +179,8 @@ public class PontaDePedra extends SceneRecursos {
 
 		player.renderTroncos(g);
 		renderizarItensNoChao(g);
-		player.render(g);
+		if (nadando) player.renderNado(g, tempoAgua, player.getY() + 28 > SUPERFICIE + 16);
+		else player.render(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
 
@@ -156,7 +191,11 @@ public class PontaDePedra extends SceneRecursos {
 		// A ESCADA JÁ É DESENHADA NO OMBRO PELO PLAYER.
 		// IMPEDE QUE ELA TAMBÉM APAREÇA NA POSIÇÃO ANTIGA DO CENÁRIO.
 		player.renderObjetoNasMaos(g);
-		
+		if (nadando && player.getY() + 18 > SUPERFICIE)
+			costa.renderBolhas(g, player.getX() + 16, player.getY() + 18, tempoAgua);
+		costa.renderSuperficie(g, tempoAgua);
+		if (CenarioDoAbrigo.perto(player, PIER_X + 120, PISO, 94))
+			CenarioDoAbrigo.placa(g, "S / ↓  Descer do píer", PIER_X + 112, PISO - 78);
 
 		// REDENRIZA A HOTBAR
 		renderizarInterface(g);

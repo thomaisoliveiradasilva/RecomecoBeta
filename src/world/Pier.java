@@ -152,6 +152,11 @@ public class Pier extends SceneRecursos {
 	}
 
 	@Override
+	protected boolean sobrepoeObjetoDoCenario(java.awt.geom.Rectangle2D area) {
+		return area.intersects(FAROL_X, FAROL_Y, LARGURA_FAROL, ALTURA_FAROL);
+	}
+
+	@Override
 	protected boolean renderizaNaCamadaDeObjetos(Objeto objeto) {
 		return objeto != ponte && objeto != barco;
 	}
@@ -197,7 +202,7 @@ public class Pier extends SceneRecursos {
         renderizarEscadasProntas(g);
 
         if (!manobrando) player.renderTroncos(g);
-		if (barco != null) {
+		if (barco != null && (manobrando || barco.getPontoAtracado() == null)) {
 			Graphics desenhoBarco = g.create();
 			try {
 				desenhoBarco.translate(deslocamentoBarco, 0);
@@ -209,7 +214,7 @@ public class Pier extends SceneRecursos {
 		}
 		renderizarItensNoChao(g);
 		if (!manobrando) player.render(g);
-		if (!manobrando && barco != null) {
+		if (!manobrando && barco != null && barco.getPontoAtracado() == null) {
 			barco.renderizarCamada(g, true);
 		}
         renderizarCarrocasNaFrente(g);

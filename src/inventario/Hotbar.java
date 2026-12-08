@@ -152,12 +152,6 @@ public class Hotbar {
 		for (ItemStack item : slots) {
 			if (item != null && item.getTipo() == TipoItem.LAMPIAO) return true;
 		}
-		if (lateral != null) {
-			for (int i = 0; i < lateral.TOTAL_SLOT; i++) {
-				ItemStack item = lateral.getItem(i);
-				if (item != null && item.getTipo() == TipoItem.LAMPIAO) return true;
-			}
-		}
 		if (mochila != null) {
 			for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
 				ItemStack item = mochila.getItem(i);
@@ -278,12 +272,12 @@ public class Hotbar {
 	}
 
 	// METODO QUE DESENHA O SELETOR NO ATALHO DAS FERRAMENTAS
-	public void renderSeletorEquipamentos(Graphics g, int centroX, int cabecaY) {
+	public void renderSeletorEquipamentos(Graphics g, int centroX, int cabecaY, int pesY) {
 		if (!seletorAberto) { entradaSeletor.reiniciar(); return; }
-		entradaSeletor.desenhar(g, this, desenho -> renderConteudoSeletor(desenho, centroX, cabecaY));
+		entradaSeletor.desenhar(g, this, desenho -> renderConteudoSeletor(desenho, centroX, cabecaY, pesY));
 	}
 
-	private void renderConteudoSeletor(Graphics g, int centroX, int cabecaY) {
+	private void renderConteudoSeletor(Graphics g, int centroX, int cabecaY, int pesY) {
 
 		if (!seletorAberto || lateral == null) {
 			return;
@@ -312,11 +306,15 @@ public class Hotbar {
 		int margemEsquerda = Math.max(16, vizinhosEsquerda * 26 + 8);
 		int margemDireita = Math.max(16, vizinhosDireita * 26 + 8);
 
-		int centro = Math.max(margemEsquerda + 4,
-				Math.min(Game.CANVASWIDTH - margemDireita - 4
-						- entradaSeletor.getDeslocamentoDesenhado(), centroX));
+		int deslocamentoEntrada = entradaSeletor.getDeslocamentoDesenhado();
+		int centro = Math.clamp(centroX + deslocamentoEntrada, margemEsquerda + 4,
+				Game.CANVASWIDTH - margemDireita - 4) - deslocamentoEntrada;
 
-		int y = Math.max(4, cabecaY - 40);
+		int topoLivre = Y_CENARIO + alturaCenario() + 8;
+		int acima = cabecaY - 40;
+		int abaixo = pesY + 8;
+		int y = acima >= topoLivre ? acima : abaixo;
+		y = Math.clamp(y, topoLivre, Game.CANVASHEIGHT - 36);
 
 		Graphics desenho = g.create();
 
@@ -330,12 +328,6 @@ public class Hotbar {
 				ItemStack item = lateral.getItem(equipamentos.get(posicao));
 
 				BufferedImage imagem = item.getIcone();
-
-				int tamanho = deslocamento == 0 ? 24 : 16;
-				double escala = Math.min(tamanho / (double) imagem.getWidth(), tamanho / (double) imagem.getHeight());
-
-				int largura = Math.max(1, (int) Math.round(imagem.getWidth() * escala));
-				int altura = Math.max(1, (int) Math.round(imagem.getHeight() * escala));
 
 				int iconeCentroX = centro + deslocamento * 26;
 
@@ -503,15 +495,46 @@ public class Hotbar {
 		return localX / 32;
 	}
 
+	private BufferedImage camadaCenario;
+
+	public java.awt.Rectangle areaNoCenario() {
+		return new java.awt.Rectangle(xCenario(), Y_CENARIO, larguraCenario(), alturaCenario());
+	}
+
 	public void render(Graphics g) {
+		render(g, false);
+	}
+
+	public void render(Graphics g, boolean translucida) {
 
 		// OCULTA A HOTBAR DO CENÁRIO ENQUANTO O MENU DO BAÚ ESTIVER ABERTO.
 		if (Game.inventoryMenuAtivo != null && Game.inventoryMenuAtivo.estaComBauAberto()) {
 			return;
 		}
 
-		// CENTRALIZA A HOTBAR NO TOPO DO CENÁRIO.
-		desenharBarra(g, xCenario(), Y_CENARIO);
+		if (!translucida) {
+			desenharBarra(g, xCenario(), Y_CENARIO);
+			return;
+		}
+
+		if (camadaCenario == null)
+			camadaCenario = new BufferedImage(larguraCenario() + 1, alturaCenario(), BufferedImage.TYPE_INT_ARGB);
+		var camada = camadaCenario.createGraphics();
+		try {
+			camada.setComposite(java.awt.AlphaComposite.Clear);
+			camada.fillRect(0, 0, camadaCenario.getWidth(), camadaCenario.getHeight());
+			camada.setComposite(java.awt.AlphaComposite.SrcOver);
+			desenharBarra(camada, 0, 0);
+		} finally {
+			camada.dispose();
+		}
+		var desenho = (java.awt.Graphics2D) g.create();
+		try {
+			desenho.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.55f));
+			desenho.drawImage(camadaCenario, xCenario(), Y_CENARIO, null);
+		} finally {
+			desenho.dispose();
+		}
 	}
 
 	// PRANCHAS DE VERIFICAÇÃO DOS ASSETS. O JOGO USA render() NA CAMADA

@@ -998,6 +998,27 @@ public abstract class Scene {
 		casas.add(casa);
 	}
 
+	public boolean temObjetoAtrasDaInterface(Rectangle tela, Player jogador) {
+		double zoom = getZoom();
+		java.awt.Point centro = getCentroPlayerNaTela(jogador);
+		Rectangle corpo = jogador.getCorpoParaParede();
+		double largura = corpo.width * zoom;
+		double altura = corpo.height * zoom;
+		if (tela.intersects(centro.x - largura / 2, centro.y - altura / 2, largura, altura)) return true;
+
+		var areaMundo = new java.awt.geom.Rectangle2D.Double(getCameraRenderX() + tela.x / zoom,
+				getCameraRenderY() + tela.y / zoom, tela.width / zoom, tela.height / zoom);
+		for (Entity entidade : ocupantesEdicao()) {
+			if (entidade instanceof objetos.Objeto objeto) {
+				if (!objeto.estaDestruido() && !(objeto instanceof objetos.Barco barco && barco.getPontoAtracado() != null)
+						&& areaMundo.intersects(objeto.getAreaVisual())) return true;
+			} else if (areaMundo.intersects(entidade.getHitbox())) return true;
+		}
+		return sobrepoeObjetoDoCenario(areaMundo);
+	}
+
+	protected boolean sobrepoeObjetoDoCenario(java.awt.geom.Rectangle2D area) { return false; }
+
 	private List<Entity> ocupantesEdicao() {
 		List<Entity> lista = new ArrayList<>();
 
@@ -2029,6 +2050,10 @@ public abstract class Scene {
 	}
 
 	public boolean ambienteFechado() { return false; }
+
+	public boolean usaSomDePassoNaMadeira() { return false; }
+
+	protected boolean recebeLuzDaLua() { return !ambienteFechado(); }
 	public int getParedeEsquerdaVeiculos() { return 0; }
 	public int getParedeDireitaVeiculos() { return getLarguraCenario(); }
 
@@ -3384,7 +3409,11 @@ public abstract class Scene {
 	}
 
 	protected void configurarLarguraCenario(int largura) {
-		larguraCenario = Math.max(main.Game.CANVASWIDTH, largura);
+		configurarLarguraCenario(largura, true);
+	}
+
+	protected void configurarLarguraCenario(int largura, boolean manterLarguraMinimaDaTela) {
+		larguraCenario = manterLarguraMinimaDaTela ? Math.max(main.Game.CANVASWIDTH, largura) : largura;
 	}
 
 	public int getLarguraCenario() {
@@ -3688,7 +3717,7 @@ public abstract class Scene {
 		desenho.scale(1.0 / getZoom(), 1.0 / getZoom());
 
 		renderizarIndicadores(g);
-		main.Game.cicloDiaNoite.renderEscuridao(g, getCentroPlayerNaTela(main.Game.player));
+		main.Game.cicloDiaNoite.renderEscuridao(g, getCentroPlayerNaTela(main.Game.player), this, main.Game.player);
 	}
 
 	protected void renderizarIndicadores(Graphics g) {

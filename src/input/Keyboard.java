@@ -11,6 +11,7 @@ import entidades.Player;
 import inventario.InventoryMenu;
 import main.Game;
 import world.BarcoInterior;
+import world.SalaDeMaquinas;
 import world.NavegacaoBarco;
 import world.WorldMap;
 import world.Scene;
@@ -111,6 +112,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		Scene scene = Game.sceneManager.getCurrentScene();
 
 		if (scene instanceof BarcoInterior cabine && cabine.menuVolanteAberto()
+				|| scene instanceof SalaDeMaquinas sala && sala.painelMotorAberto()
 				|| scene instanceof NavegacaoBarco navegacao && !navegacao.emManobra()) return KeyEvent.VK_J;
 
 		if (scene instanceof WorldMap || (!player.estaCarregandoEscada() && scene.temSerraSobCoberturaEmContato(player)))
@@ -523,6 +525,13 @@ public class Keyboard implements KeyListener, FocusListener {
 		if (direcionaisBloqueadosRetorno.contains(tecla)) return;
 		if (Game.sceneManager != null && !Game.sceneManager.estaEmTransicao() && !Game.menuInicial.estaAberto()) {
 			Scene cena = Game.sceneManager.getCurrentScene();
+			if (cena instanceof SalaDeMaquinas sala && sala.painelMotorAberto()) {
+				boolean novoJ = tecla == KeyEvent.VK_J && !jPressionado;
+				if (tecla == KeyEvent.VK_J) jPressionado = true;
+				if (tecla == KeyEvent.VK_K || tecla == KeyEvent.VK_ESCAPE) voltarEdicaoPressionado = true;
+				sala.receberTeclaMotor(tecla, novoJ);
+				return;
+			}
 			if (cena instanceof BarcoInterior cabine && cabine.menuVolanteAberto()) {
 				boolean novoJ = tecla == KeyEvent.VK_J && !jPressionado;
 				if (tecla == KeyEvent.VK_J) jPressionado = true;

@@ -28,6 +28,9 @@ public class ConstructionGrid {
 	static final int SLOT_MOTOR_INDUSTRIAL = 19;
 	static final int SLOT_BALDE_MADEIRA = 21;
 	static final int SLOT_BALDE_METAL = 23;
+	static final int SLOT_ENGRENAGEM = 24;
+	static final int SLOT_CORREIA = 26;
+	static final int SLOT_FILTRO = 27;
 	static final int BARROTES_POR_BALDE = 10;
 	static final int FERRO_POR_BALDE = 2;
 
@@ -112,6 +115,15 @@ public class ConstructionGrid {
 		BufferedImage baldeMetal = TipoItem.BALDE_METAL.getSprite();
 		definir(SLOT_BALDE_METAL, -1, "Balde de metal", baldeMetal, baldeMetal,
 				new ItemStack(TipoItem.BARRA_FERRO, FERRO_POR_BALDE));
+		var engrenagem = TipoItem.ENGRENAGEM_PRINCIPAL.getSprite();
+		definir(SLOT_ENGRENAGEM, -1, "Engrenagem principal", engrenagem, engrenagem,
+				new ItemStack(TipoItem.BARRA_FERRO, 2));
+		var correia = TipoItem.CORREIA_DE_COMANDO.getSprite();
+		definir(SLOT_CORREIA, -1, "Correia de comando", correia, correia,
+				new ItemStack(TipoItem.BAMBU, 2), new ItemStack(TipoItem.SERRAGEM, 1));
+		var filtro = TipoItem.FILTRO_DE_OLEO.getSprite();
+		definir(SLOT_FILTRO, -1, "Filtro de óleo", filtro, filtro,
+				new ItemStack(TipoItem.BARRA_COBRE, 1), new ItemStack(TipoItem.CARVAO, 1));
 		BufferedImage forja = plataformaTiles.ForjaRustica.getPrevia();
 		definir(25, plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR, "Forja rústica",
 				miniatura(forja, 16), forja,

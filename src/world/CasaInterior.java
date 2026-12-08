@@ -156,6 +156,7 @@ public class CasaInterior extends SceneRecursos {
 	@Override public int getCameraY() { return (int)Math.floor(getCameraRenderY()); }
 	@Override public int getLimiteSuperiorConstrucao() { return escala(16); }
 	@Override public boolean ambienteFechado() { return true; }
+	@Override public boolean usaSomDePassoNaMadeira() { return true; }
 	@Override public int getParedeEsquerdaVeiculos() { return ESPESSURA_COLUNA; }
 	@Override public int getParedeDireitaVeiculos() { return LARGURA - ESPESSURA_COLUNA; }
 	@Override public int getLimiteInferiorConstrucao() { return PISO_Y; }

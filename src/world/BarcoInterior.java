@@ -8,6 +8,7 @@ import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 
 import entidades.Player;
+import graficos.ArteInteriorBarco;
 import graficos.Spritsheet;
 import graficos.SpritePixel;
 import inventario.Hotbar;
@@ -17,11 +18,9 @@ import plataformas.Plataforma;
 
 public class BarcoInterior extends Scene {
 
-	private static final BufferedImage IMAGEM = new Spritsheet("/res/veiculos/barcoInterior.png").spritsheet;
-
-	// A arte tem 208 x 128; acompanha a escala do mundo.
-	private static final int LARGURA = Barco.escala(208);
-	private static final int ALTURA = Barco.escala(128);
+	private static final BufferedImage IMAGEM = ArteInteriorBarco.CABINE;
+	private static final int LARGURA = Barco.escala(IMAGEM.getWidth());
+	private static final int ALTURA = Barco.escala(IMAGEM.getHeight());
 
 	// Ajuste caso a linha do piso da imagem seja diferente.
 	private static final int PISO_Y = Barco.escala(127);
@@ -29,12 +28,14 @@ public class BarcoInterior extends Scene {
 	private static final int ALCAPAO_X = Barco.escala(103);
 	private static final int ALCANCE_ALCAPAO = Barco.escala(16);
 	private static final int VOLANTE_X = Barco.escala(165);
-	private static final int ASSENTO_X = Barco.escala(156);
+	private static final int ASSENTO_X = Barco.escala(161);
+	private static final int ASSENTO_Y = Barco.escala(117);
 	private static final int PORTA_X = Barco.escala(26);
-	private static final int TICKS_SENTAR = 25;
-	private static final int QUADROS_SENTAR = 5;
+	private static final int QUADROS_SENTAR = 3;
+	private static final int TICKS_POR_QUADRO_SENTAR = 8;
+	private static final int TICKS_SENTAR = QUADROS_SENTAR * TICKS_POR_QUADRO_SENTAR;
 
-	private enum Volante { LIVRE, ESCOLHENDO, PARTIDA }
+	private enum Volante { LIVRE, SENTANDO, ESCOLHENDO, PARTIDA }
 
 	private final Player jogador;
 	private final Scene exterior;
@@ -55,11 +56,13 @@ public class BarcoInterior extends Scene {
 		this.exterior = exterior;
 		this.barco = barco;
 		this.porao = new PoraoDoBarco(jogador, hotbar, this, barco);
-		var folha = new Spritsheet("/res/Spritesheetudo1.0.png");
-		for (int i = 0; i < sentar.length; i++) sentar[i] = folha.getSprite(400 + i * 16, 64, 16, 32);
+		var folha = new Spritsheet("/res/Spritesheetudo1.0-DESKTOP-QI9LDSU.png");
+		for (int i = 0; i < sentar.length; i++) sentar[i] = folha.getSprite(912 + i * 16, 64, 16, 32);
 
 		configurarLarguraCenario(LARGURA);
 	}
+
+	@Override public boolean usaSomDePassoNaMadeira() { return true; }
 
 	@Override
 	public boolean ambienteFechado() {
@@ -94,14 +97,16 @@ public class BarcoInterior extends Scene {
 				|| player.temTransporteTroncos() || player.estaCarregandoEscada()) return false;
 		if (alcancaVolante(player) && volante == Volante.LIVRE) {
 			ticksSentar = 0;
-			navegarSelecionado = true;
+			navegarSelecionado = podeNavegar();
 			CenarioDoAbrigo.posicionarNaEntrada(player, ASSENTO_X, PISO_Y);
 			player.direcaoAtual = player.direita;
-			volante = Volante.ESCOLHENDO;
+			volante = Volante.SENTANDO;
 			return true;
 		}
 		if (alcancaSaida(player)) {
 			if (navegacao != null && navegacao.explorando()) return navegacao.sairAoConves();
+			PontoDesembarque ponto = barco.getPontoAtracado();
+			if (ponto != null) return Game.sceneManager.getCais(ponto).desembarcar(player);
 			return Game.sceneManager.atravessarPorta(exterior, barco.getSaidaX(player), barco.getSaidaY(player));
 		}
 		return alcancaAlcapao(player) && porao.descer(player, ALCAPAO_X);
@@ -109,15 +114,23 @@ public class BarcoInterior extends Scene {
 
 	public boolean menuVolanteAberto() { return volante != Volante.LIVRE; }
 
+	private boolean podeNavegar() {
+		return (navegacao != null && navegacao.explorando()) || barco.podeDarPartida();
+	}
+
 	public void receberTeclaVolante(int tecla, boolean novoPressionamentoJ) {
+		if (volante == Volante.LIVRE || volante == Volante.PARTIDA) return;
+		if (tecla == KeyEvent.VK_K || tecla == KeyEvent.VK_ESCAPE) {
+			volante = Volante.LIVRE;
+			return;
+		}
 		if (volante != Volante.ESCOLHENDO) return;
 		switch (tecla) {
-			case KeyEvent.VK_A, KeyEvent.VK_LEFT, KeyEvent.VK_W, KeyEvent.VK_UP -> navegarSelecionado = true;
+			case KeyEvent.VK_A, KeyEvent.VK_LEFT, KeyEvent.VK_W, KeyEvent.VK_UP -> navegarSelecionado = podeNavegar();
 			case KeyEvent.VK_D, KeyEvent.VK_RIGHT, KeyEvent.VK_S, KeyEvent.VK_DOWN -> navegarSelecionado = false;
-			case KeyEvent.VK_K, KeyEvent.VK_ESCAPE -> volante = Volante.LIVRE;
 			case KeyEvent.VK_J, KeyEvent.VK_ENTER -> {
 				if (novoPressionamentoJ || tecla == KeyEvent.VK_ENTER)
-					volante = navegarSelecionado ? Volante.PARTIDA : Volante.LIVRE;
+					volante = navegarSelecionado && podeNavegar() ? Volante.PARTIDA : Volante.LIVRE;
 			}
 			default -> { }
 		}
@@ -150,14 +163,17 @@ public class BarcoInterior extends Scene {
 		// Continua o movimento do mesmo barco enquanto estamos dentro.
 		barco.atualizarFlutuacao();
 		if (volante != Volante.LIVRE) {
-			if (ticksSentar < TICKS_SENTAR && ++ticksSentar == TICKS_SENTAR) audios.Audio.tocarSentarCadeira();
-			if (volante == Volante.PARTIDA && ticksSentar == TICKS_SENTAR) {
+			if (volante == Volante.SENTANDO) {
+				if (++ticksSentar == (QUADROS_SENTAR - 1) * TICKS_POR_QUADRO_SENTAR)
+					audios.Audio.tocarSentarCadeira();
+				if (ticksSentar >= TICKS_SENTAR) volante = Volante.ESCOLHENDO;
+			} else if (volante == Volante.PARTIDA) {
 				if (navegacao == null)
 					navegacao = new NavegacaoBarco(jogador, getHotbarSave(), this, (Pier) exterior, barco,
 							Game.sceneManager.getWorldMap());
 				volante = Volante.LIVRE;
 				if (navegacao.explorando()) navegacao.retomar();
-				else navegacao.partir();
+				else if (barco.darPartida()) navegacao.partir();
 			}
 			return;
 		}
@@ -193,7 +209,8 @@ public class BarcoInterior extends Scene {
 
 	private double getEscalaSala() {
 		// Mantém a sala inteira dentro da tela.
-		return Math.min(getZoom(), Math.min((double) Game.CANVASWIDTH / LARGURA, (double) Game.CANVASHEIGHT / ALTURA));
+		return Math.min(Math.max(1.0, getZoom()),
+				Math.min((double) Game.CANVASWIDTH / LARGURA, (double) Game.CANVASHEIGHT / ALTURA));
 	}
 
 	private double getTelaX() {
@@ -201,9 +218,7 @@ public class BarcoInterior extends Scene {
 	}
 
 	private double getTelaY() {
-		double centro = (Game.CANVASHEIGHT - ALTURA * getEscalaSala()) / 2.0;
-
-		return centro + barco.getDeslocamentoFlutuacao() * getEscalaSala();
+		return (Game.CANVASHEIGHT - ALTURA * getEscalaSala()) / 2.0;
 	}
 
 	@Override
@@ -211,50 +226,48 @@ public class BarcoInterior extends Scene {
 		java.awt.Graphics2D sala = (java.awt.Graphics2D) g.create();
 
 		try {
+			sala.transform(barco.transformacaoBalanco(Game.CANVASWIDTH / 2.0, Game.CANVASHEIGHT / 2.0, getEscalaSala()));
 			sala.translate(getTelaX(), getTelaY());
 			sala.scale(getEscalaSala(), getEscalaSala());
 
 			sala.clipRect(0, 0, LARGURA, ALTURA);
 
-			sala.drawImage(IMAGEM, 0, 0, LARGURA, ALTURA, null);
-			int portaY = PISO_Y - Barco.escala(35);
-			int meiaPorta = Barco.escala(11);
-			sala.setColor(new Color(110, 50, 48));
-			sala.fillRect(PORTA_X - meiaPorta, portaY, meiaPorta * 2, PISO_Y - portaY);
-			sala.setColor(new Color(224, 140, 103));
-			sala.drawRect(PORTA_X - meiaPorta, portaY, meiaPorta * 2, PISO_Y - portaY);
-			sala.fillRect(PORTA_X + meiaPorta - 7, portaY + Barco.escala(20), 3, 4);
-			int meiaLargura = Barco.escala(13);
-			sala.setColor(new Color(53, 31, 27));
-			sala.fillRect(ALCAPAO_X - meiaLargura, PISO_Y - Barco.escala(2), meiaLargura * 2, Barco.escala(3));
-			sala.setColor(new Color(165, 109, 55));
-			sala.fillRect(ALCAPAO_X - meiaLargura, PISO_Y - Barco.escala(2), Barco.escala(3), Barco.escala(2));
-			sala.fillRect(ALCAPAO_X + meiaLargura - Barco.escala(3), PISO_Y - Barco.escala(2), Barco.escala(3), Barco.escala(2));
+			SpritePixel.desenhar(sala, IMAGEM, 0, 0, LARGURA, ALTURA, null);
 			if (volante == Volante.LIVRE) {
 				jogador.render(sala);
+				if (alcancaVolante(jogador) && !podeNavegar())
+					CenarioDoAbrigo.placa(sala, barco.motorReparado() ? "Sem combustível" : "Motor avariado",
+							VOLANTE_X, PISO_Y - Barco.escala(48));
 			} else {
-				int quadro = Math.min(sentar.length - 1, ticksSentar * QUADROS_SENTAR / TICKS_SENTAR);
-				SpritePixel.desenhar(sala, sentar[quadro], ASSENTO_X - Barco.escala(8), PISO_Y - Barco.escala(32),
+				int quadro = Math.min(sentar.length - 1, ticksSentar / TICKS_POR_QUADRO_SENTAR);
+				int spriteY = quadro == sentar.length - 1 ? ASSENTO_Y - Barco.escala(25) : PISO_Y - Barco.escala(31);
+				SpritePixel.desenhar(sala, sentar[quadro], ASSENTO_X - Barco.escala(8), spriteY,
 						Barco.escala(16), Barco.escala(32), null);
 			}
 		} finally {
 			sala.dispose();
 		}
+		Game.cicloDiaNoite.renderEscuridao(g, getCentroPlayerNaTela(jogador), this, jogador);
 		if (volante == Volante.ESCOLHENDO) renderizarMenuVolante(g);
 	}
 
 	private void renderizarMenuVolante(Graphics g) {
-		Graphics menu = g.create(Game.CANVASWIDTH / 2 - 152, Game.CANVASHEIGHT - 108, 304, 79);
+		Graphics menu = g.create(Game.CANVASWIDTH / 2 - 152, 24, 304, 79);
 		try {
 			menu.setColor(new Color(22, 25, 32, 245));
 			menu.fillRect(0, 0, 304, 79);
 			menu.setColor(new Color(214, 184, 137));
 			menu.drawRect(0, 0, 303, 78);
 			menu.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-			desenharOpcao(menu, 13, "Navegar", new Color(38, 120, 66), navegarSelecionado);
-			desenharOpcao(menu, 156, "Desistir", new Color(156, 49, 53), !navegarSelecionado);
+			boolean pronto = podeNavegar();
+			String primeiraOpcao = pronto ? "Navegar" : barco.motorReparado() ? "Sem combustível" : "Motor avariado";
+			Color cor = pronto ? new Color(38, 120, 66) : new Color(70, 73, 81);
+			desenharOpcao(menu, 13, primeiraOpcao, cor, navegarSelecionado);
+			desenharOpcao(menu, 156, "Levantar", new Color(156, 49, 53), !navegarSelecionado);
 			menu.setColor(Color.WHITE);
-			menu.drawString("Setas  ·  J confirmar  ·  K voltar", 51, 65);
+			if (pronto) menu.drawString("Setas  ·  J confirmar  ·  K voltar", 51, 65);
+			else menu.drawString(barco.motorReparado() ? "Abasteça na sala de máquinas."
+					: "Repare o motor na sala de máquinas.", 18, 65);
 		} finally {
 			menu.dispose();
 		}
@@ -272,8 +285,19 @@ public class BarcoInterior extends Scene {
 	@Override
 	public java.awt.Point getCentroPlayerNaTela(Player player) {
 		Rectangle corpo = player.getHitbox();
+		return projetarNaCabine(corpo.getCenterX(), corpo.getCenterY());
+	}
 
-		return new java.awt.Point((int) Math.round(getTelaX() + corpo.getCenterX() * getEscalaSala()),
-				(int) Math.round(getTelaY() + corpo.getCenterY() * getEscalaSala()));
+	@Override
+	public java.awt.Point getCabecaPlayerNaTela(Player player) {
+		return projetarNaCabine(player.getHitbox().getCenterX(), Game.getJogadorVisualY(player));
+	}
+
+	private java.awt.Point projetarNaCabine(double x, double y) {
+		double escala = getEscalaSala();
+		var ponto = new java.awt.geom.Point2D.Double(getTelaX() + x * escala, getTelaY() + y * escala);
+		var balanco = barco.transformacaoBalanco(Game.CANVASWIDTH / 2.0, Game.CANVASHEIGHT / 2.0, escala);
+		balanco.transform(ponto, ponto);
+		return new java.awt.Point((int) Math.round(ponto.x), (int) Math.round(ponto.y));
 	}
 }

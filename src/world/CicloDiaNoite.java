@@ -15,13 +15,10 @@ import inventario.Hotbar;
 import main.Game;
 
 public class CicloDiaNoite {
-	private static final int RAIO_LUZ_JOGADOR = 48;
 	private static final int RAIO_LAMPIAO = 260;
 	private static final int RAIO_LAMPIAO_SUBSOLO = 375;
-	private static final int DIAMETRO_LUZ_JOGADOR = RAIO_LUZ_JOGADOR * 2;
-	private static final int OPACIDADE_NOTURNA_JOGADOR = 220;
-	private static final int OPACIDADE_NOTURNA_AMBIENTE = 252;
-	private static final Color COR_NOTURNA = new Color(2, 3, 8);
+	private static final int OPACIDADE_NOITE_AO_AR_LIVRE = 215;
+	private static final Color COR_LUAR = new Color(8, 13, 27);
 	private static final int TAMANHO_SOL = 34;
 	private static final int TAMANHO_LUA = 30;
 	private static final int TOTAL_PINGOS = 180;
@@ -31,10 +28,6 @@ public class CicloDiaNoite {
 	private final Point[] fasesSegundaSequencia = sortearSegundaSequencia();
 	private final BufferedImage camadaEscura = new BufferedImage(Game.CANVASWIDTH, Game.CANVASHEIGHT, BufferedImage.TYPE_INT_ARGB);
 	private final BufferedImage camadaChuva = new BufferedImage(Game.CANVASWIDTH, Game.CANVASHEIGHT, BufferedImage.TYPE_INT_ARGB);
-	private final BufferedImage luzJogador = new BufferedImage(DIAMETRO_LUZ_JOGADOR, DIAMETRO_LUZ_JOGADOR,
-			BufferedImage.TYPE_INT_ARGB);
-	private int alfaCentroAnterior = -1;
-	private int alfaForaAnterior = -1;
 
 	public static final int TICKS_POR_DIA = 15 * 60 * engine.GameLoop.FREQUENCIA;
 	public static final int SEGUNDOS_FIM_CHUVA = 8;
@@ -276,8 +269,7 @@ public class CicloDiaNoite {
 		return dx * dx + dy * dy <= raio * raio;
 	}
 
-	// ESCURECE O MUNDO E DEIXA UMA LUZ FRACA AO REDOR DO JOGADOR.
-	public void renderEscuridao(Graphics g, Point centroJogador) {
+	public void renderEscuridao(Graphics g, Point centroJogador, Scene cena, entidades.Player jogador) {
 		double noite = getIntensidadeNoite();
 
 		if (noite <= 0.0) {
@@ -288,20 +280,13 @@ public class CicloDiaNoite {
 
 		try {
 			desenho.setComposite(AlphaComposite.Src);
-			// MENOR OPACIDADE PERTO DO JOGADOR.
-			int alfaCentro = (int) Math.round(OPACIDADE_NOTURNA_JOGADOR * noite);
-			int alfaFora = (int) Math.round(OPACIDADE_NOTURNA_AMBIENTE * noite);
-
-			Color fora = new Color(COR_NOTURNA.getRed(), COR_NOTURNA.getGreen(), COR_NOTURNA.getBlue(), alfaFora);
-
-			desenho.setColor(fora);
+			boolean recebeLuar = cena.recebeLuzDaLua();
+			Color cor = recebeLuar ? COR_LUAR : Color.BLACK;
+			int opacidade = (int) Math.round(noite * (recebeLuar ? OPACIDADE_NOITE_AO_AR_LIVRE : 255));
+			desenho.setColor(new Color(cor.getRed(), cor.getGreen(), cor.getBlue(), opacidade));
 			desenho.fillRect(0, 0, Game.CANVASWIDTH, Game.CANVASHEIGHT);
-			atualizarLuzJogador(alfaCentro, fora);
-			desenho.drawImage(luzJogador, centroJogador.x - RAIO_LUZ_JOGADOR,
-					centroJogador.y - RAIO_LUZ_JOGADOR, null);
 			desenho.setComposite(AlphaComposite.DstOut);
-			if (Game.sceneManager != null && Game.player != null)
-				abrirLuzesLocais(desenho, centroJogador, Game.sceneManager.getCurrentScene(), Game.player, false);
+			abrirLuzesLocais(desenho, centroJogador, cena, jogador, false);
 		} finally {
 			desenho.dispose();
 		}
@@ -359,23 +344,6 @@ public class CicloDiaNoite {
 		if (barra == null) return false;
 		var menu = Game.inventoryMenuAtivo;
 		return barra.temLampiao() || (menu != null && menu.getHotbar() == barra && menu.estaMovendoLampiao());
-	}
-
-	private void atualizarLuzJogador(int alfaCentro, Color fora) {
-		if (alfaCentro == alfaCentroAnterior && fora.getAlpha() == alfaForaAnterior) return;
-
-		Color centro = new Color(fora.getRed(), fora.getGreen(), fora.getBlue(), alfaCentro);
-		Graphics2D desenho = luzJogador.createGraphics();
-		try {
-			desenho.setComposite(AlphaComposite.Src);
-			desenho.setPaint(new RadialGradientPaint(RAIO_LUZ_JOGADOR, RAIO_LUZ_JOGADOR, RAIO_LUZ_JOGADOR,
-					new float[] { 0f, 0.35f, 1f }, new Color[] { centro, centro, fora }));
-			desenho.fillRect(0, 0, DIAMETRO_LUZ_JOGADOR, DIAMETRO_LUZ_JOGADOR);
-		} finally {
-			desenho.dispose();
-		}
-		alfaCentroAnterior = alfaCentro;
-		alfaForaAnterior = fora.getAlpha();
 	}
 
 	static void abrirLuz(Graphics2D g, double x, double y, float raio) {

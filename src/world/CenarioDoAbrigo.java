@@ -85,6 +85,11 @@ abstract class CenarioDoAbrigo extends SceneRecursos {
     @Override
     public void render(Graphics g) {
         iniciarCamera2D(g, player);
+        desenharCamadaDoCenario(g);
+        renderizarInterface(g);
+    }
+
+    protected void desenharCamadaDoCenario(Graphics g) {
         renderizarCenario(g);
         renderizarConstrucoes(g);
         renderizarObjetos(g);
@@ -97,6 +102,5 @@ abstract class CenarioDoAbrigo extends SceneRecursos {
         renderizarPuxadoresCarrocasNaFrente(g);
         player.renderObjetoNasMaos(g);
         for (var efeito : efeitosImpacto) efeito.render(g);
-        renderizarInterface(g);
     }
 }

@@ -387,6 +387,13 @@ public class Game extends Canvas {
 
 				requestFocusInWindow();
 
+				if (!menuInicial.estaAberto() && sceneManager.getCurrentScene() instanceof world.SalaDeMaquinas sala
+						&& sala.painelMotorAberto()) {
+					if (evento.getButton() == java.awt.event.MouseEvent.BUTTON1)
+						sala.clicarPainelMotor(ponto.x, ponto.y);
+					return;
+				}
+
 				// Mantém o botão direito cancelando o editor.
 				if (evento.getButton() == java.awt.event.MouseEvent.BUTTON3) {
 
@@ -612,6 +619,7 @@ public class Game extends Canvas {
 		// SINCRONIZA A PAUSA DOS SONS COM A PAUSA DO CENARIvO.
 		Audio.definirPausado(pausado);
 		inventoryMenu.atualizarFabricacao();
+		inventoryMenu.getInventory().entregarItensPendentes();
 
 		if (pausado) {
 			inventoryMenu.atualizarFornalhaAberta();
@@ -658,7 +666,7 @@ public class Game extends Canvas {
 		if (mesmaCena && seMoveu && noChao && mudouFrame && peTocouChao && !player.estaNaEscada()) {
 			if (rastejando || cenaDepois instanceof world.Subsolo) {
 				Audio.tocarPassoNaAreia();
-			} else if (cenaDepois instanceof world.CasaInterior) {
+			} else if (cenaDepois.usaSomDePassoNaMadeira()) {
 				Audio.tocarPassoNaMadeira();
 
 			} else if (cenaDepois instanceof world.Pier) {
@@ -756,7 +764,9 @@ public class Game extends Canvas {
 
 			boolean exibeHudLateral = !(cena instanceof world.WorldMap || cena instanceof world.NavegacaoBarco);
 			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo() && exibeHudLateral) {
-				desenharCamada(inventoryMenu::renderHotbarCenario);
+				var hotbar = inventoryMenu.getHotbar();
+				boolean hotbarSobreObjeto = cena.temObjetoAtrasDaInterface(hotbar.areaNoCenario(), player);
+				desenharCamada(g -> hotbar.render(g, hotbarSobreObjeto));
 				desenharCamada(inventoryMenu::renderIndicadores);
 				desenharCamada(inventoryMenu::renderSaldo);
 				desenharCamada(editorBau::renderInstrucoes);
@@ -772,10 +782,13 @@ public class Game extends Canvas {
 			}
 			if (exibeHudLateral) {
 				java.awt.Point cabeca = cena.getCabecaPlayerNaTela(player);
-
-				desenharCamada(g -> inventoryMenu.getHotbar().renderSeletorEquipamentos(g, cabeca.x, cabeca.y));
+				java.awt.Point centro = cena.getCentroPlayerNaTela(player);
+				int pesY = Math.max(cabeca.y, 2 * centro.y - cabeca.y);
+				desenharCamada(g -> inventoryMenu.getHotbar().renderSeletorEquipamentos(g, cabeca.x, cabeca.y, pesY));
 			}
 			if (!estudoMesa.estaNaAbaInventario()) desenharCamada(estudoMesa::render);
+			if (cena instanceof world.SalaDeMaquinas sala && sala.painelMotorAberto())
+				desenharCamada(sala::renderPainelMotor);
 		}
 
 		Graphics2D compor = quadroFinal.createGraphics();

@@ -2367,6 +2367,33 @@ public class Player extends Entity {
 
 	}
 
+	public void nadar(int deslocamentoX) {
+		noChao = pulando = apoioAtravessavel = descendoDoApoio = pedidoPulo = false;
+		tempoAterrissagem = 0;
+		cancelarDescidaApoio();
+		postura = Postura.EM_PE;
+		toquesBaixo.set(0);
+		x += deslocamentoX;
+		movimentacao = 0;
+		if (deslocamentoX != 0) direcaoAtual = deslocamentoX > 0 ? direita : esquerda;
+		if (segurando && !colocando) atualizarPosicaoObjeto();
+	}
+
+	public void renderNado(Graphics g, int tempo, boolean mergulhando) {
+		BufferedImage pose = puloSprites[tempo / 9 % 2];
+		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
+		try {
+			int sentido = direcaoAtual == esquerda ? -1 : 1;
+			double oscilacao = mergulhando ? 0 : Math.sin(tempo / 8.0);
+			desenho.translate(Game.getJogadorVisualX(this) + 16, Game.getJogadorVisualY(this) + 34 + oscilacao);
+			desenho.rotate(sentido * (mergulhando ? 1.05 : 0.55));
+			desenho.scale(sentido, 1);
+			graficos.SpritePixel.desenhar(desenho, pose, -16, -30, 32, 64, null);
+		} finally {
+			desenho.dispose();
+		}
+	}
+
 	// UPDATE MAPA
 	public void tickTopDown() {
 // NÃO CONSERVA O ESTADO DE ESCALADA AO TROCAR DE CENÁRIO.

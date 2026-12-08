@@ -9,6 +9,8 @@ public class SceneManager {
 	private Scene currentScene;
 	private WorldMap worldMap;
 	private Pier pier;
+	private final java.util.EnumMap<PontoDesembarque, CaisDeDesembarque> cais =
+			new java.util.EnumMap<>(PontoDesembarque.class);
 	private final CasaFarol casaFarol;
 	private final Floresta floresta;
 	private final SobAPonte sobAPonte;
@@ -53,6 +55,8 @@ public class SceneManager {
 		// CRIA OS CENARIOS
 		worldMap = new WorldMap(player, hotbar);
 		pier = new Pier(player, hotbar);
+		for (var ponto : PontoDesembarque.values())
+			cais.put(ponto, new CaisDeDesembarque(player, hotbar, ponto, pier));
 		casaFarol = new CasaFarol(player, hotbar, pier);
 		floresta = new Floresta(player, hotbar);
 		sobAPonte = new SobAPonte(player, hotbar);
@@ -409,6 +413,8 @@ public class SceneManager {
 				}
 				player.iniciarIdleAoEntrar();
 				if (currentScene instanceof Subsolo subsolo) subsolo.iniciarEscaladaNaEntrada(player);
+				if (modoEntrada == ModoEntrada.CHAO && currentScene instanceof PoraoDoBarco porao)
+					porao.iniciarEscaladaNaEntrada(player);
 
 				// RESOLVE O APOIO ANTES DE MOSTRAR O NOVO CENÁRIO.
 				if (!(currentScene instanceof WorldMap)) {
@@ -466,6 +472,8 @@ public class SceneManager {
 	}
 
 	// ACESSO DO WORLDMAP
+	CaisDeDesembarque getCais(PontoDesembarque ponto) { return cais.get(ponto); }
+
 	public WorldMap getWorldMap() {
 
 		return worldMap;

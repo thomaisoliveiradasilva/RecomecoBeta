@@ -134,12 +134,14 @@ public abstract class SceneRecursos extends Scene {
 
     void posicionarNaBordaDireita() {
         Rectangle corpo = player.getCorpoParaParede();
-        int deslocamento = getLarguraCenario() - 10 - (int) corpo.getMaxX();
+        int deslocamento = limiteChegadaPelaDireita() - 10 - (int) corpo.getMaxX();
         int centro = (int) player.getHitbox().getCenterX() + deslocamento;
         int piso = plataformas.get(0).alturaEm(centro);
         CenarioDoAbrigo.posicionarNaEntrada(player, centro, piso);
         player.direcaoAtual = player.esquerda;
     }
+
+    protected int limiteChegadaPelaDireita() { return getLarguraCenario(); }
 
     public Point[] planejarChegadaCarrocas(List<Carroca> fila) {
         return planejarChegadaCarrocas(fila, false);
@@ -180,7 +182,7 @@ public abstract class SceneRecursos extends Scene {
         }
 
         if (pelaDireita) {
-            int deslocamento = getLarguraCenario() - 48 - limiteFila;
+            int deslocamento = limiteChegadaPelaDireita() - 48 - limiteFila;
             if (esquerda + deslocamento < 0) return null;
             for (Point posicao : posicoes) posicao.translate(deslocamento, 0);
         }
@@ -328,7 +330,7 @@ public abstract class SceneRecursos extends Scene {
 
 		// Move o barco e transporta quem estava apoiado nele.
 		for (Objeto obj : objetos) {
-			if (obj instanceof objetos.Barco barco) {
+			if (obj instanceof objetos.Barco barco && barco.getPontoAtracado() == null) {
 				barco.atualizarFlutuacao(player);
 			}
 		}
@@ -340,7 +342,7 @@ public abstract class SceneRecursos extends Scene {
 		double yAntesDoMovimento = player.getYPreciso();
 
 
-		player.tick();
+		atualizarMovimentoDoJogador();
 		colocarLampiaoSolicitado(player);
 		for (EfeitoImpacto efeito : efeitosImpacto)
 			efeito.tick();
@@ -374,7 +376,7 @@ public abstract class SceneRecursos extends Scene {
 		java.awt.Rectangle corpoAntes = player.getHitbox();
 		double pesAntes = player.y + (corpoAntes.y - player.getY()) + corpoAntes.height;
 
-		Gravity.apply(player);
+		aplicarGravidadeAoJogador();
 		colidirJogadorComTelhados(player, corpoAntesDoMovimento, yAntesDoMovimento);
 
 		for (entidades.Entity entidade : getEntidadesConstrucao()) {
@@ -430,7 +432,7 @@ public abstract class SceneRecursos extends Scene {
 		}
 
 		for (Objeto obj : objetos) {
-			if (obj instanceof objetos.Barco barco) {
+			if (obj instanceof objetos.Barco barco && barco.getPontoAtracado() == null) {
 				barco.colidir(player, corpoAntesDoMovimento, pesAntes);
 
 			}
@@ -483,6 +485,10 @@ public abstract class SceneRecursos extends Scene {
 	}
 
 	protected boolean permiteSaidaPelasBordas() { return true; }
+
+	protected void atualizarMovimentoDoJogador() { player.tick(); }
+
+	protected void aplicarGravidadeAoJogador() { Gravity.apply(player); }
 
 	protected boolean solicitarSaidaPelaBorda(boolean direita) {
 		return Game.sceneManager.changeScene(SceneType.WORLD_MAP);

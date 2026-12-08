@@ -33,13 +33,7 @@ public class WorldMap extends Scene {
 	private static final SceneType[] DESTINOS_ENTRADAS = { SceneType.PIER, SceneType.BEACHPEQUENA,
 			SceneType.BEACHCOQUEIRAL, SceneType.PONTADEPEDRA, SceneType.FOREST_BAMBU, SceneType.SOB_A_PONTE,
 			SceneType.FLORESTA };
-	private record Travessia(String nome, int x, int y, int destinoX, int destinoY) {}
-	private static final Travessia[] TRAVESSIAS = {
-			new Travessia("Travessia para a Ilha", 143, 228, 123, 343),
-			new Travessia("Travessia para o continente", 111, 338, 132, 225),
-			new Travessia("Travessia para a Ilha Distante", 403, 250, 1168, 331),
-			new Travessia("Travessia para o vilarejo", 1155, 329, 392, 249)
-	};
+	private static final PontoDesembarque[] CAIS = PontoDesembarque.values();
 	private static final RegiaoMapa[] REGIOES = RegiaoMapa.values();
 	private static final java.awt.Rectangle AREA_PONTE = new java.awt.Rectangle(168, 153, 12, 25);
 	private static final java.awt.Rectangle AREA_FLORESTA = new java.awt.Rectangle(205, 170, 30, 20);
@@ -138,35 +132,27 @@ public class WorldMap extends Scene {
 
 				new java.awt.Rectangle(entradaFlorestaX, entradaFlorestaY, entradaFlorestaWidth,
 						entradaFlorestaHeight), AREA_PONTE, AREA_FLORESTA };
-		var areas = java.util.Arrays.copyOf(existentes, existentes.length + REGIOES.length + TRAVESSIAS.length);
+		var areas = java.util.Arrays.copyOf(existentes, existentes.length + REGIOES.length + CAIS.length);
 		for (int i = 0; i < REGIOES.length; i++) areas[existentes.length + i] = REGIOES[i].entrada(margemDaArte);
-		for (int i = 0; i < TRAVESSIAS.length; i++) {
-			Travessia travessia = TRAVESSIAS[i];
-			areas[existentes.length + REGIOES.length + i] = new java.awt.Rectangle(
-					travessia.x - margemDaArte - 6, travessia.y - margemDaArte - 5, 13, 11);
-		}
+		for (int i = 0; i < CAIS.length; i++)
+			areas[existentes.length + REGIOES.length + i] = CAIS[i].entrada(margemDaArte);
 		return areas;
 	}
 
 	private String nomeDaEntrada(int entrada) {
 		if (entrada < NOMES_ENTRADAS.length) return NOMES_ENTRADAS[entrada];
 		int nova = entrada - NOMES_ENTRADAS.length;
-		return nova < REGIOES.length ? REGIOES[nova].nome : TRAVESSIAS[nova - REGIOES.length].nome;
+		return nova < REGIOES.length ? REGIOES[nova].nome : CAIS[nova - REGIOES.length].nomeCais();
 	}
 
 	private void ativarEntrada(int entrada) {
 		int nova = entrada - DESTINOS_ENTRADAS.length;
 		if (nova >= REGIOES.length) {
-			Travessia travessia = TRAVESSIAS[nova - REGIOES.length];
-			int x = travessia.destinoX - margemDaArte - player.mapaIdle[0].getWidth() / 2;
-			int y = travessia.destinoY - margemDaArte - player.mapaIdle[0].getHeight() + ALTURA_PES / 2;
-			player.restaurarPosicaoNoMapa(x, y);
-			player.cancelarAcao();
-			entradaEmAproximacao = -1;
-			caravana.reiniciarCaminho();
-			camera = new CameraTopDown(mapa.getWidth(), mapa.getHeight());
-			camera.tick(player);
-			avisoViagem = "";
+			if (temCarrocasViagem()) {
+				avisarViagem("Deixe a caravana antes de entrar no píer.");
+			} else {
+				Game.sceneManager.getCais(CAIS[nova - REGIOES.length]).entrarDaTerra(player);
+			}
 			return;
 		}
 		ultimaPosicaoX = player.getXPreciso();
@@ -233,6 +219,13 @@ public class WorldMap extends Scene {
 		camera = new CameraTopDown(mapa.getWidth(), mapa.getHeight());
 		camera.tick(player);
 
+	}
+
+	boolean sairDoCais(PontoDesembarque ponto) {
+		if (!Game.sceneManager.changeScene(SceneType.WORLD_MAP)) return false;
+		ultimaPosicaoX = ponto.terraX - margemDaArte - player.mapaIdle[0].getWidth() / 2;
+		ultimaPosicaoY = ponto.terraY - margemDaArte - player.mapaIdle[0].getHeight() + ALTURA_PES / 2;
+		return true;
 	}
 
 	void prepararRetornoDaFloresta(boolean direita) {
@@ -488,7 +481,7 @@ public class WorldMap extends Scene {
 			mundo.dispose();
 		}
 
-		Game.cicloDiaNoite.renderEscuridao(g, getCentroPlayerNaTela(player));
+		Game.cicloDiaNoite.renderEscuridao(g, getCentroPlayerNaTela(player), this, player);
 
 		renderColisoes(g);
 		renderNomeEntrada(g);
@@ -511,15 +504,17 @@ public class WorldMap extends Scene {
 	}
 
 	private void desenharNovosPontos(Graphics g) {
-		for (int i = DESTINOS_ENTRADAS.length; i < areasEntradas.length; i++) {
+		for (int i = DESTINOS_ENTRADAS.length; i < DESTINOS_ENTRADAS.length + REGIOES.length; i++) {
 			var area = areasEntradas[i];
 			int x = (int) area.getCenterX();
 			int y = (int) area.getCenterY();
 			g.setColor(new Color(0x282633));
 			g.fillPolygon(new int[] {x, x + 3, x, x - 3}, new int[] {y - 3, y, y + 3, y}, 4);
-			g.setColor(new Color(i < DESTINOS_ENTRADAS.length + REGIOES.length ? 0xffdf96 : 0x8be3ee));
+			g.setColor(new Color(0xffdf96));
 			g.fillRect(x - 1, y - 1, 3, 3);
 		}
+		for (var ponto : CAIS)
+			PontoDesembarque.desenharMarcador(g, ponto.terraX - margemDaArte, ponto.terraY - margemDaArte);
 	}
 
 	private void renderColisoes(Graphics g) {

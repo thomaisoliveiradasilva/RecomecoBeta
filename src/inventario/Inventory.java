@@ -1,11 +1,17 @@
 package inventario;
 
 import items.TipoItem;
+import objetos.Barco;
 
 // O INVENTARIO DO JOGO
 public class Inventory {
 
 	private static final String CHAVE_LIVRO_ESTUDO = "inventario.livroEstudo";
+	private static final String CHAVE_LAMPIOES_PENDENTES = "inventario.lampioesPendentes";
+	private static final String CHAVE_PECAS_MOTOR_PENDENTES = "inventario.pecasMotorPendentes";
+	private static final int KIT_MOTOR_COMPLETO = (1 << Barco.PECAS_MOTOR.size()) - 1;
+	private int lampioesPendentes;
+	private int pecasMotorPendentes = KIT_MOTOR_COMPLETO;
 	private ItemStack livroEstudo;
 	private ItemStack livroEstudoPortatil;
 
@@ -55,6 +61,7 @@ public class Inventory {
 		mochila.setItem(12,  new ItemStack(TipoItem.BAMBU,999));
 		mochila.setItem(15,  new ItemStack(TipoItem.PEDRA, 999));
 		mochila.setItem(16,  new ItemStack(TipoItem.CARVAO, 999));
+		entregarPecasMotorNaMochila();
 		
 		// FERRAMENTAS
 		lateral.setItem(0, new ItemStack(TipoItem.MACHADO,1));
@@ -136,14 +143,12 @@ public class Inventory {
 	static int precoDeCompraNaLoja(TipoItem tipo) {
 		if (tipo.getNivelLivroMarceneiro() > 0) return tipo.getPrecoCompraLivro();
 		return switch (tipo) {
-			case PEDRA, MADEIRA_FINA -> 2;
-			case CARVAO, MADEIRA -> 4;
-			case TOCHA -> 6;
-			case ESCADA -> 10;
-			case BALDE_MADEIRA -> 12;
 			case BARRA_COBRE -> 14;
 			case BARRA_FERRO -> 18;
 			case BALDE_METAL -> 32;
+			case ENGRENAGEM_PRINCIPAL -> 48;
+			case CORREIA_DE_COMANDO -> 20;
+			case FILTRO_DE_OLEO -> 26;
 			default -> 0;
 		};
 	}
@@ -403,6 +408,8 @@ public class Inventory {
 		economia.salvar(dados);
 		dados.logico("inventario.progressoPorLivro", true);
 		dados.item(CHAVE_LIVRO_ESTUDO, livroEstudo);
+		if (lampioesPendentes > 0) dados.inteiro(CHAVE_LAMPIOES_PENDENTES, lampioesPendentes);
+		dados.inteiro(CHAVE_PECAS_MOTOR_PENDENTES, pecasMotorPendentes);
         dados.logico("inventario.pederneiraDisponivel", pederneiraDisponivel);
 	    int totalMochila = BackpackGrid.COLUNAS * BackpackGrid.LINHAS;
 
@@ -435,6 +442,13 @@ public class Inventory {
 
 	    ItemStack[] mochilaSalva = new ItemStack[totalMochila];
 	    ItemStack[] lateralSalva = new ItemStack[lateral.TOTAL_SLOT];
+	    int lampioesDoSave = dados.contem(CHAVE_LAMPIOES_PENDENTES)
+	            ? dados.intervalo(CHAVE_LAMPIOES_PENDENTES, 0, lateral.TOTAL_SLOT * TipoItem.LAMPIAO.getLimitePilha())
+	            : 0;
+	    int pecasPendentesDoSave = dados.contem(CHAVE_PECAS_MOTOR_PENDENTES)
+	            ? dados.intervalo(CHAVE_PECAS_MOTOR_PENDENTES, 0, KIT_MOTOR_COMPLETO) : KIT_MOTOR_COMPLETO;
+	    int equipamentoAntigo = dados.inteiro("inventario.equipamentoSelecionado");
+	    boolean selecionavaLampiao = false;
 	    ItemStack[] hotbarSalva = new ItemStack[Hotbar.TOTAL_SLOTS];
 	    ItemStack livroSalvo = dados.contem(CHAVE_LIVRO_ESTUDO + ".tipo") ? dados.item(CHAVE_LIVRO_ESTUDO) : null;
 	    if (livroSalvo != null && livroSalvo.getTipo().getNivelLivroMarceneiro() == 0)
@@ -446,7 +460,13 @@ public class Inventory {
 	    }
 
 	    for (int i = 0; i < lateralSalva.length; i++) {
-	        lateralSalva[i] = dados.item("inventario.lateral." + i);
+	        ItemStack item = dados.item("inventario.lateral." + i);
+	        if (item != null && item.getTipo() == TipoItem.LAMPIAO) {
+	            lampioesDoSave += item.getQuantidade();
+	            selecionavaLampiao |= i == equipamentoAntigo;
+	            continue;
+	        }
+	        lateralSalva[i] = item;
 
 	        if (!lateral.aceita(lateralSalva[i])) {
 	            throw new IllegalArgumentException(
@@ -464,8 +484,7 @@ public class Inventory {
 	    }
 
 	    int slot = dados.inteiro("inventario.slotSelecionado");
-	    int equipamento =
-	            dados.inteiro("inventario.equipamentoSelecionado");
+	    int equipamento = equipamentoAntigo;
 
 	    if (slot < 0 || slot >= Hotbar.TOTAL_SLOTS
 	            || equipamento < 0 || equipamento >= lateral.TOTAL_SLOT) {
@@ -512,7 +531,31 @@ public class Inventory {
             for (int i = 0; i < totalMochila; i++) if (mochila.getItem(i) != null) volumes.add(mochila.getItem(i));
             experiencia.migrarProgressoLivros(volumes);
         }
+        if (selecionavaLampiao) {
+            for (int i = 0; i < lateral.TOTAL_SLOT; i++) {
+                if (lateral.getItem(i) != null) {
+                    equipamento = i;
+                    break;
+                }
+            }
+        }
         hotbar.restaurarSelecao(slot, equipamento);
+        lampioesPendentes = lampioesDoSave;
+        pecasMotorPendentes = pecasPendentesDoSave;
+        entregarItensPendentes();
+	}
+
+	public synchronized void entregarItensPendentes() {
+		if (pecasMotorPendentes != 0) entregarPecasMotorNaMochila();
+		while (lampioesPendentes > 0 && hotbar.receberColeta(TipoItem.LAMPIAO)) lampioesPendentes--;
+	}
+
+	private void entregarPecasMotorNaMochila() {
+		for (int i = 0; i < Barco.PECAS_MOTOR.size(); i++) {
+			int peca = 1 << i;
+			if ((pecasMotorPendentes & peca) != 0 && mochila.adicionar(Barco.PECAS_MOTOR.get(i)))
+				pecasMotorPendentes &= ~peca;
+		}
 	}
 	
 }

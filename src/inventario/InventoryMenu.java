@@ -2121,7 +2121,8 @@ public class InventoryMenu {
 		} finally {
 			texto.dispose();
 		}
-		desenharCursor(g);
+		Rectangle aba = getRetanguloAba(inventory.getCursor().getCategoria());
+		graficos.SeletorAnimado.desenhar(g, aba);
 	}
 
 	private void renderCatalogo(Graphics g) {

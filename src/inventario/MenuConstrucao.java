@@ -125,6 +125,9 @@ public final class MenuConstrucao {
 			case TOCHA_ARTESANAL -> TipoItem.TOCHA;
 			case ESCADA_ARTESANAL -> TipoItem.ESCADA;
 			case ConstructionGrid.SLOT_MOTOR_SERRA -> TipoItem.MOTOR_SERRA;
+			case ConstructionGrid.SLOT_ENGRENAGEM -> TipoItem.ENGRENAGEM_PRINCIPAL;
+			case ConstructionGrid.SLOT_CORREIA -> TipoItem.CORREIA_DE_COMANDO;
+			case ConstructionGrid.SLOT_FILTRO -> TipoItem.FILTRO_DE_OLEO;
 			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> TipoItem.MOTOR_SERRA_REFORCADO;
 			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> TipoItem.MOTOR_SERRA_INDUSTRIAL;
 			case ConstructionGrid.SLOT_LAMPIAO -> TipoItem.LAMPIAO;
@@ -140,6 +143,9 @@ public final class MenuConstrucao {
 		aviso = switch (indiceReceita) {
 			case ESCADA_ARTESANAL -> "Precisa de " + Escada.MATERIAL_NECESSARIO + " gravetos e espaço no inventário.";
 			case ConstructionGrid.SLOT_MOTOR_SERRA -> "Precisa de 1 lingote de ferro, 1 de cobre e espaço.";
+			case ConstructionGrid.SLOT_ENGRENAGEM -> "Precisa de 2 lingotes de ferro e espaço.";
+			case ConstructionGrid.SLOT_CORREIA -> "Precisa de 2 bambus, 1 serragem e espaço.";
+			case ConstructionGrid.SLOT_FILTRO -> "Precisa de 1 lingote de cobre, 1 carvão e espaço.";
 			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> "Precisa de 2 lingotes de ferro, 2 de cobre e espaço.";
 			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> "Precisa de 4 lingotes de ferro, 3 de cobre e espaço.";
 			case ConstructionGrid.SLOT_LAMPIAO -> "Precisa de 4 gravetos, 2 minérios de cobre e espaço.";

@@ -85,6 +85,7 @@ public class Audio {
 	// TOQUE CURTO A CADA MOVIMENTO DE SUBIDA.
 	private static final EfeitoSonoro SUBINDO_ESCADA = new EfeitoSonoro("/audios/efeitos/sudindo-escada.wav", 120);
 	private static final EfeitoSonoro SENTAR_CADEIRA = new EfeitoSonoro("/audios/efeitos/tronconochao.wav");
+	private static final EfeitoSonoro MANOBRA_BARCO = new EfeitoSonoro("/audios/efeitos/boutsompartida.wav", 2900, 1f, 328, 1);
 	private static final EfeitoSonoro SERROTE_SERRANDO = new EfeitoSonoro("/audios/efeitos/serrote (1).wav");
 	private static final EfeitoSonoro FOGO_FORNALHA = new EfeitoSonoro("/audios/efeitos/FornalhaFogo.wav");
 	private static final EfeitoSonoro PEDERNEIRA = new EfeitoSonoro("/audios/efeitos/pedraBatendo.wav");
@@ -211,6 +212,14 @@ public class Audio {
 		SENTAR_CADEIRA.tocar();
 	}
 
+	public static void tocarManobraBarco() {
+		MANOBRA_BARCO.tocar();
+	}
+
+	public static void pararSomManobraBarco() {
+		MANOBRA_BARCO.parar();
+	}
+
 	public static synchronized void atualizarSomSerrote(boolean serrando) {
 		SERROTE_SERRANDO.atualizarLoop(serrando && !pausado);
 	}
@@ -291,6 +300,7 @@ public class Audio {
 		JUMP.definirPausado(pausar);
 		SERRACIRCULAR.definirPausado(pausar);
 		SUBINDO_ESCADA.definirPausado(pausar);
+		MANOBRA_BARCO.definirPausado(pausar);
 
 	}
 
@@ -391,6 +401,7 @@ public class Audio {
 		ANDANDO_NA_MADEIRA.fechar();
 		SUBINDO_ESCADA.fechar();
 		SENTAR_CADEIRA.fechar();
+		MANOBRA_BARCO.fechar();
 		SERROTE_SERRANDO.fechar();
 		FOGO_FORNALHA.fechar();
 		CHUVA.fechar();
