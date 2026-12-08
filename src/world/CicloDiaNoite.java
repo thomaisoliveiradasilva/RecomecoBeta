@@ -29,7 +29,7 @@ public class CicloDiaNoite {
 	private final BufferedImage camadaEscura = new BufferedImage(Game.CANVASWIDTH, Game.CANVASHEIGHT, BufferedImage.TYPE_INT_ARGB);
 	private final BufferedImage camadaChuva = new BufferedImage(Game.CANVASWIDTH, Game.CANVASHEIGHT, BufferedImage.TYPE_INT_ARGB);
 
-	public static final int TICKS_POR_DIA = 15 * 60 * engine.GameLoop.FREQUENCIA;
+	public static final int TICKS_POR_DIA = 30 * 60 * engine.GameLoop.FREQUENCIA;
 	public static final int SEGUNDOS_FIM_CHUVA = 8;
 	private static final int TICKS_FIM_CHUVA = SEGUNDOS_FIM_CHUVA * engine.GameLoop.FREQUENCIA;
 	public static final int MARGEM_RELOGIO = 6;
