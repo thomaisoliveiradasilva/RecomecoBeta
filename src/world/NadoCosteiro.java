@@ -57,7 +57,16 @@ final class NadoCosteiro {
 
     void ajustarProfundidade(Player jogador, int pesNaSuperficie, int fundo) {
         Rectangle corpo = jogador.getHitbox();
-        limiteMergulho = Math.clamp(fundo - pesNaSuperficie, 0, PROFUNDIDADE_MERGULHO);
+        int offsetPes = (int) corpo.getMaxY() - jogador.getY();
+        if (fundo < pesNaSuperficie) {
+            // Na margem, o próximo passo deve partir já apoiado na rampa.
+            jogador.setY(fundo - offsetPes);
+            jogador.vy = 0;
+            jogador.confirmarApoioPulo();
+            sair();
+            return;
+        }
+        limiteMergulho = Math.min(fundo - pesNaSuperficie, PROFUNDIDADE_MERGULHO);
         if (jogador.up && profundidade > 0) {
             profundidade = Math.max(0, profundidade - VELOCIDADE_SUBIDA);
         } else if (descendo) {
@@ -65,8 +74,7 @@ final class NadoCosteiro {
         }
         profundidade = Math.min(profundidade, limiteMergulho);
         if (profundidade >= limiteMergulho) descendo = false;
-        int offsetPes = (int) corpo.getMaxY() - jogador.getY();
-        double destino = Math.min(fundo, pesNaSuperficie + profundidade) - offsetPes;
+        double destino = pesNaSuperficie + profundidade - offsetPes;
         jogador.vy = destino - jogador.getYPreciso();
         jogador.y = destino;
     }
