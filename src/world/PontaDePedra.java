@@ -66,6 +66,8 @@ public class PontaDePedra extends SceneRecursos {
 		renovarPedras();
 	}
 
+	@Override public double getZoom() { return 1; }
+
 	@Override protected int getLimiteInferiorVisivel() { return 558; }
 
 	@Override
