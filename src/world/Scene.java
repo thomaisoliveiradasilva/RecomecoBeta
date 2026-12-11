@@ -3215,9 +3215,9 @@ public abstract class Scene {
 
 		int alturaPes = corpo.y + corpo.height;
 
-		// Um pixel acima dos pés, sem alcançar o baú de baixo.
+		// Inclui o contato com a tampa quando o jogador está apoiado nela.
 		// Um pixel extra nas laterais permite contato pela borda.
-		Rectangle contatoPes = new Rectangle(corpo.x - 1, alturaPes - 1, corpo.width + 2, 1);
+		Rectangle contatoPes = new Rectangle(corpo.x - 1, alturaPes - 1, corpo.width + 2, 2);
 
 		construcao.Bau escolhido = null;
 		double menorDistancia = Double.MAX_VALUE;

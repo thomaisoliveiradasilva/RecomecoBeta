@@ -1257,6 +1257,15 @@ public class Keyboard implements KeyListener, FocusListener {
 				return;
 			}
 
+			if (Game.sceneManager.getCurrentScene().abrirBauEmContato(player, inventoryMenu)) {
+				pararColetaContinua();
+				pararDescarteContinuo();
+				repeticaoItemParar();
+				pararComandosDoPlayer();
+				player.iniciarIdleAoEntrar();
+				return;
+			}
+
 			// Abre a fornalha antes de descartar o combustível selecionado.
 			if (inventoryMenu.getHotbar().getIndice() != 0 && inventoryMenu.getHotbar().getItemSelecionado() != null) {
 				Scene cena = Game.sceneManager.getCurrentScene();
@@ -1352,16 +1361,6 @@ public class Keyboard implements KeyListener, FocusListener {
 				cenaEmDescarte.setDescarteContinuo(true);
 				return;
 			}
-		}
-
-		// J ABRE O BAÚ EM CONTATO ANTES DE COLETAR ITENS OU INTERAGIR COM OBJETOS.
-		if (tecla == KeyEvent.VK_J && novoPressionamentoJ && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
-				&& Game.sceneManager.getCurrentScene().abrirBauEmContato(player, inventoryMenu)) {
-
-			repeticaoItemParar();
-			pararComandosDoPlayer();
-			player.iniciarIdleAoEntrar();
-			return;
 		}
 
 		// J ENTRA OU SAI PELA PORTA.
