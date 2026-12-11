@@ -25,6 +25,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
 
     private final RegiaoMapa regiao;
     private final RioLateral rio;
+    @Override NadoCosteiro nadoParaSave() { return rio == null ? null : rio.nadoParaSave(); }
     private final List<Rectangle> patamares = new ArrayList<>();
     private final BufferedImage arte;
     private final Color ceu;

@@ -3784,6 +3784,33 @@ public abstract class Scene {
 
 	}
 
+	void salvarEstadoLocal(save.DadosSave dados) {
+		var nado = nadoParaSave();
+		if (nado != null && nado.ativo()) dados.decimal("jogador.profundidade", nado.profundidade());
+	}
+
+	void restaurarEstadoLocal(save.DadosSave dados) {
+		var nado = nadoParaSave();
+		if (nado != null && dados.contem("jogador.profundidade"))
+			nado.restaurarProfundidade(dados.decimal("jogador.profundidade"));
+	}
+
+	NadoCosteiro nadoParaSave() { return null; }
+
+	void registrarInterioresSave(String id, java.util.Map<String, Scene> cenas) {
+		for (int i = 0; i < casas.size(); i++)
+			registrarInteriorSave(id + ".casas." + i + ".interior", casas.get(i).getInteriorExistente(), cenas);
+		for (int i = 0; i < portasInteriores.size(); i++)
+			registrarInteriorSave(id + ".portasInteriores." + i + ".interior",
+					portasInteriores.get(i).getInteriorExistente(), cenas);
+	}
+
+	static void registrarInteriorSave(String id, Scene interior, java.util.Map<String, Scene> cenas) {
+		if (interior == null) return;
+		cenas.put(id, interior);
+		interior.registrarInterioresSave(id, cenas);
+	}
+
 	public Hotbar getHotbarSave() {
 		return hotbar;
 	}

@@ -330,10 +330,15 @@ public class Barco extends Objeto {
 		return entrarNaCabine(jogador, hotbar, pierPrincipal);
 	}
 
+	public BarcoInterior interiorExistente() { return interior; }
+
+	public BarcoInterior getInterior(Player jogador, inventario.Hotbar hotbar, Scene exterior) {
+		if (interior == null) interior = new BarcoInterior(jogador, hotbar, exterior, this);
+		return interior;
+	}
+
 	private boolean entrarNaCabine(Player jogador, inventario.Hotbar hotbar, Scene exterior) {
-		if (interior == null) {
-			interior = new BarcoInterior(jogador, hotbar, exterior, this);
-		}
+		getInterior(jogador, hotbar, exterior);
 
 		return Game.sceneManager.irPara(interior, interior.getEntradaX(), interior.getEntradaY());
 	}

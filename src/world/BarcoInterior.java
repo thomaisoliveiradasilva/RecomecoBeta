@@ -163,6 +163,31 @@ public class BarcoInterior extends Scene {
 		return CenarioDoAbrigo.viajar(player, this, ALCAPAO_X + Barco.escala(25), PISO_Y, false);
 	}
 
+	void registrarCenasSave(java.util.Map<String, Scene> cenas) {
+		cenas.put("barco.cabine", this);
+		cenas.put("barco.porao", porao);
+		cenas.put("barco.maquinas", porao.maquinasParaSave());
+		cenas.put("barco.salaSubmarino", porao.salaSubmarinoParaSave());
+		if (navegacao != null) {
+			cenas.put("barco.navegacao", navegacao);
+			cenas.put("barco.conves", navegacao.convesParaSave());
+		}
+		if (convesParaMergulhoCosteiro != null) cenas.put("barco.convesCosteiro", convesParaMergulhoCosteiro);
+	}
+
+	void salvarNavegacao(save.DadosSave d) {
+		if (navegacao != null) navegacao.salvarPosicaoDoBarco(d);
+	}
+
+	void prepararCenasSave(save.DadosSave d, String local, WorldMap mapa) {
+		if (local.equals("barco.convesCosteiro"))
+			convesParaMergulhoCosteiro = new ConvesNoMar(jogador, getHotbarSave(), this, barco);
+		if (d.contem("barco.mar.x")) {
+			navegacao = new NavegacaoBarco(jogador, getHotbarSave(), this, (Pier) exterior, barco, mapa);
+			navegacao.restaurarPosicaoDoBarco(d);
+		}
+	}
+
 	public int getEntradaX() {
 		Rectangle corpo = jogador.getHitbox();
 

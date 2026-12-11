@@ -27,6 +27,9 @@ final class PoraoDoBarco extends CenarioDoAbrigo {
     private final SalaDeMaquinas salaDeMaquinas;
     private final SalaDoSubmarino salaDoSubmarino;
 
+    Scene maquinasParaSave() { return salaDeMaquinas; }
+    Scene salaSubmarinoParaSave() { return salaDoSubmarino; }
+
     PoraoDoBarco(Player jogador, Hotbar hotbar, BarcoInterior cabine, Barco barco) {
         super(jogador, hotbar, LARGURA, PISO);
         this.cabine = cabine;

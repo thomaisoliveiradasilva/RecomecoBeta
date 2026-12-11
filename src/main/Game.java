@@ -808,6 +808,7 @@ public class Game extends Canvas {
 			if (!estudoMesa.estaAtivo() || estudoMesa.estaNaAbaInventario())
 				desenharCamada(inventoryMenu::render);
 			desenharCamada(avisoColeta::render);
+			desenharCamada(inventoryMenu::renderAvisoSave);
 			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo()
 					&& !inventoryMenu.getHotbar().seletorEquipamentosAberto()
 					&& !construtor.estaPosicionando() && !editorBau.estaAtivo()) {

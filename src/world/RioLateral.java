@@ -23,6 +23,7 @@ final class RioLateral {
     final PlataformaInclinada leito;
     final PlataformaAtravessavel tablado;
     private final NadoCosteiro nado = new NadoCosteiro();
+    NadoCosteiro nadoParaSave() { return nado; }
     private double jangadaX;
     private double impulso;
     private int remo;

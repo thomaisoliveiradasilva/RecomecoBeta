@@ -38,6 +38,7 @@ public class PontaDePedra extends SceneRecursos {
 	private final PlataformaInclinada solo = new PlataformaInclinada(RELEVO);
 	private final CostaPontaDePedra costa;
 	private final NadoCosteiro nado = new NadoCosteiro();
+	@Override NadoCosteiro nadoParaSave() { return nado; }
 	private int tempoAgua;
 
 	private static Point[] relevoEspelhado() {

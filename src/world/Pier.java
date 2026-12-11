@@ -46,6 +46,7 @@ public class Pier extends SceneRecursos {
 	private final PlataformaInclinada fundoDoMar = new PlataformaInclinada(RELEVO);
 	private final BufferedImage terrenoSubmerso;
 	private final NadoCosteiro nado = new NadoCosteiro();
+	@Override NadoCosteiro nadoParaSave() { return nado; }
 	private static final int FAROL_Y = PISO_PONTE - ALTURA_FAROL;
 
 	private boolean pertoDoAcesso(Player jogador, int acesso) {

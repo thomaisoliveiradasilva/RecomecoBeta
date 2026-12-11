@@ -58,6 +58,11 @@ final class NadoCosteiro {
     boolean submerso() { return submerso; }
     double profundidade() { return profundidade; }
 
+    void restaurarProfundidade(double valor) {
+        profundidade = Math.clamp(valor, 0, OceanoProfundo.MAXIMO);
+        ativo = true;
+    }
+
     boolean mergulhando() { return descendo || profundidade > 0; }
 
     boolean saltandoNaSuperficie() { return velocidadeSaltoNaAgua != 0 || alturaSaltoNaAgua > 0; }

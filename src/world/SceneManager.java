@@ -82,6 +82,7 @@ public class SceneManager {
 
 		cenas.put("mapa", worldMap);
 		cenas.put("pier", pier);
+		cais.forEach((ponto, cena) -> cenas.put("cais_" + ponto.name(), cena));
 		cenas.put("casaFarol", casaFarol);
 		cenas.put("subidaFarol", casaFarol.getSubida());
 		cenas.put("topoFarol", casaFarol.getSubida().getTopo());
@@ -519,6 +520,78 @@ public class SceneManager {
 
 	}
 
+	private java.util.Map<String, Scene> locaisParaSave() {
+		var locais = cenasParaSave();
+		for (var entrada : java.util.List.copyOf(locais.entrySet()))
+			entrada.getValue().registrarInterioresSave(entrada.getKey(), locais);
+		if (pier.barco != null && pier.barco.interiorExistente() != null)
+			pier.barco.interiorExistente().registrarCenasSave(locais);
+		return locais;
+	}
+
+	public void salvarLocal(save.DadosSave dados) {
+		String id = locaisParaSave().entrySet().stream()
+				.filter(entrada -> entrada.getValue() == currentScene)
+				.map(java.util.Map.Entry::getKey).findFirst()
+				.orElseThrow(() -> new IllegalStateException("Cenário atual indisponível para salvar."));
+		dados.texto("jogador.cena", id);
+		dados.inteiro("jogador.direcaoLateral", player.direcaoAtual);
+		if (pier.barco != null && pier.barco.interiorExistente() != null)
+			pier.barco.interiorExistente().salvarNavegacao(dados);
+		currentScene.salvarEstadoLocal(dados);
+	}
+
+	public void validarLocal(save.DadosSave dados) {
+		String id = dados.contem("jogador.cena") ? dados.texto("jogador.cena") : "mapa";
+		int x = dados.inteiro("jogador.x"), y = dados.inteiro("jogador.y");
+		if (id.equals("mapa")) {
+			if (!worldMap.posicaoSaveValida(x, y)) throw new IllegalArgumentException("Posição fora do mapa.");
+			return;
+		}
+		Scene fixa = cenasParaSave().get(id);
+		if (fixa != null && (x < -32 || x > fixa.getLarguraCenario() + 32))
+			throw new IllegalArgumentException("Posição fora do cenário.");
+		if (fixa == null && !cenaDinamicaValida(dados, id))
+			throw new IllegalArgumentException("Cenário de save inválido.");
+		dados.intervalo("jogador.x", -128, 20000);
+		dados.intervalo("jogador.y", -2048, 6000);
+		dados.intervalo("jogador.direcaoLateral", player.esquerda, player.direita);
+		if (dados.contem("barco.mar.x")) NavegacaoBarco.validarPosicaoDoBarco(dados);
+		if (dados.contem("jogador.profundidade")) dados.decimal("jogador.profundidade");
+	}
+
+	private boolean cenaDinamicaValida(save.DadosSave dados, String id) {
+		return switch (id) {
+		case "barco.cabine", "barco.porao", "barco.maquinas", "barco.salaSubmarino", "barco.convesCosteiro" -> true;
+		case "barco.navegacao", "barco.conves" -> dados.contem("barco.mar.x");
+		default -> id.matches("[a-zA-Z0-9_]+(?:\\.(?:casas|portasInteriores)\\.[0-9]+\\.interior)+")
+				&& dados.contem("mundo.cenas." + id + ".baus.quantidade");
+		};
+	}
+
+	public void restaurarLocal(save.DadosSave dados) {
+		String id = dados.contem("jogador.cena") ? dados.texto("jogador.cena") : "mapa";
+		int x = dados.inteiro("jogador.x"), y = dados.inteiro("jogador.y");
+		if (id.equals("mapa")) {
+			currentScene = worldMap;
+			worldMap.restaurarPosicaoSave(x, y);
+			return;
+		}
+		if (id.startsWith("barco.")) {
+			if (pier.barco == null) throw new IllegalArgumentException("Barco ausente do save.");
+			pier.barco.getInterior(player, hotbar, pier).prepararCenasSave(dados, id, worldMap);
+		}
+		Scene cena = locaisParaSave().get(id);
+		if (cena == null) throw new IllegalArgumentException("Não foi possível restaurar o cenário " + id);
+		player.iniciarIdleAoEntrar();
+		player.setX(x);
+		player.setY(y);
+		player.vy = 0;
+		player.direcaoAtual = dados.inteiro("jogador.direcaoLateral");
+		cena.restaurarEstadoLocal(dados);
+		currentScene = cena;
+	}
+
 	// SALVA TODOS OS CENÁRIOS, MESMO OS QUE NÃO ESTÃO ABERTOS.
 	public void salvarMundo(save.DadosSave dados) {
 		cenasParaSave().forEach((id, cena) -> cena.salvarEstadoMundo(dados, "mundo.cenas." + id));
@@ -530,6 +603,7 @@ public class SceneManager {
 		java.util.List<Runnable> acoes = new java.util.ArrayList<>();
 		cenasParaSave().forEach((id, cena) -> {
 			String chave = "mundo.cenas." + id;
+			if (cena instanceof CaisDeDesembarque && !dados.contem(chave + ".baus.quantidade")) return;
 			// Inicializa cenas que ainda não existiam no save.
 			if (cena instanceof CenarioDoAbrigo && !dados.contem(chave + ".baus.quantidade")) {
 				save.DadosSave vazio = new save.DadosSave();

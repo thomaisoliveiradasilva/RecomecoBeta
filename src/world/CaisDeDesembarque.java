@@ -39,6 +39,7 @@ public final class CaisDeDesembarque extends CenarioDoAbrigo {
     private final PlataformaInclinada conves;
     private final OficinaNautica oficina;
     private final NadoCosteiro nado = new NadoCosteiro();
+    @Override NadoCosteiro nadoParaSave() { return nado; }
     private final int superficie;
     private int tempoAgua;
 

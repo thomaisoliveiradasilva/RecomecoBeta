@@ -453,6 +453,10 @@ public class Keyboard implements KeyListener, FocusListener {
 		int tecla = e.getKeyCode();
 
 		boolean novo = teclasTeclado.add(tecla);
+		if (tecla == KeyEvent.VK_F5 && Game.sceneManager != null && !Game.menuInicial.estaAberto()) {
+			if (novo) Game.saves.solicitarSalvar();
+			return;
+		}
 		if (!novo && inventoryMenu.estaComAmoladorAberto()) return;
 		if (ehDirecionalConstrucao(tecla)) atualizarBloqueioTransicao();
 

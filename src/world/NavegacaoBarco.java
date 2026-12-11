@@ -125,6 +125,50 @@ public final class NavegacaoBarco extends Scene {
         movimentoVisual.registrar(this, x, y);
     }
 
+    ConvesNoMar convesParaSave() { return conves; }
+
+    void salvarPosicaoDoBarco(save.DadosSave d) {
+        d.decimal("barco.mar.x", x);
+        d.decimal("barco.mar.y", y);
+        d.texto("barco.mar.rumo", rumo.name());
+        d.texto("barco.mar.etapa", etapa.name());
+        if (emManobra()) {
+            for (int i = 0; i < atracadouros.length; i++)
+                if (atracadouros[i] == localDaManobra) d.inteiro("barco.mar.cais", i);
+            d.decimal("barco.mar.deslocamento", deslocamentoManobra);
+            d.inteiro("barco.mar.tempo", tempo);
+        }
+    }
+
+    static void validarPosicaoDoBarco(save.DadosSave d) {
+        d.decimal("barco.mar.x");
+        d.decimal("barco.mar.y");
+        Rumo.valueOf(d.texto("barco.mar.rumo"));
+        Etapa salva = Etapa.valueOf(d.texto("barco.mar.etapa"));
+        if (salva == Etapa.SAIDA_MANUAL || salva == Etapa.APROXIMANDO || salva == Etapa.RE_MANUAL) {
+            d.intervalo("barco.mar.cais", 0, PontoDesembarque.values().length);
+            d.decimal("barco.mar.deslocamento");
+            d.intervalo("barco.mar.tempo", 0, Integer.MAX_VALUE);
+        }
+    }
+
+    void restaurarPosicaoDoBarco(save.DadosSave d) {
+        x = d.decimal("barco.mar.x");
+        y = d.decimal("barco.mar.y");
+        rumo = Rumo.valueOf(d.texto("barco.mar.rumo"));
+        Etapa salva = Etapa.valueOf(d.texto("barco.mar.etapa"));
+        iniciarMarAberto();
+        etapa = salva;
+        if (emManobra()) {
+            iniciarManobra(salva, atracadouros[d.intervalo("barco.mar.cais", 0, atracadouros.length - 1)]);
+            deslocamentoManobra = d.decimal("barco.mar.deslocamento");
+            tempo = d.intervalo("barco.mar.tempo", 0, Integer.MAX_VALUE);
+            atualizarCameraDaManobra();
+        } else {
+            conves.definirRegiao(regioesOceanicas.em(x, y));
+        }
+    }
+
     boolean explorando() { return etapa == Etapa.EXPLORANDO; }
 
     void retomar() {

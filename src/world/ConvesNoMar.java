@@ -39,6 +39,24 @@ public final class ConvesNoMar extends CenarioDoAbrigo {
     private int avisoResgate;
     private volatile boolean farolLigado;
 
+    @Override NadoCosteiro nadoParaSave() { return nado; }
+
+    @Override void salvarEstadoLocal(save.DadosSave dados) {
+        super.salvarEstadoLocal(dados);
+        dados.texto("conves.regiao", regiao.name());
+        if (equipamento != null) dados.texto("conves.equipamento", equipamento.name());
+        if (submarinoNaSuperficieX != null) dados.inteiro("conves.submarinoX", submarinoNaSuperficieX);
+        dados.logico("conves.farol", farolLigado);
+    }
+
+    @Override void restaurarEstadoLocal(save.DadosSave dados) {
+        super.restaurarEstadoLocal(dados);
+        regiao = OceanoProfundo.Regiao.valueOf(dados.texto("conves.regiao"));
+        if (dados.contem("conves.equipamento")) equipamento = TipoItem.valueOf(dados.texto("conves.equipamento"));
+        if (dados.contem("conves.submarinoX")) submarinoNaSuperficieX = dados.inteiro("conves.submarinoX");
+        farolLigado = dados.logico("conves.farol");
+    }
+
     void definirRegiao(OceanoProfundo.Regiao destino) {
         nado.sair(player, SUPERFICIE);
         regiao = destino;

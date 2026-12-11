@@ -6,7 +6,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 
 import inventario.Inventory;
 import main.Game;
-import world.WorldMap;
 
 public final class SaveManager {
 
@@ -21,18 +20,12 @@ public final class SaveManager {
 
 	// CHAMADO PELA THREAD DO JOGO, MESMO COM O INVENTÁRIO ABERTO.
 	public void processarSolicitacao() {
-		if (!salvarSolicitado.getAndSet(false)) {
-			return;
-		}
-
-		if (!(Game.sceneManager.getCurrentScene() instanceof WorldMap)) {
-
-			Game.inventoryMenuAtivo.mostrarMensagemSave("Volte ao mapa para salvar.");
+		if (Game.sceneManager.estaEmTransicao() || !salvarSolicitado.getAndSet(false)) {
 			return;
 		}
 
 		if (Game.inventoryMenuAtivo.temItemNoCursor()) {
-			Game.inventoryMenuAtivo.mostrarMensagemSave("Guarde o item do cursor antes de salvar.");
+			Game.inventoryMenuAtivo.mostrarResultadoSave("Guarde o item do cursor antes de salvar.");
 			return;
 		}
 
@@ -40,7 +33,7 @@ public final class SaveManager {
 		if (Game.player.segurando || Game.player.temTransporteTroncos() || Game.player.estaCarregandoEscada()
 				|| Game.player.estaPuxandoCarroca()) {
 
-			Game.inventoryMenuAtivo.mostrarMensagemSave("Guarde os objetos carregados antes de salvar.");
+			Game.inventoryMenuAtivo.mostrarResultadoSave("Guarde os objetos carregados antes de salvar.");
 			return;
 		}
 
@@ -62,21 +55,24 @@ public final class SaveManager {
 			Game.inventoryMenuAtivo.salvarPilhaEmEstudo(dados);
 
 			// PRESERVA O SLOT USADO ANTES DE ABRIR O INVENTÁRIO.
-			dados.inteiro("inventario.slotSelecionado", Game.inventoryMenuAtivo.getSlotAntesDoMenu());
+			dados.inteiro("inventario.slotSelecionado", Game.inventoryMenuAtivo.estaAberto()
+					? Game.inventoryMenuAtivo.getSlotAntesDoMenu()
+					: Game.inventoryMenuAtivo.getHotbar().getIndice());
 
 			// CAPTURA O MUNDO INTEIRO ANTES DE VALIDAR E GRAVAR.
 			Game.sceneManager.salvarMundo(dados);
+			Game.sceneManager.salvarLocal(dados);
 
 			validar(dados);
 
 			ArquivoSave.gravar(dados.copiarPropriedades());
 
 			// CONFIRMA SOMENTE DEPOIS DA GRAVAÇÃO.
-			Game.inventoryMenuAtivo.mostrarMensagemSave("Jogo salvo.");
+			Game.inventoryMenuAtivo.mostrarResultadoSave("Jogo salvo.");
 
 			audios.Audio.tocarConfirmar();
 		} catch (IOException | RuntimeException erro) {
-			Game.inventoryMenuAtivo.mostrarMensagemSave("Não foi possível salvar. Confira o console.");
+			Game.inventoryMenuAtivo.mostrarResultadoSave("Não foi possível salvar. Confira o console.");
 
 			erro.printStackTrace();
 		}
@@ -110,9 +106,6 @@ public final class SaveManager {
 			// TODOS OS DADOS JÁ FORAM VALIDADOS.
 			Game.inventoryMenuAtivo.getInventory().carregarDados(dados);
 
-			Game.sceneManager.getWorldMap().restaurarPosicaoSave(dados.inteiro("jogador.x"),
-					dados.inteiro("jogador.y"));
-
 			Game.player.direcaoAtualTop = dados.inteiro("jogador.direcao");
 			Game.player.setVida(dados.contem("jogador.vida") ? dados.inteiro("jogador.vida")
 					: entidades.Player.VIDA_MAXIMA);
@@ -125,6 +118,7 @@ public final class SaveManager {
 
 			// APLICA O MUNDO JÁ LIDO E VALIDADO.
 			restaurarMundo.run();
+			Game.sceneManager.restaurarLocal(dados);
 			return true;
 			
 		} catch (IOException | RuntimeException erro) {
@@ -167,14 +161,10 @@ public final class SaveManager {
 			throw new IllegalArgumentException("Formato de partida incompatível.");
 		}
 
-		int x = dados.inteiro("jogador.x");
-		int y = dados.inteiro("jogador.y");
 		int direcao = dados.inteiro("jogador.direcao");
 		if (dados.contem("jogador.vida")) dados.intervalo("jogador.vida", 0, entidades.Player.VIDA_MAXIMA);
 
-		if (!Game.sceneManager.getWorldMap().posicaoSaveValida(x, y)) {
-			throw new IllegalArgumentException("Posição fora do mapa.");
-		}
+		Game.sceneManager.validarLocal(dados);
 
 		if (direcao < Game.player.topIdle || direcao > Game.player.topRight) {
 			throw new IllegalArgumentException("Direção inválida.");

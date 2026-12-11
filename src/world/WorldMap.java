@@ -506,6 +506,8 @@ public class WorldMap extends Scene {
 
 		save.ObjetosSave.salvarLista(dados, chave + ".caravana", caravana.getCarrocas());
 		dados.logico(chave + ".jangadaFluvial", naJangada);
+		dados.decimal(chave + ".retornoX", ultimaPosicaoX);
+		dados.decimal(chave + ".retornoY", ultimaPosicaoY);
 	}
 
 	@Override
@@ -527,6 +529,10 @@ public class WorldMap extends Scene {
 		return () -> {
 			restaurarBase.run();
 			caravana.definirCarrocas(novas);
+			if (dados.contem(chave + ".retornoX")) {
+				ultimaPosicaoX = dados.decimal(chave + ".retornoX");
+				ultimaPosicaoY = dados.decimal(chave + ".retornoY");
+			}
 			naJangada = dados.contem(chave + ".jangadaFluvial") && dados.logico(chave + ".jangadaFluvial");
 		};
 	}

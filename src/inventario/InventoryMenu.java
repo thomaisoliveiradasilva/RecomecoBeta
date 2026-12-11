@@ -39,7 +39,8 @@ public class InventoryMenu {
 	private static final int LARGURA_MENU = 560;
 	private static final int ALTURA_MENU = 336;
 
-	private volatile String mensagemSave = "Volte ao mapa para salvar.";
+	private volatile String mensagemSave = "Salve a partida neste local.";
+	private volatile long mostrarAvisoSaveAte;
 	private boolean focoBotoesEdicao;
 	private MenuConstrucao painelConstrucao;
 	private boolean painelConstrucaoAberto;
@@ -952,6 +953,28 @@ public class InventoryMenu {
 
 	public void mostrarMensagemSave(String mensagem) {
 		mensagemSave = mensagem;
+	}
+
+	public void mostrarResultadoSave(String mensagem) {
+		mostrarMensagemSave(mensagem);
+		mostrarAvisoSaveAte = System.nanoTime() + 3_000_000_000L;
+	}
+
+	public void renderAvisoSave(Graphics g) {
+		if (estaAberto() || System.nanoTime() >= mostrarAvisoSaveAte) return;
+		Graphics aviso = g.create();
+		try {
+			aviso.setFont(new java.awt.Font(java.awt.Font.SANS_SERIF, java.awt.Font.BOLD, 12));
+			int largura = aviso.getFontMetrics().stringWidth(mensagemSave) + 20;
+			int esquerda = (main.Game.CANVASWIDTH - largura) / 2;
+			int y = main.Game.CANVASHEIGHT - 38;
+			aviso.setColor(new java.awt.Color(36, 24, 19));
+			aviso.fillRect(esquerda, y, largura, 22);
+			aviso.setColor(new java.awt.Color(255, 238, 203));
+			aviso.drawString(mensagemSave, esquerda + 10, y + 15);
+		} finally {
+			aviso.dispose();
+		}
 	}
 
 	public boolean temItemNoCursor() {
@@ -2578,7 +2601,8 @@ public class InventoryMenu {
 		focoOpcoes = false;
 		opcaoSelecionada = 0;
 
-		mensagemSave = "Volte ao mapa para salvar.";
+		mensagemSave = "Salve a partida neste local.";
+		mostrarAvisoSaveAte = 0;
 	}
 
 	// DESENHA A PILHA MAIOR, ACOMPANHANDO O SELETOR.
