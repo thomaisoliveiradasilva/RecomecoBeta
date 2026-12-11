@@ -11,6 +11,7 @@ import java.util.SplittableRandom;
 import entidades.Player;
 import graficos.SpritePixel;
 import inventario.Hotbar;
+import main.Game;
 import objetos.Pedra;
 import objetos.arvores.ArvoreQuadrada;
 import plataformas.PlataformaAtravessavel;
@@ -23,6 +24,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     private record Paleta(int ceu, int distante, int proxima, int terra, int borda) {}
 
     private final RegiaoMapa regiao;
+    private final RioLateral rio;
     private final List<Rectangle> patamares = new ArrayList<>();
     private final BufferedImage arte;
     private final Color ceu;
@@ -30,6 +32,13 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     RegiaoExploravel(Player jogador, Hotbar hotbar, RegiaoMapa regiao) {
         super(jogador, hotbar, regiao.largura, PISO);
         this.regiao = regiao;
+        rio = regiao == RegiaoMapa.LAGOA_DO_RIO || regiao == RegiaoMapa.PONTE_DO_VILAREJO
+                ? new RioLateral(regiao.largura, regiao == RegiaoMapa.PONTE_DO_VILAREJO) : null;
+        if (rio != null) {
+            plataformas.clear();
+            plataformas.add(rio.leito);
+            if (rio.tablado != null) plataformas.add(rio.tablado);
+        }
         adicionarPatamares();
         semearRecursos();
         Paleta paleta = paleta(regiao.paisagem);
@@ -55,10 +64,12 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
             int x = 100 + (regiao.largura - 240) * i / Math.max(1, regiao.arvores) + sorteio.nextInt(55);
             if (regiao.paisagem == RegiaoMapa.Paisagem.PONTE && x > regiao.largura / 4 && x < regiao.largura * 3 / 4)
                 x = i % 2 == 0 ? 100 + i * 27 : regiao.largura - 140 - i * 27;
+            if (rio != null && x > 130 && x < regiao.largura - 130) continue;
             objetos.add(new ArvoreQuadrada(x, PISO - 224, 160, 112, null));
         }
         for (int i = 0; i < regiao.pedras; i++) {
             int x = 80 + (regiao.largura - 170) * i / Math.max(1, regiao.pedras) + sorteio.nextInt(30);
+            if (rio != null && x > 135 && x < regiao.largura - 135) continue;
             int y = PISO;
             if (!patamares.isEmpty() && i % 3 == 0) {
                 Rectangle area = patamares.get(i % patamares.size());
@@ -77,21 +88,71 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     void entrarPeloMapa(Player jogador) {
         posicionarNaEntrada(jogador, 42, PISO);
         jogador.direcaoAtual = jogador.direita;
+        if (rio != null) rio.entrar(jogador, Game.sceneManager != null && Game.sceneManager.getWorldMap().estaNaJangada());
+    }
+
+    @Override public boolean jogadorEstaNaAgua() { return rio != null && rio.nadando(); }
+
+    @Override public boolean comandoJangada(boolean sair) {
+        return rio != null && rio.comando(player, getHotbarSave(), sair);
+    }
+
+    @Override protected void atualizarMovimentoDoJogador() {
+        if (rio == null || !rio.mover(player)) super.atualizarMovimentoDoJogador();
+    }
+
+    @Override protected void aplicarGravidadeAoJogador() {
+        if (rio != null && rio.ajustar(player)) return;
+        double pes = player.getHitbox().getMaxY();
+        super.aplicarGravidadeAoJogador();
+        if (rio != null) rio.entradaNaAgua(player, pes);
+    }
+
+    @Override public void renderizarProfundidade(Graphics g) {
+        if (rio != null) rio.renderHud(g, player);
+    }
+
+    @Override protected void desenharJogadorNoCenario(Graphics g) {
+        if (rio != null) rio.renderJogador(g, player);
+        else super.desenharJogadorNoCenario(g);
     }
 
     RegiaoExploravel criarModeloInicial() {
         return new RegiaoExploravel(player, getHotbarSave(), regiao);
     }
 
+    @Override protected boolean solicitarSaidaPelaBorda(boolean direita) {
+        if (!super.solicitarSaidaPelaBorda(direita)) return false;
+        var mapa = Game.sceneManager.getWorldMap();
+        if (regiao == RegiaoMapa.FLORESTA_DA_MONTANHA) mapa.prepararRetornoDaFlorestaDaMontanha(direita);
+        if (rio != null) mapa.prepararRetornoDeMargem(regiao, direita);
+        return true;
+    }
+
     @Override protected boolean permiteSaidaPelasBordas() { return true; }
-    @Override protected int getLimiteInferiorVisivel() { return BASE; }
+    @Override protected int getLimiteInferiorVisivel() { return rio == null ? BASE : RioLateral.FUNDO + 53; }
+    @Override protected double getTopoCameraDesejado(Player jogador, double alturaVisivel) {
+        if (rio == null) return super.getTopoCameraDesejado(jogador, alturaVisivel);
+        return Math.max(0, jogador.getYPreciso() + 48 - alturaVisivel * .65);
+    }
     @Override public int getLimiteInferiorConstrucao() { return PISO; }
 
     @Override protected void renderizarCenario(Graphics g) {
         preencherFundoDaCamera(g, ceu);
         SpritePixel.desenhar(g, arte, 0, 0, regiao.largura, BASE, null);
         renderizarAstros(g, PISO - 114);
-        placa(g, regiao.nome, 62, PISO - 78);
+        if (rio != null) {
+            rio.desenharAgua(g);
+            rio.desenharVeiculo(g, player);
+            if (rio.tablado != null && player.getHitbox().getMaxY() <= PISO + 3)
+                placa(g, "S + K  Descer da ponte", regiao.largura / 2, PISO - 82);
+        }
+        if (regiao == RegiaoMapa.FLORESTA_DA_MONTANHA) {
+            placa(g, "←  Vale", 86, PISO - 78);
+            placa(g, "Montanhas  →", regiao.largura - 100, PISO - 78);
+        } else {
+            placa(g, regiao.nome, 62, PISO - 78);
+        }
     }
 
     private static Paleta paleta(RegiaoMapa.Paisagem paisagem) {
@@ -124,17 +185,19 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
             }
             serras(g, largura, piso - 26, paleta.distante, sorteio, 48);
             serras(g, largura, piso - 8, paleta.proxima, sorteio, 30);
-            desenharMarco(g, largura, piso, sorteio);
-            g.setColor(new Color(paleta.terra));
-            g.fillRect(0, piso, largura, imagem.getHeight() - piso);
-            g.setColor(new Color(paleta.borda));
-            g.fillRect(0, piso, largura, 4);
-            for (int i = 0; i < largura / 3; i++) {
-                int x = sorteio.nextInt(largura);
-                int y = piso + sorteio.nextInt(4, imagem.getHeight() - piso);
-                g.fillRect(x, y, sorteio.nextInt(1, 4), 1);
+            if (rio == null) {
+                desenharMarco(g, largura, piso, sorteio);
+                g.setColor(new Color(paleta.terra));
+                g.fillRect(0, piso, largura, imagem.getHeight() - piso);
+                g.setColor(new Color(paleta.borda));
+                g.fillRect(0, piso, largura, 4);
+                for (int i = 0; i < largura / 3; i++) {
+                    int x = sorteio.nextInt(largura);
+                    int y = piso + sorteio.nextInt(4, imagem.getHeight() - piso);
+                    g.fillRect(x, y, sorteio.nextInt(1, 4), 1);
+                }
+                if (regiao.paisagem == RegiaoMapa.Paisagem.PONTE) desenharPonte(g, largura, piso);
             }
-            if (regiao.paisagem == RegiaoMapa.Paisagem.PONTE) desenharPonte(g, largura, piso);
             for (Rectangle area : patamares) {
                 int x = area.x / ESCALA, y = area.y / ESCALA, w = area.width / ESCALA;
                 g.setColor(new Color(paleta.terra));

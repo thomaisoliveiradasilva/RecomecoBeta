@@ -30,8 +30,8 @@ public final class MenuConstrucao {
 
 
 	private static final Font FONTE_TITULO = new Font(Font.SANS_SERIF, Font.BOLD, 14);
-	private static final long VOO_COMETA_MS = 100;
-	private static final long BRILHO_CHEGADA_MS = 60;
+	static final long VOO_COMETA_MS = 100;
+	static final long BRILHO_CHEGADA_MS = 60;
 
 
 	private final InventoryMenu inventario;
@@ -128,6 +128,8 @@ public final class MenuConstrucao {
 			case ConstructionGrid.SLOT_ENGRENAGEM -> TipoItem.ENGRENAGEM_PRINCIPAL;
 			case ConstructionGrid.SLOT_CORREIA -> TipoItem.CORREIA_DE_COMANDO;
 			case ConstructionGrid.SLOT_FILTRO -> TipoItem.FILTRO_DE_OLEO;
+			case ConstructionGrid.SLOT_AMOLADOR -> TipoItem.AMOLADOR;
+			case ConstructionGrid.SLOT_JANGADA -> TipoItem.JANGADA;
 			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> TipoItem.MOTOR_SERRA_REFORCADO;
 			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> TipoItem.MOTOR_SERRA_INDUSTRIAL;
 			case ConstructionGrid.SLOT_LAMPIAO -> TipoItem.LAMPIAO;
@@ -146,6 +148,8 @@ public final class MenuConstrucao {
 			case ConstructionGrid.SLOT_ENGRENAGEM -> "Precisa de 2 lingotes de ferro e espaço.";
 			case ConstructionGrid.SLOT_CORREIA -> "Precisa de 2 bambus, 1 serragem e espaço.";
 			case ConstructionGrid.SLOT_FILTRO -> "Precisa de 1 lingote de cobre, 1 carvão e espaço.";
+			case ConstructionGrid.SLOT_JANGADA -> "Precisa de 8 tábuas, 4 gravetos e espaço no inventário.";
+			case ConstructionGrid.SLOT_AMOLADOR -> "Precisa de 1 lingote de ferro, 10 gravetos e 10 pedras.";
 			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> "Precisa de 2 lingotes de ferro, 2 de cobre e espaço.";
 			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> "Precisa de 4 lingotes de ferro, 3 de cobre e espaço.";
 			case ConstructionGrid.SLOT_LAMPIAO -> "Precisa de 4 gravetos, 2 minérios de cobre e espaço.";
@@ -413,12 +417,17 @@ public final class MenuConstrucao {
 
 		var slot = cometa.destino();
 		Rectangle destino = slot.area() == InventoryArea.HOTBAR ? slotHotbar(slot.indice()) : slotMochila(slot.indice());
+		if (ms >= VOO_COMETA_MS) tocarChegada(cometa);
+		desenharCometa(g, slotReceita(cometa.receita()), destino, ms, null, new Color(0xffb237));
+	}
+
+	static void desenharCometa(Graphics g, Rectangle origem, Rectangle destino, long ms, BufferedImage item, Color brilho) {
+		if (ms >= VOO_COMETA_MS + BRILHO_CHEGADA_MS) return;
 		if (ms >= VOO_COMETA_MS) {
-			tocarChegada(cometa);
 			double restante = 1 - (ms - VOO_COMETA_MS) / (double) BRILHO_CHEGADA_MS;
-			g.setColor(new Color(255, 197, 80, (int) (85 * restante)));
+			g.setColor(comOpacidade(brilho, (int) (115 * restante)));
 			g.fillRect(destino.x, destino.y, destino.width, destino.height);
-			g.setColor(new Color(255, 231, 141, (int) (255 * restante)));
+			g.setColor(comOpacidade(brilho.brighter(), (int) (255 * restante)));
 			g.drawRect(destino.x, destino.y, destino.width - 1, destino.height - 1);
 
 			// A bola quica para o lado enquanto o item aparece no centro.
@@ -426,13 +435,12 @@ public final class MenuConstrucao {
 			if (quique < 1) {
 				int px = (int) Math.round(destino.getCenterX() + 10 * quique);
 				int py = (int) destino.getCenterY() - saltoDeMola(ms);
-				g.setColor(new Color(255, 214, 119, (int) (235 * (1 - quique))));
+				g.setColor(comOpacidade(brilho.brighter(), (int) (235 * (1 - quique))));
 				g.fillOval(px - 3, py - 3, 7, 7);
 			}
 			return;
 		}
 
-		Rectangle origem = slotReceita(cometa.receita());
 		for (int rastro = 7; rastro >= 0; rastro--) {
 			double t = (ms - rastro * (VOO_COMETA_MS / 35.0)) / VOO_COMETA_MS;
 			if (t < 0) continue;
@@ -441,15 +449,20 @@ public final class MenuConstrucao {
 			int py = (int) Math.round(origem.getCenterY() * (1 - avance) + destino.getCenterY() * avance
 					- 30 * Math.sin(Math.PI * avance));
 			int raio = rastro == 0 ? 5 : 3;
-			g.setColor(new Color(255, 178, 55, 140 - rastro * 15));
+			g.setColor(comOpacidade(brilho, 140 - rastro * 15));
 			g.fillOval(px - raio, py - raio, raio * 2 + 1, raio * 2 + 1);
 			if (rastro == 0) {
-				g.setColor(new Color(0xffedaa));
+				g.setColor(brilho.brighter());
 				g.fillOval(px - 3, py - 3, 7, 7);
-				g.setColor(new Color(0xfff9e0));
+				g.setColor(Color.WHITE);
 				g.fillOval(px - 2, py - 2, 3, 3);
+				if (item != null) MenuMissoes.desenharImagem(g, item, px - 10, py - 10, 20, 20);
 			}
 		}
+	}
+
+	private static Color comOpacidade(Color cor, int alpha) {
+		return new Color(cor.getRed(), cor.getGreen(), cor.getBlue(), alpha);
 	}
 
 	private synchronized void tocarChegada(CometaFabricacao cometa) {

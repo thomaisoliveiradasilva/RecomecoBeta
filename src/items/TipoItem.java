@@ -76,7 +76,11 @@ public enum TipoItem {
 	PO_DE_RUBI("PÓ DE RUBI", "Rubi triturado. Usado nas ligas mágica e maligna.", 999, Imagens.po(0x902649, 0xf27798)),
 	ENGRENAGEM_PRINCIPAL("ENGRENAGEM PRINCIPAL", "Instale no primeiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.ENGRENAGEM),
 	CORREIA_DE_COMANDO("CORREIA DE COMANDO", "Instale no segundo encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.CORREIA),
-	FILTRO_DE_OLEO("FILTRO DE ÓLEO", "Instale no terceiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.FILTRO);
+	FILTRO_DE_OLEO("FILTRO DE ÓLEO", "Instale no terceiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.FILTRO),
+	AMOLADOR("AMOLADOR", "Selecione na hotbar e pressione J para colocar no chão. Interaja com J para amolar uma ferramenta.", 1, graficos.ArteForja.amolador()),
+	ROUPA_MERGULHO("TRAJE ABISSAL", "Selecione na hotbar antes de entrar no mar aberto. Permite mergulhar na zona abissal.", 1, graficos.ArteMergulho.roupa()),
+	SUBMARINO("MINISSUBMARINO", "Selecione na hotbar antes de entrar no mar aberto. Permite alcançar 10 km de profundidade.", 1, graficos.ArteMergulho.submarino()),
+	JANGADA("JANGADA", "Selecione perto da água e pressione J para embarcar. A ou D com J rema, K desembarca.", 1, graficos.ArteJangada.icone());
 
 	public int getPrecoCompraLivro() {
 		return getNivelLivroMarceneiro() == 0 ? 0 : 15 + 5 * (getNivelLivroMarceneiro() - 1);
@@ -101,6 +105,10 @@ public enum TipoItem {
 			case BARRA_FERRO -> 10;
 			case MOTOR_SERRA, LAMPIAO, ENGRENAGEM_PRINCIPAL, CORREIA_DE_COMANDO, FILTRO_DE_OLEO -> 12;
 			case MOTOR_SERRA_REFORCADO, MOTOR_BARCO -> 24;
+			case AMOLADOR -> 16;
+			case JANGADA -> 24;
+			case ROUPA_MERGULHO -> 64;
+			case SUBMARINO -> 240;
 			case MOTOR_SERRA_INDUSTRIAL -> 38;
 			case RUBI -> 18;
 			case PO_DE_COBRE -> 3;
@@ -240,6 +248,11 @@ public enum TipoItem {
 	public boolean podeEquiparNaLateral() {
 		return this == MACHADO || this == PICARRETA || this == MARRETA || this == ENXADA || this == SERROTE
 				|| this == PEDERNEIRA || this == ESPADA || this == MACA_DE_GUERRA;
+	}
+
+	public boolean temDurabilidade() {
+		return this == MACHADO || this == PICARRETA || this == MARRETA
+				|| this == ESPADA || this == MACA_DE_GUERRA;
 	}
 
 	// METODOS ACESSORES

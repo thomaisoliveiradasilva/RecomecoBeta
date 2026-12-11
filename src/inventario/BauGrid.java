@@ -32,7 +32,7 @@ public class BauGrid {
 	}
 
 	private boolean mesmaPilha(ItemStack a, ItemStack b) {
-		return a.getTipo() == b.getTipo() && a.getNivelFerramenta() == b.getNivelFerramenta();
+		return a.mesmoEquipamento(b);
 	}
 
 	private ItemStack copiar(ItemStack origem, int quantidade) {

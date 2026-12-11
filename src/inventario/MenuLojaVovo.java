@@ -18,55 +18,69 @@ import main.Game;
 final class MenuLojaVovo {
     private static final List<TipoItem> PRODUTOS = Arrays.stream(TipoItem.values())
             .filter(tipo -> Inventory.precoDeCompraNaLoja(tipo) > 0).toList();
-    private static final BufferedImage FUNDO = new Spritsheet("/res/menus/inventario.png")
+    static final BufferedImage FUNDO = new Spritsheet("/res/menus/inventario.png")
             .getSprite(2308, 352, 560, 336);
-    private static final int COLUNAS = 2;
-    private static final int LINHAS = 5;
-    private static final int TOTAL_SLOTS = COLUNAS * LINHAS;
-    private static final Rectangle ABA_COMPRA = new Rectangle(40, 235, 148, 28);
-    private static final Rectangle ABA_VENDA = new Rectangle(200, 235, 148, 28);
-    private static final Rectangle BOTAO_NEGOCIAR = new Rectangle(410, 231, 126, 32);
-    private static final Font FONTE_ITEM = new Font(Font.SANS_SERIF, Font.BOLD, 9);
+    private static final int LINHAS = 6;
+    private static final Rectangle TRILHO = new Rectangle(344, 34, 9, 188);
+    private static final int PASSO_MOCHILA = 27;
+    private static final int PASSO_HOTBAR = 31;
+    private static final Rectangle ABA_COMPRA = new Rectangle(394, 37, 66, 23);
+    private static final Rectangle ABA_VENDA = new Rectangle(466, 37, 66, 23);
+    private static final Rectangle BOTAO_NEGOCIAR = new Rectangle(397, 221, 132, 28);
+    private static final Color BRILHO_COMPRA = new Color(0x48f589);
+    private static final Color SELECAO = new Color(0xffdc89);
+    private static final Font TEXTO = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
+    private static final Font ROTULO = TEXTO.deriveFont(Font.BOLD, 11f);
+
+    private enum Foco { CATALOGO, MOCHILA, HOTBAR }
+    private record Entrega(TipoItem item, Inventory.DestinoFabricacao destino, Rectangle origem, long inicio) {
+        long tempo(long agora) { return (agora - inicio) / 2_000_000; }
+    }
+
+    private final InventoryMenu menu;
     private final Inventory inventario;
     private boolean vendendo;
-    private boolean focoAbas;
-    private boolean abaVendaApontada;
+    private Foco foco = Foco.CATALOGO;
     private int selecao;
     private int inicio;
+    private int pontoArraste = -1;
+    private int itemMochila;
+    private int itemHotbar;
     private int quantidade = 1;
     private String aviso = "";
+    private volatile Entrega entrega;
+    private Entrega ultimaEntregaComSom;
 
-    MenuLojaVovo(Inventory inventario) {
-        this.inventario = inventario;
+    MenuLojaVovo(InventoryMenu menu) {
+        this.menu = menu;
+        this.inventario = menu.getInventory();
+        itemHotbar = inventario.getHotbar().getIndice();
     }
 
     private List<TipoItem> itens() {
-        if (!vendendo) return PRODUTOS.stream().filter(tipo -> tipo.getNivelLivroMarceneiro() == 0
-                || inventario.getExperiencia().podeLerLivro(tipo)).toList();
+        if (!vendendo) return PRODUTOS.stream()
+                .filter(tipo -> tipo.getNivelLivroMarceneiro() == 0 || inventario.getExperiencia().podeLerLivro(tipo))
+                .toList();
         return Arrays.stream(TipoItem.values()).filter(tipo -> inventario.contarItensParaVenda(tipo) > 0).toList();
     }
 
-    private void modo(boolean venda) {
-        if (vendendo != venda) {
-            vendendo = venda;
-            quantidade = 1;
-            selecao = inicio = 0;
-            aviso = "";
-            Audio.tocarDirecional();
-        }
-        focoAbas = itens().isEmpty();
-        abaVendaApontada = vendendo;
+    private void mudarModo(boolean venda) {
+        if (menu.itemNoCursor() != null) return;
+        foco = Foco.CATALOGO;
+        if (vendendo == venda) return;
+        vendendo = venda;
+        quantidade = 1;
+        selecao = inicio = 0;
+        aviso = "";
+        Audio.tocarDirecional();
     }
 
     private void selecionar(int alvo, int tamanho) {
         int anterior = selecao;
-        selecao = Math.max(0, Math.min(tamanho - 1, alvo));
-        int linha = selecao / COLUNAS;
-        int primeiraLinha = inicio / COLUNAS;
-        if (linha < primeiraLinha) primeiraLinha = linha;
-        if (linha >= primeiraLinha + LINHAS) primeiraLinha = linha - LINHAS + 1;
-        int totalLinhas = (tamanho + COLUNAS - 1) / COLUNAS;
-        inicio = Math.min(primeiraLinha, Math.max(0, totalLinhas - LINHAS)) * COLUNAS;
+        selecao = Math.clamp(alvo, 0, Math.max(0, tamanho - 1));
+        if (selecao < inicio) inicio = selecao;
+        if (selecao >= inicio + LINHAS) inicio = selecao - LINHAS + 1;
+        inicio = Math.min(inicio, Math.max(0, tamanho - LINHAS));
         if (selecao != anterior) {
             quantidade = 1;
             aviso = "";
@@ -74,101 +88,215 @@ final class MenuLojaVovo {
         }
     }
 
-    void receberTecla(int tecla) {
-        List<TipoItem> lista = itens();
+    synchronized void receberTecla(int tecla) {
         switch (tecla) {
-            case KeyEvent.VK_A, KeyEvent.VK_LEFT -> mover(-1, 0, lista.size());
-            case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> mover(1, 0, lista.size());
-            case KeyEvent.VK_W, KeyEvent.VK_UP -> mover(0, -1, lista.size());
-            case KeyEvent.VK_S, KeyEvent.VK_DOWN -> mover(0, 1, lista.size());
-            case KeyEvent.VK_U -> {
-                if (!focoAbas) alternarQuantidade(lista);
+            case KeyEvent.VK_A, KeyEvent.VK_LEFT -> mover(-1, 0);
+            case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> mover(1, 0);
+            case KeyEvent.VK_W, KeyEvent.VK_UP -> mover(0, -1);
+            case KeyEvent.VK_S, KeyEvent.VK_DOWN -> mover(0, 1);
+            case KeyEvent.VK_TAB -> {
+                if (menu.itemNoCursor() == null) mudarFoco(foco == Foco.CATALOGO ? Foco.MOCHILA : Foco.CATALOGO);
+            }
+            case KeyEvent.VK_U, KeyEvent.VK_I -> {
+                if (foco == Foco.CATALOGO) alternarQuantidade();
+                else menu.pegarUmItem(areaInventario(), indiceInventario());
             }
             case KeyEvent.VK_J -> {
-                if (focoAbas) modo(abaVendaApontada);
-                else negociar(lista);
+                if (foco == Foco.CATALOGO) negociar();
+                else menu.confirmarSlot(areaInventario(), indiceInventario());
             }
         }
     }
 
-    private void mover(int dx, int dy, int tamanho) {
-        if (focoAbas) {
-            if (dx != 0 && abaVendaApontada != (dx > 0)) {
-                abaVendaApontada = dx > 0;
-                Audio.tocarDirecional();
-            } else if (dy < 0 && tamanho > 0) {
-                focoAbas = false;
-                Audio.tocarDirecional();
+    private void mover(int dx, int dy) {
+        switch (foco) {
+            case CATALOGO -> {
+                if (dx < 0) mudarFoco(Foco.MOCHILA);
+                else if (dx > 0 && menu.itemNoCursor() == null) mudarModo(!vendendo);
+                else if (dy != 0) selecionar(selecao + dy, itens().size());
             }
-            return;
-        }
-        int coluna = selecao % COLUNAS + dx;
-        int destino = selecao + dx + dy * COLUNAS;
-        if (coluna >= 0 && coluna < COLUNAS && destino >= 0 && destino < tamanho) {
-            selecionar(destino, tamanho);
-        } else if (dy > 0) {
-            focoAbas = true;
-            abaVendaApontada = vendendo;
-            Audio.tocarDirecional();
-        }
-    }
-
-    private void alternarQuantidade(List<TipoItem> lista) {
-        if (!vendendo || lista.isEmpty()) return;
-        int max = inventario.contarItensParaVenda(lista.get(selecao));
-        quantidade = quantidade == 1 ? Math.min(10, max) : quantidade < max ? max : 1;
-    }
-
-    private void negociar(List<TipoItem> lista) {
-        if (lista.isEmpty()) return;
-        TipoItem tipo = lista.get(selecao);
-        if (!vendendo) {
-            aviso = inventario.comprarNaLoja(tipo);
-        } else {
-            String resultado = inventario.vender(tipo, quantidade);
-            int restantes = itens().size();
-            selecionar(selecao, restantes);
-            if (restantes == 0) {
-                focoAbas = true;
-                abaVendaApontada = true;
+            case MOCHILA -> {
+                int coluna = itemMochila % BackpackGrid.COLUNAS;
+                int linha = itemMochila / BackpackGrid.COLUNAS;
+                if (dx > 0 && coluna == BackpackGrid.COLUNAS - 1) {
+                    if (menu.itemNoCursor() == null) mudarFoco(Foco.CATALOGO);
+                } else if (dy > 0 && linha == BackpackGrid.LINHAS - 1) {
+                    itemHotbar = (int) (slotMochila(itemMochila).getCenterX() - 29) / PASSO_HOTBAR;
+                    mudarFoco(Foco.HOTBAR);
+                } else {
+                    int destino = Math.clamp(coluna + dx, 0, BackpackGrid.COLUNAS - 1)
+                            + Math.clamp(linha + dy, 0, BackpackGrid.LINHAS - 1) * BackpackGrid.COLUNAS;
+                    if (destino != itemMochila) Audio.tocarDirecional();
+                    itemMochila = destino;
+                }
             }
-            quantidade = 1;
-            aviso = resultado;
-        }
-        if (aviso.startsWith("Compra concluída") || aviso.startsWith("Venda concluída")) Audio.tocarConfirmar();
-    }
-
-    private static int x() {
-        return (Game.CANVASWIDTH - FUNDO.getWidth()) / 2;
-    }
-
-    private static int y() {
-        return (Game.CANVASHEIGHT - FUNDO.getHeight()) / 2;
-    }
-
-    private static Rectangle slot(int i) {
-        return new Rectangle(40 + i % COLUNAS * 160, 67 + i / COLUNAS * 33, 148, 31);
-    }
-
-    void clicar(int x, int y) {
-        x -= x();
-        y -= y();
-        if (ABA_COMPRA.contains(x, y)) modo(false);
-        else if (ABA_VENDA.contains(x, y)) modo(true);
-        else if (BOTAO_NEGOCIAR.contains(x, y)) negociar(itens());
-        else {
-            List<TipoItem> lista = itens();
-            for (int i = 0; i < TOTAL_SLOTS && i + inicio < lista.size(); i++) {
-                if (slot(i).contains(x, y)) {
-                    focoAbas = false;
-                    selecionar(i + inicio, lista.size());
-                    return;
+            case HOTBAR -> {
+                if (dy < 0) {
+                    int coluna = Math.clamp(((int) slotHotbar(itemHotbar).getCenterX() - 35) / PASSO_MOCHILA,
+                            0, BackpackGrid.COLUNAS - 1);
+                    itemMochila = coluna + (BackpackGrid.LINHAS - 1) * BackpackGrid.COLUNAS;
+                    mudarFoco(Foco.MOCHILA);
+                } else if (dx > 0 && itemHotbar == Hotbar.TOTAL_SLOTS - 1 && menu.itemNoCursor() == null) {
+                    mudarFoco(Foco.CATALOGO);
+                } else {
+                    int destino = Math.clamp(itemHotbar + dx, 0, Hotbar.TOTAL_SLOTS - 1);
+                    if (destino != itemHotbar) Audio.tocarDirecional();
+                    itemHotbar = destino;
                 }
             }
         }
     }
 
-    void render(Graphics g) {
+    private void mudarFoco(Foco novo) {
+        if (foco == novo) return;
+        foco = novo;
+        aviso = "";
+        Audio.tocarDirecional();
+    }
+
+    private InventoryArea areaInventario() { return foco == Foco.HOTBAR ? InventoryArea.HOTBAR : InventoryArea.MOCHILA; }
+
+    private int indiceInventario() { return foco == Foco.HOTBAR ? itemHotbar : itemMochila; }
+
+    private void alternarQuantidade() {
+        List<TipoItem> lista = itens();
+        if (!vendendo || lista.isEmpty()) return;
+        int max = inventario.contarItensParaVenda(lista.get(selecao));
+        quantidade = quantidade == 1 ? Math.min(10, max) : quantidade < max ? max : 1;
+    }
+
+    private void negociar() {
+        List<TipoItem> lista = itens();
+        if (menu.itemNoCursor() != null || lista.isEmpty()) return;
+        TipoItem tipo = lista.get(selecao);
+        if (!vendendo) {
+            var compra = inventario.comprarNaLoja(tipo);
+            aviso = compra.aviso();
+            if (compra.destino() != null) {
+                if (entrega != null) tocarEntrega(entrega);
+                Rectangle linha = slotProduto(selecao - inicio);
+                entrega = new Entrega(tipo, compra.destino(),
+                        new Rectangle(linha.x + 6, linha.y + 5, 20, 20), System.nanoTime());
+                Audio.tocarSim();
+            }
+        } else {
+            String resultado = inventario.vender(tipo, quantidade);
+            selecionar(selecao, itens().size());
+            quantidade = 1;
+            aviso = resultado;
+            if (aviso.startsWith("Venda concluída")) Audio.tocarConfirmar();
+        }
+    }
+
+    private void tocarEntrega(Entrega atual) {
+        if (ultimaEntregaComSom == atual) return;
+        ultimaEntregaComSom = atual;
+        Audio.tocarConcluirFabricacao();
+    }
+
+    synchronized void atualizarEntrega(long agora) {
+        Entrega atual = entrega;
+        if (atual != null && atual.tempo(agora) >= MenuConstrucao.VOO_COMETA_MS) tocarEntrega(atual);
+    }
+
+    private static int x() { return (Game.CANVASWIDTH - FUNDO.getWidth()) / 2; }
+    private static int y() { return (Game.CANVASHEIGHT - FUNDO.getHeight()) / 2; }
+
+    static Rectangle slotMochila(int i) {
+        return new Rectangle(35 + i % BackpackGrid.COLUNAS * PASSO_MOCHILA,
+                46 + i / BackpackGrid.COLUNAS * PASSO_MOCHILA, PASSO_MOCHILA, PASSO_MOCHILA);
+    }
+
+    static Rectangle slotHotbar(int i) {
+        return new Rectangle(29 + i * PASSO_HOTBAR, 223, PASSO_HOTBAR, 31);
+    }
+
+    private static Rectangle slotProduto(int linha) {
+        return new Rectangle(189, 34 + linha * 33, 152, linha == LINHAS - 1 ? 23 : 32);
+    }
+
+    private Rectangle indicadorRolagem(int tamanho) {
+        int maximo = Math.max(0, tamanho - LINHAS);
+        int altura = maximo == 0 ? TRILHO.height : Math.max(18, TRILHO.height * LINHAS / tamanho);
+        int y = TRILHO.y + (maximo == 0 ? 0 : Math.round((TRILHO.height - altura) * inicio / (float) maximo));
+        return new Rectangle(TRILHO.x, y, TRILHO.width, altura);
+    }
+
+    private boolean selecionarInventario(int x, int y) {
+        for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
+            if (!slotMochila(i).contains(x, y)) continue;
+            itemMochila = i;
+            mudarFoco(Foco.MOCHILA);
+            return true;
+        }
+        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+            if (!slotHotbar(i).contains(x, y)) continue;
+            itemHotbar = i;
+            mudarFoco(Foco.HOTBAR);
+            return true;
+        }
+        return false;
+    }
+
+    synchronized void clicar(int x, int y) {
+        x -= x();
+        y -= y();
+        if (selecionarInventario(x, y)) {
+            menu.confirmarSlot(areaInventario(), indiceInventario());
+            return;
+        }
+        if (menu.itemNoCursor() != null) return;
+        if (TRILHO.contains(x, y)) {
+            int tamanho = itens().size();
+            if (tamanho <= LINHAS) return;
+            mudarFoco(Foco.CATALOGO);
+            Rectangle indicador = indicadorRolagem(tamanho);
+            pontoArraste = indicador.contains(x, y) ? y - indicador.y : indicador.height / 2;
+            arrastarIndicador(y, tamanho);
+        } else if (ABA_COMPRA.contains(x, y)) mudarModo(false);
+        else if (ABA_VENDA.contains(x, y)) mudarModo(true);
+        else if (BOTAO_NEGOCIAR.contains(x, y)) {
+            mudarFoco(Foco.CATALOGO);
+            negociar();
+        } else {
+            int tamanho = itens().size();
+            for (int i = 0; i < LINHAS && inicio + i < tamanho; i++) {
+                if (!slotProduto(i).contains(x, y)) continue;
+                mudarFoco(Foco.CATALOGO);
+                selecionar(inicio + i, tamanho);
+                return;
+            }
+        }
+    }
+
+    synchronized void dividirPilha(int x, int y) {
+        if (selecionarInventario(x - x(), y - y())) menu.pegarUmItem(areaInventario(), indiceInventario());
+    }
+
+    synchronized void rolar(int x, int y, int passos) {
+        if (menu.itemNoCursor() != null || x - x() < 189 || x - x() >= 536 || y - y() < 32 || y - y() > 250) return;
+        mudarFoco(Foco.CATALOGO);
+        moverJanela(inicio + passos, itens().size());
+    }
+
+    synchronized void arrastarRolagem(int y) {
+        if (pontoArraste >= 0) arrastarIndicador(y - y(), itens().size());
+    }
+
+    synchronized void soltarRolagem() { pontoArraste = -1; }
+
+    private void arrastarIndicador(int y, int tamanho) {
+        int curso = TRILHO.height - indicadorRolagem(tamanho).height;
+        if (curso > 0) moverJanela(Math.round((y - TRILHO.y - pontoArraste) * (tamanho - LINHAS) / (float) curso), tamanho);
+    }
+
+    private void moverJanela(int primeiro, int tamanho) {
+        if (tamanho <= LINHAS) return;
+        inicio = Math.clamp(primeiro, 0, tamanho - LINHAS);
+        selecionar(Math.clamp(selecao, inicio, inicio + LINHAS - 1), tamanho);
+    }
+
+    synchronized void render(Graphics g) {
         Graphics desenho = g.create();
         try {
             desenho.setColor(new Color(0, 0, 0, 150));
@@ -176,75 +304,144 @@ final class MenuLojaVovo {
             desenho.translate(x(), y());
             SpritePixel.desenhar(desenho, FUNDO, 0, 0, null);
             desenho.setColor(MenuMissoes.TINTA);
-            desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 15));
-            centralizar(desenho, "Loja da vovó", 195, 49);
-            List<TipoItem> lista = itens();
-            boolean exemplarSelecionado = false;
-            for (int i = 0; i < TOTAL_SLOTS && i + inicio < lista.size(); i++) {
-                Rectangle linha = slot(i);
-                TipoItem tipo = lista.get(i + inicio);
-                boolean exemplar = !vendendo && tipo.getNivelLivroMarceneiro() > 0 && inventario.temExemplar(tipo);
-                int centroY = linha.y + linha.height / 2;
-                if (i + inicio == selecao) {
-                    exemplarSelecionado = exemplar;
-                    if (!focoAbas) MenuMissoes.desenharSeta(desenho, linha.x + 5, centroY);
-                }
-                MenuMissoes.desenharImagem(desenho, tipo.getSprite(), linha.x + 17, centroY - 10, 21, 20);
-                desenho.setColor(MenuMissoes.OURO);
-                desenharNome(desenho, tipo.getNome(), linha.x + 42, linha.y + 13, 101);
-                desenho.setFont(FONTE_ITEM);
-                int preco = vendendo ? tipo.getValorVenda() : Inventory.precoDeCompraNaLoja(tipo);
-                desenho.drawString(exemplar ? "Já adquirido" : Economia.formatarMoedas(preco), linha.x + 42, linha.y + 24);
-            }
+            desenho.setFont(ROTULO);
+            centralizar(desenho, "Loja da Vovó", 186, 17);
+            desenho.setColor(MenuMissoes.OURO);
+            desenho.drawString("Mochila", 40, 43);
             desenho.setColor(MenuMissoes.TINTA);
-            desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
-            centralizar(desenho, vendendo ? "Comprar" : "▶ Comprar", (int) ABA_COMPRA.getCenterX(), 252);
-            centralizar(desenho, vendendo ? "▶ Vender" : "Vender", (int) ABA_VENDA.getCenterX(), 252);
-            if (focoAbas) graficos.SeletorAnimado.desenhar(desenho, abaVendaApontada ? ABA_VENDA : ABA_COMPRA,
-                    MenuMissoes.TINTA);
-            desenho.drawString("Saldo  " + inventario.getEconomia().saldo(), 410, 29);
-            desenho.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
-            if (!lista.isEmpty()) {
-                TipoItem tipo = lista.get(selecao);
-                if (tipo.getNivelLivroMarceneiro() > 0) {
-                    SpritePixel.desenhar(desenho, tipo.getSprite(), 457, 71, null);
-                } else {
-                    MenuMissoes.desenharImagem(desenho, tipo.getSprite(), 410, 51, 126, 72);
-                }
-                desenharNome(desenho, tipo.getNome(), 410, 129, 126);
-                desenho.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
-                if (vendendo) {
-                    desenho.drawString("No inventário  " + inventario.contarItensParaVenda(tipo), 410, 148);
-                    desenho.drawString("Quantidade  " + quantidade, 410, 168);
-                    desenho.drawString("Total  " + Economia.formatarMoedas(quantidade * tipo.getValorVenda()), 410, 187);
-                    desenho.drawString("U ou Y muda a quantidade", 410, 209);
-                } else {
-                    if (tipo.getNivelLivroMarceneiro() > 0) {
-                        desenho.drawString(tipo.ehLivroSecretoMarceneiro() ? "Edição secreta"
-                                : "Volume " + tipo.getNivelLivroMarceneiro(), 410, 148);
-                    } else {
-                        desenho.drawString("No inventário  " + inventario.contarMaterial(tipo), 410, 148);
-                    }
-                    desenho.drawString(exemplarSelecionado ? "Você já tem este volume."
-                            : "Preço  " + Inventory.precoDeCompraNaLoja(tipo) + " moedas", 410, 170);
-                }
-                if (!exemplarSelecionado) {
-                    desenho.drawRect(BOTAO_NEGOCIAR.x, BOTAO_NEGOCIAR.y, BOTAO_NEGOCIAR.width - 1, BOTAO_NEGOCIAR.height - 1);
-                    centralizar(desenho, vendendo ? "J / A  Vender" : "J / A  Comprar",
-                            (int) BOTAO_NEGOCIAR.getCenterX(), 250);
-                }
-            } else {
-                desenho.drawString("Sem itens para vender.", 410, 148);
+            desenho.drawString("Hotbar", 29, 219);
+
+            Entrega atual = entrega;
+            long ms = atual == null ? Long.MAX_VALUE : atual.tempo(System.nanoTime());
+            desenharInventario(desenho, atual, ms);
+            List<TipoItem> lista = itens();
+            TipoItem tipo = lista.isEmpty() ? null : lista.get(Math.min(selecao, lista.size() - 1));
+            desenharCatalogo(desenho, lista);
+            desenharDetalhes(desenho, tipo);
+            desenharRodape(desenho, tipo);
+
+            if (atual != null && ms >= 0 && ms < MenuConstrucao.VOO_COMETA_MS + MenuConstrucao.BRILHO_CHEGADA_MS) {
+                var destino = atual.destino();
+                Rectangle encaixe = destino.area() == InventoryArea.HOTBAR
+                        ? slotHotbar(destino.indice()) : slotMochila(destino.indice());
+                MenuConstrucao.desenharCometa(desenho, atual.origem(), encaixe, ms, atual.item().getSprite(), BRILHO_COMPRA);
             }
-            String ajuda = focoAbas ? "← → escolher aba   J / A abrir   ↑ voltar aos itens"
-                    : "Setas: mover   ↓ na última linha: abas   K / B sair";
-            if (!focoAbas && !lista.isEmpty() && aviso.isEmpty()) {
-                TipoItem destacado = lista.get(selecao);
-                InventoryMenu.desenharDescricaoItem(desenho, destacado, destacado.getDescricao(), 18, 292);
-            } else desenho.drawString(aviso.isEmpty() ? ajuda : aviso, 18, 313);
+            if (foco != Foco.CATALOGO) {
+                Rectangle selecionado = foco == Foco.MOCHILA ? slotMochila(itemMochila) : slotHotbar(itemHotbar);
+                graficos.SeletorAnimado.desenhar(desenho, selecionado, SELECAO);
+                menu.desenharItemEmMovimento(desenho, selecionado);
+            }
         } finally {
             desenho.dispose();
         }
+    }
+
+    private void desenharInventario(Graphics g, Entrega atual, long ms) {
+        var mochila = inventario.getCursor().getMochila();
+        for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
+            ItemStack pilha = mochila.getItem(i);
+            if (pilha == null) continue;
+            Rectangle slot = slotMochila(i);
+            InventoryMenu.desenharItemMochila(g, pilha, slot.x, slot.y,
+                    pilha.getQuantidade() - quantidadeEmVoo(atual, ms, InventoryArea.MOCHILA, i, pilha), 0);
+        }
+        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+            ItemStack pilha = inventario.getHotbar().getItem(i);
+            if (pilha == null) continue;
+            Rectangle slot = slotHotbar(i);
+            menu.desenharItemHotbar(g, pilha, slot.x, slot.y,
+                    pilha.getQuantidade() - quantidadeEmVoo(atual, ms, InventoryArea.HOTBAR, i, pilha), 0);
+        }
+    }
+
+    private static int quantidadeEmVoo(Entrega atual, long ms, InventoryArea area, int indice, ItemStack pilha) {
+        return atual != null && ms < MenuConstrucao.VOO_COMETA_MS
+                && atual.item() == pilha.getTipo()
+                && atual.destino().area() == area && atual.destino().indice() == indice ? 1 : 0;
+    }
+
+    private void desenharCatalogo(Graphics g, List<TipoItem> lista) {
+        for (int i = 0; i < LINHAS && i + inicio < lista.size(); i++) {
+            Rectangle linha = slotProduto(i);
+            TipoItem tipo = lista.get(i + inicio);
+            if (foco == Foco.CATALOGO && i + inicio == selecao)
+                graficos.SeletorAnimado.desenhar(g, linha, SELECAO);
+            int ajuste = linha.height < 32 ? -3 : 0;
+            MenuMissoes.desenharImagem(g, tipo.getSprite(), linha.x + 6, linha.y + 5 + ajuste, 20, 19);
+            g.setColor(MenuMissoes.OURO);
+            desenharNome(g, tipo.getNome(), linha.x + 31, linha.y + 13 + ajuste, 113);
+            g.setFont(TEXTO);
+            int preco = vendendo ? tipo.getValorVenda() : Inventory.precoDeCompraNaLoja(tipo);
+            g.drawString(Economia.formatarMoedas(preco), linha.x + 31, linha.y + 25 + ajuste * 2);
+        }
+        g.setColor(new Color(0x59423b));
+        g.fillRoundRect(TRILHO.x, TRILHO.y, TRILHO.width, TRILHO.height, 5, 5);
+        if (lista.size() > LINHAS) {
+            Rectangle indicador = indicadorRolagem(lista.size());
+            g.setColor(new Color(0xd6a76d));
+            g.fillRoundRect(indicador.x + 1, indicador.y, indicador.width - 2, indicador.height, 5, 5);
+            g.setColor(new Color(0xffd79e));
+            g.drawLine(indicador.x + 3, indicador.y + 3, indicador.x + 3, indicador.y + indicador.height - 4);
+        }
+    }
+
+    private void desenharDetalhes(Graphics g, TipoItem tipo) {
+        g.setColor(MenuMissoes.TINTA);
+        g.setFont(ROTULO);
+        g.drawString("Saldo  " + inventario.getEconomia().saldo(), 396, 27);
+        desenharBotao(g, ABA_COMPRA, "Comprar", !vendendo);
+        desenharBotao(g, ABA_VENDA, "Vender", vendendo);
+        if (tipo == null) {
+            g.setColor(MenuMissoes.TINTA);
+            g.drawString("Sem itens para vender.", 396, 88);
+            return;
+        }
+        MenuMissoes.desenharImagem(g, tipo.getSprite(), 410, 72, 104, 57);
+        g.setColor(MenuMissoes.TINTA);
+        desenharNome(g, tipo.getNome(), 396, 143, 134);
+        g.setFont(TEXTO);
+        if (vendendo) {
+            g.drawString("No inventário  " + inventario.contarItensParaVenda(tipo), 396, 164);
+            g.drawString("Quantidade  " + quantidade + "  ·  U/Y altera", 396, 181);
+            g.drawString("Total  " + Economia.formatarMoedas(quantidade * tipo.getValorVenda()), 396, 198);
+        } else {
+            g.drawString("Preço  " + Economia.formatarMoedas(Inventory.precoDeCompraNaLoja(tipo)), 396, 164);
+            if (tipo.getNivelLivroMarceneiro() > 0 && inventario.temExemplar(tipo)) {
+                g.drawString("Você já tem este volume.", 396, 181);
+                return;
+            }
+            g.drawString("No inventário  " + inventario.contarMaterial(tipo), 396, 181);
+        }
+        desenharBotao(g, BOTAO_NEGOCIAR, vendendo ? "J / A  Vender" : "J / A  Comprar", true);
+    }
+
+    private void desenharRodape(Graphics g, TipoItem tipo) {
+        g.setColor(MenuMissoes.TINTA);
+        g.setFont(TEXTO);
+        if (foco != Foco.CATALOGO) {
+            ItemStack pilha = foco == Foco.MOCHILA ? inventario.getCursor().getMochila().getItem(itemMochila)
+                    : inventario.getHotbar().getItem(itemHotbar);
+            if (pilha != null) InventoryMenu.desenharDescricaoItem(g, pilha.getTipo(), pilha.getTipo().getDescricao(), 12, 290);
+            else g.drawString("J pega ou move  ·  I/U ou clique direito pega uma unidade", 12, 302);
+        } else if (!aviso.isEmpty()) {
+            g.drawString(aviso, 12, 303);
+        } else if (tipo != null) {
+            InventoryMenu.desenharDescricaoItem(g, tipo, tipo.getDescricao(), 12, 290);
+        }
+        g.setFont(TEXTO);
+        g.setColor(MenuMissoes.TINTA);
+        g.drawString(foco == Foco.CATALOGO ? "↑ ↓ ou roda: percorrer  ·  ← mochila  ·  → comprar/vender"
+                : "J move  ·  I/U divide  ·  Tab troca de lado  ·  K volta", 29, 263);
+    }
+
+    private static void desenharBotao(Graphics g, Rectangle area, String rotulo, boolean ativo) {
+        g.setColor(ativo ? new Color(0x49634d) : new Color(0x775849));
+        g.fillRect(area.x, area.y, area.width, area.height);
+        g.setColor(MenuMissoes.TINTA);
+        g.drawRect(area.x, area.y, area.width - 1, area.height - 1);
+        g.setColor(Color.WHITE);
+        g.setFont(ROTULO);
+        centralizar(g, rotulo, (int) area.getCenterX(), (int) area.getCenterY() + 4);
     }
 
     private static void centralizar(Graphics g, String texto, int centro, int base) {
@@ -252,9 +449,9 @@ final class MenuLojaVovo {
     }
 
     private static void desenharNome(Graphics g, String nome, int x, int base, int largura) {
-        g.setFont(FONTE_ITEM);
+        g.setFont(ROTULO);
         int medida = g.getFontMetrics().stringWidth(nome);
-        if (medida > largura) g.setFont(FONTE_ITEM.deriveFont(
+        if (medida > largura) g.setFont(ROTULO.deriveFont(
                 java.awt.geom.AffineTransform.getScaleInstance(largura / (double) medida, 1)));
         g.drawString(nome, x, base);
     }

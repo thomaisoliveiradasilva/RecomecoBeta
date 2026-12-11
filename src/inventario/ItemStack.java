@@ -6,6 +6,7 @@ import items.TipoItem;
 
 // CLASSE PILHA DE INTENS PARA SER COLOCADO NA HOTBAR
 public class ItemStack {
+	public static final int DURABILIDADE_MAXIMA = 100;
 
 	// VARIAVEIS
 	private final TipoItem tipo;
@@ -14,6 +15,63 @@ public class ItemStack {
 	private int xpEstudo;
 	private boolean estudoConcluido;
 	private boolean tochaApagada;
+	private int durabilidade = DURABILIDADE_MAXIMA;
+	private static final int IMPACTOS_PEDRA_PARA_CEGAR = 5;
+	private int impactosNaPedra;
+	private boolean afiado;
+
+	public int getImpactosNaPedra() { return impactosNaPedra; }
+	public boolean estaAfiado() { return afiado; }
+	public int bonusDeGume() { return afiado && !estaSemDurabilidade() ? 1 : 0; }
+
+	public void restaurarGume(int impactos, boolean afiado) {
+		if (!tipo.temDurabilidade() || impactos < 0 || impactos > IMPACTOS_PEDRA_PARA_CEGAR
+				|| impactos > 0 && tipo != TipoItem.MACHADO)
+			throw new IllegalArgumentException("Gume inválido");
+		impactosNaPedra = impactos;
+		this.afiado = afiado;
+	}
+
+	public boolean amolar() {
+		if (!tipo.temDurabilidade() || afiado && durabilidade == DURABILIDADE_MAXIMA) return false;
+		durabilidade = DURABILIDADE_MAXIMA;
+		restaurarGume(0, true);
+		return true;
+	}
+
+	public void baterMachadoNaPedra() {
+		if (tipo != TipoItem.MACHADO || impactosNaPedra >= IMPACTOS_PEDRA_PARA_CEGAR) return;
+		impactosNaPedra++;
+		durabilidade = Math.min(durabilidade, DURABILIDADE_MAXIMA
+				* (IMPACTOS_PEDRA_PARA_CEGAR - impactosNaPedra) / IMPACTOS_PEDRA_PARA_CEGAR);
+		if (durabilidade == 0) afiado = false;
+	}
+
+	public int getDurabilidade() { return durabilidade; }
+	public boolean estaSemDurabilidade() { return tipo.temDurabilidade() && durabilidade == 0; }
+
+	public void restaurarDurabilidade(int valor) {
+		if (!tipo.temDurabilidade() || valor < 0 || valor > DURABILIDADE_MAXIMA)
+			throw new IllegalArgumentException("Durabilidade inválida");
+		durabilidade = valor;
+	}
+
+	public void desgastar() {
+		if (tipo.temDurabilidade() && durabilidade > 0 && --durabilidade == 0) afiado = false;
+	}
+
+	public boolean mesmoEquipamento(ItemStack outro) {
+		return tipo == outro.tipo && nivelFerramenta == outro.nivelFerramenta && durabilidade == outro.durabilidade
+				&& impactosNaPedra == outro.impactosNaPedra && afiado == outro.afiado;
+	}
+
+	void desenharDurabilidade(java.awt.Graphics g, int x, int y, int largura) {
+		g.setColor(new java.awt.Color(0x252630));
+		g.fillRect(x, y, largura, 4);
+		int preenchimento = (largura - 2) * durabilidade / DURABILIDADE_MAXIMA;
+		g.setColor(new java.awt.Color(durabilidade > 55 ? 0x6fc594 : durabilidade > 20 ? 0xffc568 : 0xe56a62));
+		g.fillRect(x + 1, y + 1, preenchimento, 2);
+	}
 
 	public boolean tochaApagada() { return tochaApagada; }
 
@@ -64,6 +122,9 @@ public class ItemStack {
 	    copia.xpEstudo = xpEstudo;
 	    copia.estudoConcluido = estudoConcluido;
 	    copia.tochaApagada = tochaApagada;
+	    copia.durabilidade = durabilidade;
+	    copia.impactosNaPedra = impactosNaPedra;
+	    copia.afiado = afiado;
 
 	    if (tipo.podeEquiparNaLateral()) {
 	        copia.setNivelFerramenta(nivelFerramenta);
@@ -86,7 +147,7 @@ public class ItemStack {
 			case 5 -> " · AÇO MALIGNO";
 			default -> "";
 		};
-		return tipo.getNome() + qualidade;
+		return tipo.getNome() + qualidade + (afiado ? " · AFIADO" : "");
 	}
 	
 	public int getQuantidade() {

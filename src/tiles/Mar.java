@@ -38,11 +38,16 @@ public class Mar extends Rio {
         }
     }
 
-    public static void renderizarReflexosNoMapa(Graphics g, Shape agua) {
+    public static int quadrosReflexosNoMapa() { return SUPERFICIE.getWidth(); }
+
+    public static int quadroReflexosNoMapa() {
+        return (int) (Game.getPassosMundo() / TICKS_POR_PIXEL % quadrosReflexosNoMapa());
+    }
+
+    public static void renderizarReflexosNoMapa(Graphics g, Shape agua, int deslocamento) {
         Graphics2D reflexos = (Graphics2D) g.create();
         try {
             int largura = SUPERFICIE.getWidth();
-            int deslocamento = (int) (Game.getPassosMundo() / TICKS_POR_PIXEL % largura);
             reflexos.setComposite(AlphaComposite.SrcOver.derive(0.18f));
             reflexos.setPaint(new TexturePaint(SUPERFICIE,
                     new Rectangle(deslocamento, 0, largura, SUPERFICIE.getHeight())));

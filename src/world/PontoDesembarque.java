@@ -11,6 +11,11 @@ public enum PontoDesembarque {
     ILHA_DISTANTE("Ilha Distante", 1155, 329, 1135, 351),
     ILHA_DA_RUINA("Ilha da Ruína", 380, 375, 393, 405);
 
+    static final int PIER_PRINCIPAL_TERRA_X = 134;
+    static final int PIER_PRINCIPAL_TERRA_Y = 146;
+    static final int PIER_PRINCIPAL_MAR_X_ORIGINAL = 84;
+    static final int PIER_PRINCIPAL_MAR_Y_ORIGINAL = 43;
+
     final String nome;
     final int terraX;
     final int terraY;
@@ -29,7 +34,13 @@ public enum PontoDesembarque {
         return new Rectangle(terraX - margem - 6, terraY - margem - 5, 13, 11);
     }
 
-    String nomeCais() { return this == CONTINENTE ? "Píer das Pedras" : "Píer · " + nome; }
+    String nomeCais() {
+        return switch (this) {
+            case CONTINENTE -> "Píer das Pedras";
+            case VILAREJO -> "Píer e oficina do Vilarejo";
+            default -> "Píer · " + nome;
+        };
+    }
 
     static void desenharMarcador(Graphics g, int x, int y) {
         g.setColor(new Color(65, 41, 32));

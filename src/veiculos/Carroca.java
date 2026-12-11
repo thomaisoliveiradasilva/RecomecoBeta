@@ -813,7 +813,7 @@ public class Carroca extends Veiculo {
 		atualizarAnimacao(deslocamentoPermitido);
 
 		// TOCA O SOM SOMENTE QUANDO A CARROÇA REALMENTE SE MOVE.
-		audios.Audio.atualizarSomCarroca(deslocamentoPermitido != 0);
+		audios.Audio.atualizarSomCarroca(deslocamentoPermitido != 0 && !cena.jogadorEstaNaAgua());
 
 	}
 

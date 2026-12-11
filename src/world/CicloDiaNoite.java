@@ -316,6 +316,14 @@ public class CicloDiaNoite {
 			Point luz = pier.centroDaLuzDoFarol();
 			abrirLuz(g, (luz.x - cena.getCameraRenderX()) * zoom,
 					(luz.y - cena.getCameraRenderY()) * zoom, (float) (110 * zoom), 200);
+		} else if (cena instanceof TopoFarol topo) {
+			Point luz = topo.centroDaLanterna();
+			abrirLuz(g, (luz.x - cena.getCameraRenderX()) * zoom,
+					(luz.y - cena.getCameraRenderY()) * zoom, (float) (230 * zoom));
+		} else if (cena instanceof SubidaFarol subida) {
+			for (Point luz : subida.luzes())
+				abrirLuz(g, (luz.x - cena.getCameraRenderX()) * zoom,
+						(luz.y - cena.getCameraRenderY()) * zoom, (float) (160 * zoom));
 		}
 		for (var bloco : cena.getPlataformasTiles()) {
 			if (bloco instanceof plataformaTiles.ForjaRustica forja && forja.estaPronta()

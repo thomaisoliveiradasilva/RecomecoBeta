@@ -14,6 +14,11 @@ public final class ArteInteriorBarco {
 
     public static final BufferedImage CABINE = new Spritsheet("/res/veiculos/cabine-barco.png").spritsheet;
     public static final BufferedImage PORAO = new Spritsheet("/res/veiculos/porao-barco.png").spritsheet;
+    public static final BufferedImage PORAO_MOBILIADO = imagem(PORAO.getWidth(), PORAO.getHeight(), g -> {
+        g.drawImage(PORAO, 0, 0, null);
+        g.drawImage(PORAO, 10, 67, 36, 98, 234, 67, 260, 98, null);
+        quarto(g);
+    });
     public static final BufferedImage MAQUINAS = new Spritsheet("/res/veiculos/sala-maquinas-barco.png").spritsheet;
     public static final BufferedImage MOTOR = imagem(62, 34, ArteInteriorBarco::motor);
     public static final BufferedImage ENGRENAGEM = imagem(16, 16, g -> {
@@ -56,6 +61,42 @@ public final class ArteInteriorBarco {
         g.setColor(new Color(cor));
         g.fillPolygon(new int[] {x + canto, x + w - canto, x + w, x + w, x + w - canto, x + canto, x, x},
                 new int[] {y, y, y + canto, y + h - canto, y + h, y + h, y + h - canto, y + canto}, 8);
+    }
+
+    private static void quarto(Graphics2D g) {
+        ret(g, CONTORNO, 94, 33, 136, 65);
+        ret(g, 0x604e46, 96, 36, 132, 61);
+        ret(g, 0x766252, 97, 38, 130, 49);
+        for (int y = 42; y < 88; y += 10) ret(g, 0x89705a, 97, y, 130, 1);
+        ret(g, 0x52433d, 97, 87, 130, 3);
+        ret(g, 0x435861, 118, 88, 64, 8);
+        ret(g, 0x61818a, 122, 90, 56, 4);
+        ret(g, CONTORNO, 143, 42, 28, 22);
+        ret(g, ACO, 145, 44, 24, 18);
+        ret(g, 0x224758, 147, 46, 20, 14);
+        ret(g, 0x75a2b0, 148, 54, 18, 5);
+        ret(g, 0xa2c4ca, 149, 53, 5, 1);
+
+        ret(g, CONTORNO, 103, 65, 6, 31);
+        ret(g, 0x7e533e, 104, 66, 4, 25);
+        oitavado(g, CONTORNO, 107, 76, 67, 15, 2);
+        ret(g, 0xe3d8bc, 109, 77, 20, 6);
+        ret(g, 0xab9f8a, 109, 83, 17, 3);
+        ret(g, 0x3d7b7d, 130, 77, 42, 10);
+        ret(g, 0x6ba3a0, 130, 77, 41, 2);
+        ret(g, 0x97b9aa, 159, 79, 4, 7);
+        ret(g, 0x754d3c, 109, 87, 63, 3);
+        ret(g, CONTORNO, 166, 90, 5, 6);
+
+        oitavado(g, CONTORNO, 191, 53, 33, 44, 2);
+        ret(g, 0x99684b, 193, 56, 29, 37);
+        ret(g, 0xbf8860, 194, 56, 27, 2);
+        ret(g, 0x794f3f, 195, 60, 11, 23);
+        ret(g, 0x794f3f, 209, 60, 11, 23);
+        ret(g, 0x533a35, 194, 85, 27, 1);
+        ret(g, 0xd9b16b, 203, 72, 2, 3);
+        ret(g, 0xd9b16b, 210, 72, 2, 3);
+        ret(g, 0xd9b16b, 205, 88, 5, 2);
     }
 
     private static void motor(Graphics2D g) {

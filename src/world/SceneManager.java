@@ -83,6 +83,8 @@ public class SceneManager {
 		cenas.put("mapa", worldMap);
 		cenas.put("pier", pier);
 		cenas.put("casaFarol", casaFarol);
+		cenas.put("subidaFarol", casaFarol.getSubida());
+		cenas.put("topoFarol", casaFarol.getSubida().getTopo());
 		cenas.put("floresta", floresta);
 		cenas.put("sobAPonte", sobAPonte);
 		cenas.put("barraca", barraca);
@@ -536,6 +538,8 @@ public class SceneManager {
 					case "sobAPonte" -> new SobAPonte(player, hotbar);
 					case "barraca" -> new BarracaInterior(player, hotbar);
 					case "casaFarol" -> new CasaFarol(player, hotbar, pier);
+					case "subidaFarol" -> new SubidaFarol(player, hotbar, casaFarol);
+					case "topoFarol" -> new TopoFarol(player, hotbar, casaFarol.getSubida());
 					case "bambuzalProfundo" -> new BambuzalProfundo(player, hotbar);
 					case "passagemEntreIlhas" -> new PassagemEntreIlhas(player, hotbar);
 					case "ilhaDaTravessia" -> new IlhaDaTravessia(player, hotbar);

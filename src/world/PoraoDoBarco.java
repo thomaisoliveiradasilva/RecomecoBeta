@@ -17,19 +17,22 @@ final class PoraoDoBarco extends CenarioDoAbrigo {
     private static final int ESCADA_X = 128;
     private static final int CENTRO_ESCADA = ESCADA_X - 8;
     private static final int PES_ENTRADA = TETO + 16;
-    private static final int PORTA_MAQUINAS_X = 492;
+    private static final int PORTA_MAQUINAS_X = 46;
+    private static final int PORTA_SUBMARINO_X = 492;
     private static final int ALCANCE_PORTA = 24;
     private static final int TOPO_ARTE = 96;
 
     private final BarcoInterior cabine;
     private final Barco barco;
     private final SalaDeMaquinas salaDeMaquinas;
+    private final SalaDoSubmarino salaDoSubmarino;
 
     PoraoDoBarco(Player jogador, Hotbar hotbar, BarcoInterior cabine, Barco barco) {
         super(jogador, hotbar, LARGURA, PISO);
         this.cabine = cabine;
         this.barco = barco;
         this.salaDeMaquinas = new SalaDeMaquinas(jogador, hotbar, this, barco);
+        this.salaDoSubmarino = new SalaDoSubmarino(jogador, hotbar, this, cabine, barco);
     }
 
     boolean descer(Player jogador, int centroAlcapao) {
@@ -47,15 +50,22 @@ final class PoraoDoBarco extends CenarioDoAbrigo {
     }
 
     boolean voltarDaSalaDeMaquinas(Player jogador) {
-        return viajar(jogador, this, PORTA_MAQUINAS_X - 32, PISO, true);
+        return viajar(jogador, this, PORTA_MAQUINAS_X + 32, PISO, true);
+    }
+
+    boolean voltarDaSalaDoSubmarino(Player jogador) {
+        return viajar(jogador, this, PORTA_SUBMARINO_X - 32, PISO, true);
     }
 
     @Override public boolean temPortaEmContato(Player jogador) {
-        return perto(jogador, PORTA_MAQUINAS_X, PISO, ALCANCE_PORTA);
+        return perto(jogador, PORTA_MAQUINAS_X, PISO, ALCANCE_PORTA)
+                || perto(jogador, PORTA_SUBMARINO_X, PISO, ALCANCE_PORTA);
     }
 
     @Override public boolean interagirPorta(Player jogador) {
-        return temPortaEmContato(jogador) && podeInteragir(jogador) && salaDeMaquinas.entrar(jogador);
+        if (!podeInteragir(jogador)) return false;
+        if (perto(jogador, PORTA_MAQUINAS_X, PISO, ALCANCE_PORTA)) return salaDeMaquinas.entrar(jogador);
+        return perto(jogador, PORTA_SUBMARINO_X, PISO, ALCANCE_PORTA) && salaDoSubmarino.entrar(jogador);
     }
 
     @Override public double getZoom() { return 0.93; }
@@ -88,9 +98,12 @@ final class PoraoDoBarco extends CenarioDoAbrigo {
 
     @Override
     protected void renderizarCenario(Graphics g) {
-        SpritePixel.desenhar(g, ArteInteriorBarco.PORAO, 0, TOPO_ARTE, LARGURA,
+        SpritePixel.desenhar(g, ArteInteriorBarco.PORAO_MOBILIADO, 0, TOPO_ARTE, LARGURA,
                 Barco.escala(ArteInteriorBarco.PORAO.getHeight()), null);
-        if (temPortaEmContato(player)) placa(g, "J  Sala de máquinas", PORTA_MAQUINAS_X, PISO - 70);
+        if (perto(player, PORTA_MAQUINAS_X, PISO, ALCANCE_PORTA))
+            placa(g, "J  Sala de máquinas", PORTA_MAQUINAS_X + 20, PISO - 70);
+        if (perto(player, PORTA_SUBMARINO_X, PISO, ALCANCE_PORTA))
+            placa(g, "J  Sala do submarino", PORTA_SUBMARINO_X, PISO - 70);
     }
 
     @Override

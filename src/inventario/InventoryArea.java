@@ -11,6 +11,7 @@ public enum InventoryArea {
 	DESCRICAO,
 	HOTBAR,
 	ESTUDO,
-	ESTUDO_ITEM
+	ESTUDO_ITEM,
+	AMOLADOR
 
 }

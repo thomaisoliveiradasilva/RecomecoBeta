@@ -143,6 +143,7 @@ public class InventoryMenu {
 
 	private MenuMissoes menuMissoes;
 	private MenuLojaVovo menuLojaVovo;
+	private final MenuAmolador menuAmolador = new MenuAmolador(this);
 	private boolean lojaVovoAberta;
 	private boolean missoesAbertas;
 	private boolean focoMissoes;
@@ -301,7 +302,11 @@ public class InventoryMenu {
 	}
 
 	public void atualizarFabricacao() {
-		if (estaComPainelConstrucaoAberto()) painelConstrucao.atualizarFabricacao(System.nanoTime());
+		long agora = System.nanoTime();
+		if (estaComPainelConstrucaoAberto()) painelConstrucao.atualizarFabricacao(agora);
+		var loja = menuLojaVovo;
+		if (loja != null) loja.atualizarEntrega(agora);
+		menuAmolador.tick();
 	}
 
 	public void soltarTeclaFabricacao(int tecla) {
@@ -727,7 +732,7 @@ public class InventoryMenu {
 	public boolean abrirLojaVovo() {
 		if (estaAberto() || itemNaMao != null) return false;
 		alternar();
-		menuLojaVovo = new MenuLojaVovo(inventory);
+		menuLojaVovo = new MenuLojaVovo(this);
 		lojaVovoAberta = true;
 		Audio.tocarConfirmar();
 		return true;
@@ -736,7 +741,10 @@ public class InventoryMenu {
 	public void receberTeclaLojaVovo(int tecla) {
 		switch (tecla) {
 			case java.awt.event.KeyEvent.VK_K, java.awt.event.KeyEvent.VK_ESCAPE,
-					java.awt.event.KeyEvent.VK_BACK_SPACE -> alternar();
+					java.awt.event.KeyEvent.VK_BACK_SPACE -> {
+				if (itemNaMao != null) devolverItemNaMao();
+				else alternar();
+			}
 			default -> menuLojaVovo.receberTecla(tecla);
 		}
 	}
@@ -744,6 +752,53 @@ public class InventoryMenu {
 	public boolean clicarLojaVovo(int mouseX, int mouseY) {
 		if (!lojaVovoAberta) return false;
 		menuLojaVovo.clicar(mouseX, mouseY);
+		return true;
+	}
+
+	public boolean dividirPilhaNaLoja(int x, int y) {
+		if (!lojaVovoAberta) return false;
+		menuLojaVovo.dividirPilha(x, y);
+		return true;
+	}
+
+	public void rolarLojaVovo(int x, int y, int passos) {
+		if (lojaVovoAberta) menuLojaVovo.rolar(x, y, passos);
+	}
+
+	public void arrastarRolagemLojaVovo(int y) {
+		if (lojaVovoAberta) menuLojaVovo.arrastarRolagem(y);
+	}
+
+	public void soltarRolagemLojaVovo() {
+		if (lojaVovoAberta) menuLojaVovo.soltarRolagem();
+	}
+
+	public boolean abrirAmolador(objetos.Amolador amolador) {
+		if (estaAberto() || itemNaMao != null) return false;
+		alternar();
+		menuAmolador.abrir(amolador);
+		Audio.tocarConfirmar();
+		return true;
+	}
+
+	public boolean estaComAmoladorAberto() { return menuAmolador.estaAberto(); }
+
+	public void receberTeclaAmolador(int tecla) {
+		switch (tecla) {
+			case java.awt.event.KeyEvent.VK_K, java.awt.event.KeyEvent.VK_ESCAPE, java.awt.event.KeyEvent.VK_BACK_SPACE -> {
+				menuAmolador.soltarU();
+				if (itemNaMao != null) devolverItemNaMao();
+				else alternar();
+			}
+			default -> menuAmolador.tecla(tecla);
+		}
+	}
+
+	public void soltarUAmolador() { menuAmolador.soltarU(); }
+
+	public boolean clicarAmolador(int x, int y, boolean dividir) {
+		if (!estaComAmoladorAberto()) return false;
+		menuAmolador.clicar(x, y, dividir);
 		return true;
 	}
 
@@ -865,6 +920,7 @@ public class InventoryMenu {
 		if (inventory.estaAberto()) {
 			devolverItemNaMao();
 		}
+		menuAmolador.fechar();
 
 		// SE O INVENTARIO ESTA FECHADO, ELE SERÁ ABERTO AGORA
 		if (!inventory.estaAberto()) {
@@ -1696,7 +1752,7 @@ public class InventoryMenu {
 
 		ItemStack destino = lerItem(area, indice);
 		// SÓ JUNTA AS PILHAS SE AINDA HOUVER ESPAÇO NO DESTINO.
-		if (destino != null && destino.getTipo() == itemNaMao.getTipo()
+		if (area != InventoryArea.AMOLADOR && destino != null && destino.mesmoEquipamento(itemNaMao)
 				&& destino.getQuantidade() < destino.getTipo().getLimitePilha()) {
 			int transferir = Math.min(itemNaMao.getQuantidade(),
 					destino.getTipo().getLimitePilha() - destino.getQuantidade());
@@ -1774,6 +1830,7 @@ public class InventoryMenu {
 			case LATERAL -> inventory.getCursor().getLateral().aceita(item);
 			case MOCHILA, ESTUDO_ITEM -> true;
 			case ESTUDO -> item == null || item.getMetaEstudo() > 0;
+			case AMOLADOR -> objetos.Amolador.aceita(item);
 			default -> false;
 		};
 	}
@@ -1806,6 +1863,10 @@ public class InventoryMenu {
 			return;
 		}
 		int indice = getIndiceDeArea(area);
+		pegarUmItem(area, indice);
+	}
+
+	void pegarUmItem(InventoryArea area, int indice) {
 		ItemStack pilha = lerItem(area, indice);
 		//
 		if (pilha == null) {
@@ -1817,7 +1878,7 @@ public class InventoryMenu {
 			areaOrigem = area;
 			indiceOrigem = indice;
 		} else {
-			if (itemNaMao.getTipo() != pilha.getTipo()
+			if (!itemNaMao.mesmoEquipamento(pilha)
 					|| itemNaMao.getQuantidade() == itemNaMao.getTipo().getLimitePilha()) {
 				return;
 			}
@@ -1839,7 +1900,7 @@ public class InventoryMenu {
 		ItemStack origem = lerItem(areaOrigem, indiceOrigem);
 		if (origem == null) {
 			escreverItem(areaOrigem, indiceOrigem, itemNaMao);
-		} else if (origem.getTipo() == itemNaMao.getTipo()
+		} else if (areaOrigem != InventoryArea.AMOLADOR && origem.mesmoEquipamento(itemNaMao)
 				&& origem.getQuantidade() + itemNaMao.getQuantidade() <= origem.getTipo().getLimitePilha()) {
 			origem.setQuantidade(origem.getQuantidade() + itemNaMao.getQuantidade());
 		} else {
@@ -1869,6 +1930,8 @@ public class InventoryMenu {
 			return inventory.getLivroEstudoPortatil();
 		case ESTUDO_ITEM:
 			return pilhaEmEstudo;
+		case AMOLADOR:
+			return menuAmolador.ferramenta();
 
 		default:
 			throw new IllegalArgumentException("esta área não armazena intes.");
@@ -1896,6 +1959,9 @@ public class InventoryMenu {
 			break;
 		case ESTUDO_ITEM:
 			pilhaEmEstudo = item;
+			break;
+		case AMOLADOR:
+			menuAmolador.definirFerramenta(item);
 			break;
 
 		default:
@@ -1977,7 +2043,8 @@ public class InventoryMenu {
 	// DESENHA O MENU QUANDO O INVENTÁRIO ESTÁ ABERTO.m
 	public void render(Graphics g) {
 		if (!estaAberto()) { entradaMenu.reiniciar(); return; }
-		Object chave = lojaVovoAberta ? menuLojaVovo
+		Object chave = estaComAmoladorAberto() ? menuAmolador
+				: lojaVovoAberta ? menuLojaVovo
 				: missoesAbertas ? menuMissoes
 				: menuForja.estaAberto() ? menuForja
 				: estaComFornalhaAberta() ? menuFornalha
@@ -1998,6 +2065,10 @@ public class InventoryMenu {
 	}
 
 	private void renderConteudo(Graphics g) {
+		if (estaComAmoladorAberto()) {
+			menuAmolador.render(g);
+			return;
+		}
 		if (lojaVovoAberta) {
 			menuLojaVovo.render(g);
 			return;
@@ -2473,6 +2544,7 @@ public class InventoryMenu {
 	}
 
 	public void reiniciarPartida() {
+		menuAmolador.fechar();
 
 		menuMarceneiro.fechar();
 		menuFerreiro.fechar();
@@ -2579,7 +2651,8 @@ public class InventoryMenu {
 			int altura = Math.max(1, (int) Math.round(imagem.getHeight() * escala));
 			graficos.SpritePixel.desenhar(g, imagem, px + (ESPACAMENTO_MOCHILA - largura) / 2,
 					py + (ESPACAMENTO_MOCHILA - altura) / 2 - 1 - salto, largura, altura, null);
-			graficos.NumerosPixel.desenharQuantidade(g, quantidade, px + 26, py + 25);
+			if (pilha.getTipo().temDurabilidade()) pilha.desenharDurabilidade(g, px + 5, py + 22, 18);
+			else graficos.NumerosPixel.desenharQuantidade(g, quantidade, px + 26, py + 25);
 		}
 	}
 
@@ -2596,7 +2669,9 @@ public class InventoryMenu {
 				int px = i < 5 ? x + 312 : x + 205 + (i - 5) * ESPACAMENTO_MOCHILA;
 				int py = i < 5 ? y + 39 + i * ESPACAMENTO_MOCHILA : y + 174;
 				desenho.drawImage(pilha.getIcone(), px + 6, py + 4, 16, 16, null);
-				if (pilha.getQuantidade() > 1) {
+				if (pilha.getTipo().temDurabilidade()) {
+					pilha.desenharDurabilidade(desenho, px + 5, py + 21, 18);
+				} else if (pilha.getQuantidade() > 1) {
 					graficos.NumerosPixel.desenharQuantidade(desenho, pilha.getQuantidade(), px + 25, py + 24);
 				}
 			}
@@ -2649,6 +2724,8 @@ public class InventoryMenu {
 		graficos.SpritePixel.desenhar(g, imagem, imagemX, imagemY, null);
 		if (pilha.getMetaEstudo() > 0)
 			Experiencia.desenharProgressoLivro(g, pilha, imagemX, imagemY + imagem.getHeight() + 1, imagem.getWidth());
+		else if (pilha.getTipo().temDurabilidade())
+			pilha.desenharDurabilidade(g, px + 5, py + 24, 22);
 		else
 			graficos.NumerosPixel.desenharQuantidade(g, quantidade, px + 28, py + 28);
 	}
@@ -2665,6 +2742,7 @@ public class InventoryMenu {
 	public ItemStack getItemSelecionado() {
 		return inventory.getHotbar().getItemSelecionado();
 	}
+
 
 	// RETORNA A HOTBAR PARA SER USADA PELOS CENARIOS
 	public Hotbar getHotbar() {

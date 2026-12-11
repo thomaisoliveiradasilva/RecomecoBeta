@@ -89,6 +89,8 @@ abstract class CenarioDoAbrigo extends SceneRecursos {
         renderizarInterface(g);
     }
 
+    protected void desenharJogadorNoCenario(Graphics g) { player.render(g); }
+
     protected void desenharCamadaDoCenario(Graphics g) {
         renderizarCenario(g);
         renderizarConstrucoes(g);
@@ -97,7 +99,7 @@ abstract class CenarioDoAbrigo extends SceneRecursos {
         renderizarEscadasProntas(g);
         player.renderTroncos(g);
         renderizarItensNoChao(g);
-        player.render(g);
+        desenharJogadorNoCenario(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
         player.renderObjetoNasMaos(g);

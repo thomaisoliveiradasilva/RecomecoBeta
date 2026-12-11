@@ -27,8 +27,8 @@ public class CasaInterior extends SceneRecursos {
 	public static final int ALTURA = escala(BACKGROUND.getHeight());
 
 	// TOPO DO TRONCO QUE FORMA O PISO, NA LINHA 192 DO PNG.
-	private static final int PISO_Y = escala(192);
-	private static final int ESPESSURA_COLUNA = escala(16);
+	static final int PISO_Y = escala(192);
+	static final int ESPESSURA_COLUNA = escala(16);
 
 	private final Player jogador;
 	private final Scene exterior;
@@ -89,7 +89,7 @@ public class CasaInterior extends SceneRecursos {
         };
     }
 
-	private static int escala(int valor) {
+	static int escala(int valor) {
 		return (int) Math.round(valor * ESCALA_INTERIOR);
 	}
 

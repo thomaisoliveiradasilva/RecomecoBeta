@@ -31,6 +31,8 @@ public class ConstructionGrid {
 	static final int SLOT_ENGRENAGEM = 24;
 	static final int SLOT_CORREIA = 26;
 	static final int SLOT_FILTRO = 27;
+	static final int SLOT_AMOLADOR = 28;
+	static final int SLOT_JANGADA = 29;
 	static final int BARROTES_POR_BALDE = 10;
 	static final int FERRO_POR_BALDE = 2;
 
@@ -124,6 +126,13 @@ public class ConstructionGrid {
 		var filtro = TipoItem.FILTRO_DE_OLEO.getSprite();
 		definir(SLOT_FILTRO, -1, "Filtro de óleo", filtro, filtro,
 				new ItemStack(TipoItem.BARRA_COBRE, 1), new ItemStack(TipoItem.CARVAO, 1));
+		var jangada = TipoItem.JANGADA.getSprite();
+		definir(SLOT_JANGADA, -1, "Jangada", jangada, jangada,
+				new ItemStack(TipoItem.TABUA, 8), new ItemStack(TipoItem.MADEIRA_FINA, 4));
+		var amolador = TipoItem.AMOLADOR.getSprite();
+		definir(SLOT_AMOLADOR, -1, "Amolador", amolador, amolador,
+				new ItemStack(TipoItem.BARRA_FERRO, 1), new ItemStack(TipoItem.MADEIRA_FINA, 10),
+				new ItemStack(TipoItem.PEDRA, 10));
 		BufferedImage forja = plataformaTiles.ForjaRustica.getPrevia();
 		definir(25, plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR, "Forja rústica",
 				miniatura(forja, 16), forja,

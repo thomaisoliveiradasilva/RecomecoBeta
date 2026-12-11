@@ -34,6 +34,13 @@ public class BarcoInterior extends Scene {
 	private static final int QUADROS_SENTAR = 3;
 	private static final int TICKS_POR_QUADRO_SENTAR = 8;
 	private static final int TICKS_SENTAR = QUADROS_SENTAR * TICKS_POR_QUADRO_SENTAR;
+	private static final int MENU_X = (Game.CANVASWIDTH - 372) / 2;
+	private static final int MENU_Y = Game.CANVASHEIGHT - 99;
+	private static final Rectangle PILOTAR = new Rectangle(24, 29, 152, 32);
+	private static final Rectangle LEVANTAR = new Rectangle(196, 29, 152, 32);
+	private static final Spritsheet ARTE_MENU = new Spritsheet("/res/menus/inventario.png");
+	private static final BufferedImage PERGAMINHO = ARTE_MENU.getSprite(2308, 638, 372, 48);
+	private static final BufferedImage BOTAO_MENU = ARTE_MENU.getSprite(2497, 386, 152, 32);
 
 	private enum Volante { LIVRE, SENTANDO, ESCOLHENDO, PARTIDA }
 
@@ -46,6 +53,7 @@ public class BarcoInterior extends Scene {
 	private volatile boolean navegarSelecionado;
 	private int ticksSentar;
 	private NavegacaoBarco navegacao;
+	private ConvesNoMar convesParaMergulhoCosteiro;
 
 	private final Plataforma piso = new Plataforma(-Barco.escala(32), PISO_Y, LARGURA + Barco.escala(32), 1);
 
@@ -139,7 +147,16 @@ public class BarcoInterior extends Scene {
 	boolean voltarDaAtracacao() {
 		Rectangle corpo = jogador.getHitbox();
 		int x = jogador.getX() + ASSENTO_X - Barco.escala(18) - (int) corpo.getCenterX();
-		return Game.sceneManager.irPara(this, x, getEntradaY());
+		if (!Game.sceneManager.irPara(this, x, getEntradaY())) return false;
+		jogador.direcaoAtual = jogador.direita;
+		return true;
+	}
+
+	boolean lancarSubmarino() {
+		if (navegacao != null && navegacao.explorando()) return navegacao.lancarSubmarino();
+		if (convesParaMergulhoCosteiro == null)
+			convesParaMergulhoCosteiro = new ConvesNoMar(jogador, getHotbarSave(), this, barco);
+		return convesParaMergulhoCosteiro.lancarSubmarino(OceanoProfundo.Regiao.MAR_ABERTO);
 	}
 
 	boolean voltarDoPorao(Player player) {
@@ -252,25 +269,48 @@ public class BarcoInterior extends Scene {
 	}
 
 	private void renderizarMenuVolante(Graphics g) {
-		Graphics menu = g.create(Game.CANVASWIDTH / 2 - 152, 24, 304, 79);
+		Graphics menu = g.create(MENU_X, MENU_Y, 372, 86);
 		try {
-			menu.setColor(new Color(22, 25, 32, 245));
-			menu.fillRect(0, 0, 304, 79);
-			menu.setColor(new Color(214, 184, 137));
-			menu.drawRect(0, 0, 303, 78);
+			desenharFundoMenu(menu);
 			menu.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+			menu.setColor(new Color(0x412b21));
+			escreverCentralizado(menu, "Volante do barco", 186, 20);
 			boolean pronto = podeNavegar();
-			String primeiraOpcao = pronto ? "Navegar" : barco.motorReparado() ? "Sem combustível" : "Motor avariado";
-			Color cor = pronto ? new Color(38, 120, 66) : new Color(70, 73, 81);
-			desenharOpcao(menu, 13, primeiraOpcao, cor, navegarSelecionado);
-			desenharOpcao(menu, 156, "Levantar", new Color(156, 49, 53), !navegarSelecionado);
-			menu.setColor(Color.WHITE);
-			if (pronto) menu.drawString("Setas  ·  J confirmar  ·  K voltar", 51, 65);
-			else menu.drawString(barco.motorReparado() ? "Abasteça na sala de máquinas."
-					: "Repare o motor na sala de máquinas.", 18, 65);
+			String primeiraOpcao = pronto ? "Pilotar" : barco.motorReparado() ? "Sem combustível" : "Motor avariado";
+			desenharBotaoVolante(menu, PILOTAR, primeiraOpcao, navegarSelecionado, pronto);
+			desenharBotaoVolante(menu, LEVANTAR, "Levantar", !navegarSelecionado, true);
+			menu.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
+			menu.setColor(new Color(0x412b21));
+			String ajuda = pronto ? "Setas selecionam  ·  J confirma  ·  K volta"
+					: barco.motorReparado() ? "Abasteça na sala de máquinas." : "Repare o motor na sala de máquinas.";
+			escreverCentralizado(menu, ajuda, 186, 76);
 		} finally {
 			menu.dispose();
 		}
+	}
+
+	public boolean clicarVolante(int x, int y) {
+		if (volante != Volante.ESCOLHENDO) return menuVolanteAberto();
+		x -= MENU_X;
+		y -= MENU_Y;
+		if (PILOTAR.contains(x, y) && podeNavegar()) volante = Volante.PARTIDA;
+		else if (LEVANTAR.contains(x, y)) volante = Volante.LIVRE;
+		return true;
+	}
+
+	static void desenharFundoMenu(Graphics g) {
+		SpritePixel.desenhar(g, PERGAMINHO, 0, 0, 372, 86, null);
+	}
+
+	static void desenharBotaoVolante(Graphics g, Rectangle area, String texto, boolean selecionado, boolean ativo) {
+		SpritePixel.desenhar(g, BOTAO_MENU, area.x, area.y, null);
+		if (selecionado) graficos.SeletorAnimado.desenhar(g, area, new Color(0xffdc89));
+		g.setColor(new Color(ativo ? 0xffe1a4 : 0xbea391));
+		escreverCentralizado(g, texto, (int) area.getCenterX(), area.y + 21);
+	}
+
+	static void escreverCentralizado(Graphics g, String texto, int centro, int y) {
+		g.drawString(texto, centro - g.getFontMetrics().stringWidth(texto) / 2, y);
 	}
 
 	static void desenharOpcao(Graphics g, int x, String texto, Color cor, boolean selecionada) {

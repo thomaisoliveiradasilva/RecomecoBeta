@@ -19,6 +19,7 @@ public final class ObjetosSave {
 		if (o.getClass() == Alcapao.class) return "ALCAPAO";
 		if (o.getClass() == Tocha.class) return "TOCHA";
 		if (o.getClass() == Lampiao.class) return "LAMPIAO";
+		if (o.getClass() == Amolador.class) return "AMOLADOR";
 		if (o.getClass() == PortaInterior.class) return "PORTA_INTERIOR";
         if (o.getClass() == plataformaTiles.BlocoMadeira.class) return "BLOCO_MADEIRA";
         if (o.getClass() == plataformaTiles.CoberturaMadeira.class) return "COBERTURA_MADEIRA";
@@ -115,6 +116,7 @@ public final class ObjetosSave {
             case "ALCAPAO" -> new Alcapao(0, 0);
             case "TOCHA" -> new Tocha(0, 0);
             case "LAMPIAO" -> new Lampiao(0, 0);
+            case "AMOLADOR" -> new Amolador(0, 0);
             case "BAU" -> new Bau(0, 0);
             case "ARMARIO_LIVROS" -> new ArmarioLivros(0, 0);
 			case "BANCADA_MARCENEIRO" -> new MesaMarceneiro(0, 0);

@@ -6,6 +6,7 @@ import entidades.Player;
 import inventario.Hotbar;
 import main.Game;
 import objetos.Objeto;
+import objetos.Amolador;
 import objetos.Pedra;
 import objetos.Balde;
 import objetos.Bambu;
@@ -45,6 +46,45 @@ public abstract class SceneRecursos extends Scene {
 	public List<Objeto> objetos = new ArrayList<>();
 	public List<Plataforma> plataformas = new ArrayList<>();
 	protected final List<EfeitoImpacto> efeitosImpacto = new ArrayList<>();
+	private final java.util.concurrent.atomic.AtomicInteger slotAmolador = new java.util.concurrent.atomic.AtomicInteger(-1);
+
+	public void solicitarColocacaoAmolador(int slot) { slotAmolador.set(slot); }
+
+	public Amolador encontrarAmolador(Player jogador) {
+		for (Objeto objeto : objetos)
+			if (objeto instanceof Amolador amolador && amolador.aoAlcance(jogador)) return amolador;
+		return null;
+	}
+
+	@Override
+	protected void renderizarIndicadores(java.awt.Graphics g) {
+		super.renderizarIndicadores(g);
+		Amolador amolador = encontrarAmolador(player);
+		if (amolador == null) return;
+		int x = (int) Math.round((amolador.getX() + Amolador.LARGURA / 2.0 - getCameraRenderX()) * getZoom());
+		int y = (int) Math.round((amolador.getY() - 6 - getCameraRenderY()) * getZoom());
+		CenarioDoAbrigo.placa(g, "J  Amolador", x, y);
+	}
+
+	private void colocarAmoladorSolicitado() {
+		int slot = slotAmolador.getAndSet(-1);
+		if (slot < 0 || hotbar.getIndice() != slot) return;
+		var pilha = hotbar.getItem(slot);
+		if (pilha == null || pilha.getTipo() != items.TipoItem.AMOLADOR) return;
+		Rectangle corpo = player.getHitbox();
+		int x = player.direcaoAtual == player.direita ? corpo.x + corpo.width + 12
+				: corpo.x - Amolador.LARGURA - 12;
+		int y = (int) corpo.getMaxY() - Amolador.ALTURA;
+		var amolador = new Amolador(x, y);
+		if (!player.estaApoiadoNoChao() || !localLivreSobreSuperficie(amolador, player, amolador.getHitbox(), false)) {
+			if (Game.inventoryMenuAtivo != null)
+				Game.inventoryMenuAtivo.mostrarMensagemSave("Escolha um espaço livre e plano para o amolador.");
+			return;
+		}
+		if (hotbar.retirarDoSlot(slot, items.TipoItem.AMOLADOR, 1) == 0) return;
+		objetos.add(amolador);
+		audios.Audio.tocarColocarObjeto();
+	}
 
 	// Posição inicial da parte mais à esquerda da fila.
 	protected int entradaCaravanaX = 16;
@@ -344,6 +384,7 @@ public abstract class SceneRecursos extends Scene {
 
 		atualizarMovimentoDoJogador();
 		colocarLampiaoSolicitado(player);
+		colocarAmoladorSolicitado();
 		for (EfeitoImpacto efeito : efeitosImpacto)
 			efeito.tick();
 		efeitosImpacto.removeIf(EfeitoImpacto::terminou);
@@ -632,12 +673,21 @@ public abstract class SceneRecursos extends Scene {
 					&& arvore.getEstado() == ArvoreQuadrada.Estado.EM_PE;
 
 			int multiplicador = arvoreEmPe ? player.getDanoParaDerrubarArvore() : player.getMultiplicadorGolpe();
+			int impactosNaPedra = ferramenta.getImpactosNaPedra();
 			boolean acertou = alvo instanceof Pedra || alvo instanceof ArvoreQuadrada
 					? alvo.receberGolpe(ferramenta, multiplicador) : alvo.receberGolpe(ferramenta);
 			if (acertou) {
 				efeitosImpacto.add(new EfeitoImpacto(alvo, (int) player.getHitbox().getCenterX(), contato));
+				if (ferramenta.getImpactosNaPedra() != impactosNaPedra) {
+					if (ferramenta.estaSemDurabilidade() && Game.inventoryMenuAtivo != null)
+						Game.inventoryMenuAtivo.mostrarMensagemSave("O machado ficou cego ao bater na pedra.");
+					return;
+				}
 				inventario.Experiencia.conceder(1);
-				if (machadoNoTronco) return;
+				if (machadoNoTronco) {
+					ferramenta.desgastar();
+					return;
+				}
 				if (arvoreEmPe && ((ArvoreQuadrada) alvo).getEstado() == ArvoreQuadrada.Estado.CAINDO) {
 					inventario.Experiencia.conceder(9);
 				} else if (alvo instanceof Pedra && alvo.estaQuebrando()) {
@@ -688,6 +738,13 @@ public abstract class SceneRecursos extends Scene {
 			}
 			if (acaoCarga == AcaoCarga.PEGAR && !player.ombroComCapacidadeMaxima()) tentarPegarTroncoDoChao();
 			else if (acaoCarga == AcaoCarga.SOLTAR && !colocarTroncoNoChao()) acaoCarga = AcaoCarga.NENHUMA;
+			return;
+		}
+
+		if (jogadorEstaNaAgua() && player.temCargaQueImpedeNado()) {
+			if (player.estaPuxandoCarroca()) soltarCarrocas();
+			else if (player.temTransporteTroncos()) iniciarColocacaoNoChao();
+			else player.iniciarAnimacaoColocar();
 			return;
 		}
 

@@ -2052,6 +2052,11 @@ public abstract class Scene {
 	public boolean ambienteFechado() { return false; }
 
 	public boolean usaSomDePassoNaMadeira() { return false; }
+	public boolean jogadorEstaNaAgua() { return false; }
+
+	public void renderizarProfundidade(Graphics g) {}
+
+	public boolean comandoJangada(boolean sair) { return false; }
 
 	protected boolean recebeLuzDaLua() { return !ambienteFechado(); }
 	public int getParedeEsquerdaVeiculos() { return 0; }

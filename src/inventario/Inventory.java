@@ -127,19 +127,6 @@ public class Inventory {
 				|| main.Game.sceneManager != null && main.Game.sceneManager.temItemGuardadoOuSolto(tipo);
 	}
 
-	synchronized String comprarLivro(TipoItem tipo) {
-		if (tipo.getNivelLivroMarceneiro() == 0 || !experiencia.podeLerLivro(tipo)) return "Produto indisponível.";
-		if (temExemplar(tipo)) return "Você já tem um exemplar deste volume.";
-		int preco = tipo.getPrecoCompraLivro();
-		if (economia.saldo() < preco) return "Moedas insuficientes.";
-		ItemStack livro = new ItemStack(tipo, 1);
-		if (experiencia.itemEstudado(tipo)) livro.restaurarEstudo(livro.getMetaEstudo(), true);
-		if (hotbar.receberPilhaColetada(livro) != 1) return "Inventário cheio.";
-		economia.debitar(preco);
-		experiencia.acumular(1);
-		return "Compra concluída.";
-	}
-
 	static int precoDeCompraNaLoja(TipoItem tipo) {
 		if (tipo.getNivelLivroMarceneiro() > 0) return tipo.getPrecoCompraLivro();
 		return switch (tipo) {
@@ -149,18 +136,32 @@ public class Inventory {
 			case ENGRENAGEM_PRINCIPAL -> 48;
 			case CORREIA_DE_COMANDO -> 20;
 			case FILTRO_DE_OLEO -> 26;
+			case ROUPA_MERGULHO -> 120;
+			case SUBMARINO -> 480;
 			default -> 0;
 		};
 	}
 
-	synchronized String comprarNaLoja(TipoItem tipo) {
-		if (tipo.getNivelLivroMarceneiro() > 0) return comprarLivro(tipo);
+	record Compra(String aviso, DestinoFabricacao destino) {
+		Compra(String aviso) { this(aviso, null); }
+	}
+
+	synchronized Compra comprarNaLoja(TipoItem tipo) {
+		boolean livro = tipo.getNivelLivroMarceneiro() > 0;
 		int preco = precoDeCompraNaLoja(tipo);
-		if (preco <= 0) return "Produto indisponível.";
-		if (economia.saldo() < preco) return "Moedas insuficientes.";
-		if (hotbar.receberPilhaColetada(new ItemStack(tipo, 1)) != 1) return "Inventário cheio.";
+		if (preco <= 0 || livro && !experiencia.podeLerLivro(tipo)) return new Compra("Produto indisponível.");
+		if (livro && temExemplar(tipo)) return new Compra("Você já tem um exemplar deste volume.");
+		if (economia.saldo() < preco) return new Compra("Moedas insuficientes.");
+		DestinoFabricacao destino = guardarProduto(tipo);
+		if (destino == null) return new Compra("Inventário cheio.");
 		economia.debitar(preco);
-		return "Compra concluída.";
+		if (livro) {
+			ItemStack exemplar = destino.area() == InventoryArea.HOTBAR
+					? hotbar.getItem(destino.indice()) : mochila.getItem(destino.indice());
+			if (experiencia.itemEstudado(tipo)) exemplar.restaurarEstudo(exemplar.getMetaEstudo(), true);
+			experiencia.acumular(1);
+		}
+		return new Compra("Compra concluída.", destino);
 	}
 
 	synchronized String vender(TipoItem tipo, int quantidade) {
@@ -237,10 +238,16 @@ public class Inventory {
 					&& !consumoAbreEspaco(produto, restante, hotbar::getItem, 1, Hotbar.TOTAL_SLOTS)) return null;
 		}
 		if (!consumirMateriais(custo)) return null;
-		int slot = hotbar.adicionarERetornarSlot(produto);
+		DestinoFabricacao destino = guardarProduto(produto);
 		if (produto == TipoItem.TOCHA) economia.avancar(Missao.TOCHAS);
-		return slot >= 0 ? new DestinoFabricacao(InventoryArea.HOTBAR, slot)
-				: new DestinoFabricacao(InventoryArea.MOCHILA, mochila.adicionarERetornarSlot(produto));
+		return destino;
+	}
+
+	private DestinoFabricacao guardarProduto(TipoItem produto) {
+		int slot = hotbar.adicionarERetornarSlot(produto);
+		if (slot >= 0) return new DestinoFabricacao(InventoryArea.HOTBAR, slot);
+		slot = mochila.adicionarERetornarSlot(produto);
+		return slot >= 0 ? new DestinoFabricacao(InventoryArea.MOCHILA, slot) : null;
 	}
 
 	private boolean consumoAbreEspaco(TipoItem produto, java.util.Map<TipoItem, Integer> restante,

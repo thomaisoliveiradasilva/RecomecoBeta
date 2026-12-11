@@ -73,6 +73,11 @@ public class Audio {
 	private static final EfeitoSonoro CONFIRMAR_MATERIAL = new EfeitoSonoro("/audios/efeitos/confirmar.wav", 180);
 	// SOM DE CONFIRMAÇÃO DO MENU, ATIVO COM O INVENTÁRIO ABERTO.
 	private static final EfeitoSonoro CONFIRMAR_MENU = new EfeitoSonoro("/audios/efeitos/confirmar.wav");
+	private static final EfeitoSonoro ENTRADA_NA_AGUA = new EfeitoSonoro("/audios/efeitos/pulando-na-aqua.wav", 0, 1f, 328, 1);
+	private static final EfeitoSonoro NADO_SUPERFICIE = new EfeitoSonoro("/audios/efeitos/nadando.wav", 0, 1f, 328, 1);
+	private static final EfeitoSonoro NADO_BREVE = new EfeitoSonoro("/audios/efeitos/nadando.wav", 1000, 1f, 328, 1);
+	private static final EfeitoSonoro CANCELAR = new EfeitoSonoro("/audios/efeitos/cancelar.wav", 0, 1f, 328, 1);
+	private static final EfeitoSonoro SIM = new EfeitoSonoro("/audios/efeitos/sim.wav", 0, 1f, 328, 1);
 	private static final EfeitoSonoro JUMP = new EfeitoSonoro("/audios/efeitos/jump2.wav");
 	private static final EfeitoSonoro SERRACIRCULAR = new EfeitoSonoro("/audios/efeitos/serraCircular.wav");
 	// CARREGA O SOM DA PORTA UMA ÚNICA VEZ.
@@ -275,6 +280,7 @@ public class Audio {
 			SERROTE_SERRANDO.atualizarLoop(false);
 			FOGO_FORNALHA.atualizarLoop(false);
 			PEDERNEIRA.atualizarLoop(false);
+			pararSonsDeNado();
 		}
 
 		ANDANDO_NA_AREIA.definirPausado(pausar);
@@ -301,6 +307,8 @@ public class Audio {
 		SERRACIRCULAR.definirPausado(pausar);
 		SUBINDO_ESCADA.definirPausado(pausar);
 		MANOBRA_BARCO.definirPausado(pausar);
+		ENTRADA_NA_AGUA.definirPausado(pausar);
+		CANCELAR.definirPausado(pausar);
 
 	}
 
@@ -392,6 +400,11 @@ public class Audio {
 		CONSTRUCAO_CONCLUIDA.fechar();
 		CONFIRMAR_MATERIAL.fechar();
 		CONFIRMAR_MENU.fechar();
+		ENTRADA_NA_AGUA.fechar();
+		NADO_SUPERFICIE.fechar();
+		NADO_BREVE.fechar();
+		CANCELAR.fechar();
+		SIM.fechar();
 		CARROCA_ANDANDO.fechar();
 		JUMP.fechar();
 		SERRACIRCULAR.fechar();
@@ -423,6 +436,24 @@ public class Audio {
 	public static void tocarDirecional() {
 		DIRECIONAL.tocar();
 	}
+
+	public static void tocarEntradaNaAgua() { ENTRADA_NA_AGUA.tocar(); }
+
+	public static void atualizarSomNado(boolean nadando) { NADO_SUPERFICIE.atualizarLoop(nadando && !pausado); }
+
+	public static void tocarNadoBreve() {
+		atualizarSomNado(false);
+		NADO_BREVE.tocar();
+	}
+
+	public static void pararSonsDeNado() {
+		NADO_SUPERFICIE.atualizarLoop(false);
+		NADO_BREVE.parar();
+	}
+
+	public static void tocarCancelar() { CANCELAR.tocar(); }
+
+	public static void tocarSim() { SIM.tocar(); }
 
 	public static void tocarXpEstudo() {
 		XP_ESTUDO.tocar();

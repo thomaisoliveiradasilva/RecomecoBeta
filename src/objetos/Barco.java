@@ -31,6 +31,7 @@ public class Barco extends Objeto {
 	private static final int TETO_LARGURA = 112;
 	public static final int CENTRO_PORTA = 76;
 	private static final int LIMITE_PROA = 202;
+	private static final int INICIO_PISO_PROA = 176;
 	private static final int FIM_PROA = 208;
 
 	private double fase;
@@ -39,6 +40,45 @@ public class Barco extends Objeto {
 			TipoItem.ENGRENAGEM_PRINCIPAL, TipoItem.CORREIA_DE_COMANDO, TipoItem.FILTRO_DE_OLEO);
 	public static final int CAPACIDADE_TANQUE = 4;
 	private static final int TODAS_AS_PECAS = (1 << PECAS_MOTOR.size()) - 1;
+	public enum Melhoria {
+		TANQUE("Tanque ampliado", "4 → 8 cargas", "4 lingotes de cobre + 6 tábuas",
+				TipoItem.BARRA_COBRE, 4, TipoItem.TABUA, 6),
+		HELICE("Hélice reforçada", "+25% em mar aberto", "5 lingotes de ferro + 2 de cobre",
+				TipoItem.BARRA_FERRO, 5, TipoItem.BARRA_COBRE, 2);
+
+		private final String nome;
+		private final String efeito;
+		private final String materiais;
+		private final TipoItem primeiro;
+		private final int quantidadePrimeiro;
+		private final TipoItem segundo;
+		private final int quantidadeSegundo;
+
+		Melhoria(String nome, String efeito, String materiais, TipoItem primeiro, int quantidadePrimeiro,
+				TipoItem segundo, int quantidadeSegundo) {
+			this.nome = nome;
+			this.efeito = efeito;
+			this.materiais = materiais;
+			this.primeiro = primeiro;
+			this.quantidadePrimeiro = quantidadePrimeiro;
+			this.segundo = segundo;
+			this.quantidadeSegundo = quantidadeSegundo;
+		}
+
+		public String nome() { return nome; }
+		public String efeito() { return efeito; }
+		public String materiais() { return materiais; }
+		public TipoItem icone() { return primeiro; }
+
+		private int mascara() { return 1 << ordinal(); }
+
+		private ItemStack[] custo() {
+			return new ItemStack[] {new ItemStack(primeiro, quantidadePrimeiro),
+					new ItemStack(segundo, quantidadeSegundo)};
+		}
+	}
+
+	private volatile int melhorias;
 	private volatile int pecasMotor;
 	private volatile int combustivel;
 	private volatile PontoDesembarque pontoAtracado;
@@ -61,6 +101,16 @@ public class Barco extends Objeto {
 
 	public boolean motorReparado() { return pecasMotor == TODAS_AS_PECAS; }
 	public int getCombustivel() { return combustivel; }
+	public int capacidadeTanque() { return temMelhoria(Melhoria.TANQUE) ? 8 : CAPACIDADE_TANQUE; }
+	public double fatorVelocidadeEmMarAberto() { return temMelhoria(Melhoria.HELICE) ? 1.25 : 1; }
+
+	public boolean temMelhoria(Melhoria melhoria) { return (melhorias & melhoria.mascara()) != 0; }
+
+	public synchronized boolean instalarMelhoria(Inventory inventario, Melhoria melhoria) {
+		if (temMelhoria(melhoria) || !inventario.consumirMateriais(melhoria.custo())) return false;
+		melhorias |= melhoria.mascara();
+		return true;
+	}
 	public boolean podeDarPartida() { return motorReparado() && combustivel > 0; }
 
 	public synchronized boolean instalarPecaMotor(Inventory inventario, int slot) {
@@ -72,7 +122,7 @@ public class Barco extends Objeto {
 	}
 
 	public synchronized boolean abastecerMotor(Inventory inventario) {
-		if (combustivel >= CAPACIDADE_TANQUE
+		if (combustivel >= capacidadeTanque()
 				|| !inventario.consumirMateriais(new ItemStack[] {new ItemStack(TipoItem.CARVAO, 1)}))
 			return false;
 		combustivel++;
@@ -90,6 +140,7 @@ public class Barco extends Objeto {
 		super.salvarEstado(dados, chave);
 		dados.inteiro(chave + ".pecasMotor", pecasMotor);
 		dados.inteiro(chave + ".combustivelMotor", combustivel);
+		dados.inteiro(chave + ".melhoriasBarco", melhorias);
 		PontoDesembarque ponto = pontoAtracado;
 		if (ponto != null) dados.texto(chave + ".pontoAtracado", ponto.name());
 	}
@@ -101,8 +152,9 @@ public class Barco extends Objeto {
 		boolean motorLegado = d.contem(c + ".motorInstalado") && d.logico(c + ".motorInstalado");
 		pecasMotor = d.contem(c + ".pecasMotor") ? d.inteiro(c + ".pecasMotor") & TODAS_AS_PECAS
 				: motorLegado ? TODAS_AS_PECAS : 0;
+		melhorias = d.contem(c + ".melhoriasBarco") ? d.inteiro(c + ".melhoriasBarco") : 0;
 		combustivel = d.contem(c + ".combustivelMotor")
-				? Math.clamp(d.inteiro(c + ".combustivelMotor"), 0, CAPACIDADE_TANQUE)
+				? Math.clamp(d.inteiro(c + ".combustivelMotor"), 0, capacidadeTanque())
 				: motorLegado ? 1 : 0;
 		pontoAtracado = d.contem(c + ".pontoAtracado") ? PontoDesembarque.valueOf(d.texto(c + ".pontoAtracado")) : null;
 
@@ -142,16 +194,39 @@ public class Barco extends Objeto {
 		return origemX + escala(LIMITE_PROA);
 	}
 
+	public static boolean aoAlcanceDaPopa(int origemX, int centro, int larguraEspelhada) {
+		int x = larguraEspelhada > 0 ? larguraEspelhada - centro : centro;
+		return x >= origemX - escala(18) && x <= origemX + escala(24);
+	}
+
+	public static int pontoDeSubidaNaPopa(int origemX, int larguraEspelhada) {
+		int x = origemX + escala(14);
+		return larguraEspelhada > 0 ? larguraEspelhada - x : x;
+	}
+
 	public static PlataformaInclinada criarPisoConves(int origemX, int alturaConves) {
+		return criarPisoConves(origemX, alturaConves, 0);
+	}
+
+	public static PlataformaInclinada criarPisoConves(int origemX, int alturaConves, int larguraEspelhada) {
 		int popa = alturaConves + escala(PISO_POPA_Y - CONVES_Y);
 		int proa = alturaConves + escala(PISO_PROA_Y - CONVES_Y);
-		return new PlataformaInclinada(
+		Point[] perfil = {
 				new Point(origemX - escala(8), popa),
 				new Point(origemX + escala(10), popa),
 				new Point(origemX + escala(18), alturaConves),
 				new Point(origemX + escala(156), alturaConves),
-				new Point(origemX + escala(176), proa),
-				new Point(limiteProa(origemX), proa));
+				new Point(origemX + escala(INICIO_PISO_PROA), proa),
+				new Point(limiteProa(origemX), proa)};
+		if (larguraEspelhada > 0) {
+			Point[] espelhado = new Point[perfil.length];
+			for (int i = 0; i < perfil.length; i++) {
+				Point p = perfil[perfil.length - 1 - i];
+				espelhado[i] = new Point(larguraEspelhada - p.x, p.y);
+			}
+			perfil = espelhado;
+		}
+		return new PlataformaInclinada(perfil);
 	}
 
 	private boolean estaNoPisoDoConves(Player jogador) {
@@ -160,12 +235,6 @@ public class Barco extends Objeto {
 		int centro = (int) corpo.getCenterX();
 		return centro >= piso.getX() && centro < limiteProa(getX()) && jogador.getVy() >= 0
 				&& Math.abs(corpo.getMaxY() - piso.alturaEm(centro)) <= 1;
-	}
-
-	private Rectangle getPonta() {
-		int topo = getTeto().y - escala(40);
-		return new Rectangle(limiteProa(getX()), topo, escala(FIM_PROA - LIMITE_PROA),
-				getY() + escala(96) - topo);
 	}
 
 	private boolean estaApoiado(Player jogador, Rectangle apoio) {
@@ -227,16 +296,6 @@ public class Barco extends Objeto {
 	}
 
 	public void colidir(Player jogador, Rectangle corpoAntes, double pesAntes) {
-		Rectangle ponta = getPonta();
-		Rectangle corpo = jogador.getCorpoParaParede();
-		if (corpo.getMaxY() > ponta.y && corpo.y < ponta.getMaxY()) {
-			if (corpoAntes.getCenterX() < ponta.x && corpo.getMaxX() > ponta.x) {
-				jogador.setX(jogador.getX() + ponta.x - (int) corpo.getMaxX());
-			} else if (corpoAntes.x >= ponta.getMaxX() && corpo.x < ponta.getMaxX()) {
-				jogador.setX(jogador.getX() + (int) ponta.getMaxX() - corpo.x);
-			}
-		}
-
 		apoiar(jogador, getTeto(), pesAntes);
 		var piso = criarPisoConves(getX(), getConves().y);
 		int centroAntes = (int) corpoAntes.getCenterX();

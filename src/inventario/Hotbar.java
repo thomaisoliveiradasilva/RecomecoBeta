@@ -523,6 +523,10 @@ public class Hotbar {
 	}
 
 	private void desenharBarra(Graphics g, int x, int y) {
+		desenharBarra(g, x, y, -1);
+	}
+
+	void desenharBarra(Graphics g, int x, int y, int slotEmVoo) {
 
 		// DESENHA O SPRITE DA HOTBAR
 		g.drawImage(hotbar, x, y, null);
@@ -535,6 +539,8 @@ public class Hotbar {
 			if (pilha == null) {
 				continue;
 			}
+			int quantidade = pilha.getQuantidade() - (i == slotEmVoo ? 1 : 0);
+			if (quantidade <= 0) continue;
 
 			int slotX = x + i * 32;
 
@@ -546,8 +552,10 @@ public class Hotbar {
 
 			if (pilha.getMetaEstudo() > 0)
 				Experiencia.desenharProgressoLivro(g, pilha, imagemX, imagemY + imagem.getHeight() + 1, imagem.getWidth());
+			else if (pilha.getTipo().temDurabilidade())
+				pilha.desenharDurabilidade(g, slotX + 5, y + 25, 22);
 			else
-				graficos.NumerosPixel.desenharQuantidade(g, pilha.getQuantidade(), slotX + 29, y + 30);
+				graficos.NumerosPixel.desenharQuantidade(g, quantidade, slotX + 29, y + 30);
 		}
 
 		// CALCULA A POSIÇÃO DO SELETOR NO SLOT ATUAL

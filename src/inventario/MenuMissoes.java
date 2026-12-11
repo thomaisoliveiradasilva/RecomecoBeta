@@ -45,14 +45,17 @@ final class MenuMissoes {
     }
 
     private void confirmarResgate(boolean resgatar) {
-        if (resgatar && inventory.getEconomia().resgatar(MISSOES[selecionada]))
+        if (resgatar && inventory.getEconomia().resgatar(MISSOES[selecionada])) {
             inventory.getExperiencia().acumular(10);
+            Audio.tocarSim();
+        } else if (!resgatar) {
+            Audio.tocarCancelar();
+        }
         cancelarResgate();
-        Audio.tocarConfirmar();
     }
 
     private Rectangle botaoResgate(boolean verde) {
-        return new Rectangle(x() + (verde ? 190 : 156), y() + 160, 30, 18);
+        return new Rectangle(x() + (verde ? 196 : 124), y() + 160, 56, 23);
     }
 
     MenuMissoes(Inventory inventory) {
@@ -163,9 +166,16 @@ final class MenuMissoes {
         g.drawString("Resgatar recompensa?", px + 14, py + 22);
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
         g.drawString(missao.titulo + "  •  " + Economia.formatarMoedas(missao.recompensa), px + 14, py + 40);
+        g.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
         for (boolean verde : new boolean[] {false, true}) {
             Rectangle botao = botaoResgate(verde);
-            MenuSerraCircular.desenharBotaoConfirmacao(g, botao, verde);
+            g.setColor(verde ? new Color(0x326342) : new Color(0x794838));
+            g.fillRect(botao.x, botao.y, botao.width, botao.height);
+            g.setColor(TINTA);
+            g.drawRect(botao.x, botao.y, botao.width - 1, botao.height - 1);
+            String rotulo = verde ? "Sim" : "Não";
+            g.setColor(Color.WHITE);
+            g.drawString(rotulo, botao.x + (botao.width - g.getFontMetrics().stringWidth(rotulo)) / 2, botao.y + 16);
         }
         graficos.SeletorAnimado.desenhar(g, botaoResgate(botaoVerde));
     }

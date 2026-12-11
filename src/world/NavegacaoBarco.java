@@ -4,10 +4,13 @@ import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Point;
 import java.awt.Font;
+import java.awt.Shape;
+import java.awt.geom.Area;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.util.concurrent.atomic.AtomicBoolean;
 
+import engine.MovimentoVisual;
 import entidades.Player;
 import graficos.SpritePixel;
 import graficos.Spritsheet;
@@ -16,21 +19,22 @@ import main.Game;
 import objetos.Barco;
 
 public final class NavegacaoBarco extends Scene {
-    private enum Etapa { SAINDO, NO_MAR, EXPLORANDO, ATRACANDO }
+    private enum Etapa { SAIDA_MANUAL, NO_MAR, EXPLORANDO, APROXIMANDO, RE_MANUAL }
     private enum Rumo { DIREITA, ESQUERDA, CIMA, BAIXO }
 
     private record Atracadouro(PontoDesembarque ponto, int x, int y) {
         String nome() { return ponto == null ? "Píer principal" : ponto.nomeCais(); }
     }
 
-    private static final int PIER_X_ORIGINAL = 84;
     private static final int MAR_AO_NORTE = 64;
-    private static final int PIER_Y_ORIGINAL = 43;
     private static final int DISTANCIA_ATRACAR = 22;
-    private static final int TICKS_MANOBRA = 132;
-    private static final int TICKS_ATRACACAO_DE_RE = 174;
-    private static final int CURSO_DA_MANOBRA = 800;
+    private static final int TICKS_APROXIMACAO = 210;
+    private static final int DISTANCIA_DA_RE = 108;
+    private static final double VELOCIDADE_FRENTE = 3.8;
+    private static final double VELOCIDADE_RE = 1.45;
     private static final double VELOCIDADE = 1.1;
+    private static final double ACELERACAO_MAR = .11;
+    private static final double FRENAGEM_MAR = .15;
     private static final Spritsheet FOLHA = new Spritsheet("/res/Spritesheetudo1.0.png");
     private static final BufferedImage HORIZONTAL = FOLHA.getSprite(144, 128, 32, 16);
     private static final BufferedImage VERTICAL = FOLHA.getSprite(176, 112, 16, 32);
@@ -40,7 +44,8 @@ public final class NavegacaoBarco extends Scene {
     private final Pier pier;
     private final Barco barco;
     private final BufferedImage mapa;
-    private final java.awt.Shape aguaNoMapa;
+    private final BufferedImage[] quadrosMapa;
+    private final OceanoProfundo.Mapa regioesOceanicas;
     private final Atracadouro[] atracadouros;
     private Atracadouro localDaManobra;
     private final AtomicBoolean pedidoAtracacao = new AtomicBoolean();
@@ -48,10 +53,17 @@ public final class NavegacaoBarco extends Scene {
     private final ConvesNoMar conves;
     private volatile boolean perguntaAberta;
     private volatile boolean explorarSelecionado;
-    private volatile Etapa etapa = Etapa.SAINDO;
+    private volatile Etapa etapa = Etapa.SAIDA_MANUAL;
     private int tempo;
+    private double deslocamentoManobra;
+    private double velocidadeManobra;
+    private int limiteManobra;
+    private int limiteRio;
     private double x;
     private double y;
+    private double velocidadeX;
+    private double velocidadeY;
+    private MovimentoVisual movimentoVisual = new MovimentoVisual();
     private Rumo rumo = Rumo.DIREITA;
     private boolean navegando;
 
@@ -65,29 +77,77 @@ public final class NavegacaoBarco extends Scene {
         int marExtra = Math.max(0, MAR_AO_NORTE - margem);
         PontoDesembarque[] pontos = PontoDesembarque.values();
         this.atracadouros = new Atracadouro[pontos.length + 1];
-        atracadouros[0] = new Atracadouro(null, PIER_X_ORIGINAL + margem, PIER_Y_ORIGINAL + margem + marExtra);
+        atracadouros[0] = new Atracadouro(null, PontoDesembarque.PIER_PRINCIPAL_MAR_X_ORIGINAL + margem,
+                PontoDesembarque.PIER_PRINCIPAL_MAR_Y_ORIGINAL + margem + marExtra);
         for (int i = 0; i < pontos.length; i++) {
             var ponto = pontos[i];
             atracadouros[i + 1] = new Atracadouro(ponto, ponto.marX, ponto.marY + marExtra);
         }
         this.mapa = prepararMapaMaritimo(worldMap.getArteCompleta(), margem, marExtra);
-        this.aguaNoMapa = WorldMap.contornoDaAgua(mapa);
+        Shape aguaNoMapa = new Area(WorldMap.contornoDaAgua(mapa));
+        this.regioesOceanicas = new OceanoProfundo.Mapa(mapa, aguaNoMapa);
+        this.quadrosMapa = prepararQuadrosDoMapa(aguaNoMapa);
         this.conves = new ConvesNoMar(jogador, hotbar, cabine, barco);
+    }
+
+    private BufferedImage[] prepararQuadrosDoMapa(Shape agua) {
+        int largura = mapa.getWidth(), altura = mapa.getHeight();
+        var marcacoes = new BufferedImage(largura, altura, BufferedImage.TYPE_INT_ARGB_PRE);
+        var desenho = marcacoes.createGraphics();
+        try {
+            regioesOceanicas.desenhar(desenho, 0, 0);
+            for (Atracadouro local : atracadouros)
+                PontoDesembarque.desenharMarcador(desenho, local.x(), local.y());
+        } finally {
+            desenho.dispose();
+        }
+
+        var quadros = new BufferedImage[tiles.Mar.quadrosReflexosNoMapa()];
+        for (int i = 0; i < quadros.length; i++) {
+            quadros[i] = new BufferedImage(largura, altura, BufferedImage.TYPE_INT_RGB);
+            var camada = quadros[i].createGraphics();
+            try {
+                camada.drawImage(mapa, 0, 0, null);
+                tiles.Mar.renderizarReflexosNoMapa(camada, agua, i);
+                camada.drawImage(marcacoes, 0, 0, null);
+            } finally {
+                camada.dispose();
+            }
+        }
+        return quadros;
+    }
+
+    private void iniciarMarAberto() {
+        etapa = Etapa.NO_MAR;
+        velocidadeX = velocidadeY = 0;
+        navegando = false;
+        movimentoVisual = new MovimentoVisual();
+        movimentoVisual.registrar(this, x, y);
     }
 
     boolean explorando() { return etapa == Etapa.EXPLORANDO; }
 
     void retomar() {
-        etapa = Etapa.NO_MAR;
+        iniciarMarAberto();
         Game.sceneManager.mostrarNavegacao(this);
     }
 
-    boolean sairAoConves() { return conves.sairDaCabine(); }
+    boolean sairAoConves() {
+        conves.definirRegiao(regioesOceanicas.em(x, y));
+        return conves.sairDaCabine();
+    }
+
+    boolean lancarSubmarino() {
+        return explorando() && conves.lancarSubmarino(regioesOceanicas.em(x, y));
+    }
 
     public boolean perguntaAberta() { return perguntaAberta; }
 
     public void abrirPergunta() {
         if (etapa != Etapa.NO_MAR || perguntaAberta) return;
+        velocidadeX = velocidadeY = 0;
+        navegando = false;
+        movimentoVisual.registrar(this, x, y);
         explorarSelecionado = true;
         perguntaAberta = true;
     }
@@ -111,7 +171,8 @@ public final class NavegacaoBarco extends Scene {
         var mar = new BufferedImage(original.getWidth(), original.getHeight() + marExtra, BufferedImage.TYPE_INT_ARGB);
         Graphics desenho = mar.createGraphics();
         try {
-            desenho.setColor(new Color(original.getRGB(PIER_X_ORIGINAL + margem, PIER_Y_ORIGINAL + margem), true));
+            desenho.setColor(new Color(original.getRGB(PontoDesembarque.PIER_PRINCIPAL_MAR_X_ORIGINAL + margem,
+                    PontoDesembarque.PIER_PRINCIPAL_MAR_Y_ORIGINAL + margem), true));
             desenho.fillRect(0, 0, mar.getWidth(), marExtra);
             desenho.drawImage(original, 0, marExtra, null);
             // O barco atracado está pintado sobre o mapa terrestre, junto ao cais.
@@ -137,8 +198,9 @@ public final class NavegacaoBarco extends Scene {
                 break;
             }
         }
-        iniciarManobra(Etapa.SAINDO, origem);
+        iniciarManobra(Etapa.SAIDA_MANUAL, origem);
         Game.sceneManager.mostrarNavegacao(this);
+        atualizarCameraDaManobra();
     }
 
     private void iniciarManobra(Etapa novaEtapa, Atracadouro local) {
@@ -147,10 +209,15 @@ public final class NavegacaoBarco extends Scene {
         navegando = false;
         pedidoAtracacao.set(false);
         var cais = caisDaManobra();
-        if (cais == null) CenarioDoAbrigo.posicionarNaEntrada(jogador, barco.getX() - 14, barco.getConves().y);
-        else cais.posicionarParaManobra(jogador);
+        limiteManobra = cais == null ? pier.limiteDaManobra() : cais.limiteDaManobra(barco);
+        limiteRio = cais == null ? 0 : cais.limiteDoRio();
+        deslocamentoManobra = novaEtapa == Etapa.SAIDA_MANUAL ? 0 : limiteManobra;
+        velocidadeManobra = 0;
         etapa = novaEtapa;
-        audios.Audio.tocarManobraBarco();
+        if (novaEtapa == Etapa.APROXIMANDO) {
+            atualizarCameraDaManobra();
+            audios.Audio.tocarManobraBarco();
+        }
     }
 
     private CaisDeDesembarque caisDaManobra() {
@@ -158,12 +225,17 @@ public final class NavegacaoBarco extends Scene {
     }
 
     private void finalizarAtracacao() {
-        var cais = caisDaManobra();
-        boolean chegou = cais == null ? cabine.voltarDaAtracacao() : cais.desembarcar(jogador);
-        if (chegou) barco.atracarEm(localDaManobra.ponto());
+        if (cabine.voltarDaAtracacao()) {
+            barco.atracarEm(localDaManobra.ponto());
+            audios.Audio.pararSomManobraBarco();
+        }
     }
 
-    public boolean emManobra() { return etapa == Etapa.SAINDO || etapa == Etapa.ATRACANDO; }
+    public boolean emManobra() {
+        return etapa == Etapa.SAIDA_MANUAL || etapa == Etapa.APROXIMANDO || etapa == Etapa.RE_MANUAL;
+    }
+
+    public boolean aceitaDirecao() { return etapa != Etapa.APROXIMANDO; }
     @Override public boolean ambienteFechado() { return true; }
     @Override protected boolean recebeLuzDaLua() { return true; }
     @Override public boolean permiteConstrucao() { return false; }
@@ -183,9 +255,13 @@ public final class NavegacaoBarco extends Scene {
         return maisProximo;
     }
 
+    public boolean podeAtracarNaOficina() {
+        return etapa == Etapa.SAIDA_MANUAL && limiteRio < 0 && Math.abs(deslocamentoManobra) <= 26;
+    }
+
     @Override
     public boolean temPortaEmContato(Player player) {
-        return encontrarAtracadouro() != null;
+        return podeAtracarNaOficina() || encontrarAtracadouro() != null;
     }
 
     @Override
@@ -198,11 +274,11 @@ public final class NavegacaoBarco extends Scene {
         if (explorando()) return;
         barco.atualizarFlutuacao();
         if (emManobra()) {
-            if (++tempo >= duracaoManobra()) {
-                if (tempo == duracaoManobra()) audios.Audio.pararSomManobraBarco();
-                if (etapa == Etapa.SAINDO) etapa = Etapa.NO_MAR;
-                else finalizarAtracacao();
+            if (pedidoAtracacao.getAndSet(false) && podeAtracarNaOficina()) {
+                finalizarAtracacao();
+                return;
             }
+            atualizarManobra();
             return;
         }
         if (perguntaAberta) return;
@@ -214,43 +290,90 @@ public final class NavegacaoBarco extends Scene {
         if (pedidoAtracacao.getAndSet(false)) {
             Atracadouro destino = encontrarAtracadouro();
             if (destino != null) {
-                iniciarManobra(Etapa.ATRACANDO, destino);
+                iniciarManobra(Etapa.APROXIMANDO, destino);
                 return;
             }
         }
         int dx = (jogador.right ? 1 : 0) - (jogador.left ? 1 : 0);
         int dy = (jogador.down ? 1 : 0) - (jogador.up ? 1 : 0);
-        navegando = false;
-        if (dx == 0 && dy == 0) return;
-
-        double passo = dx != 0 && dy != 0 ? VELOCIDADE / Math.sqrt(2) : VELOCIDADE;
-        if (dx != 0) {
-            Rumo novo = dx > 0 ? Rumo.DIREITA : Rumo.ESQUERDA;
-            if (podeNavegar(x + dx * passo, y, novo)) {
-                x += dx * passo;
-                rumo = novo;
-                navegando = true;
-            }
-        }
-        if (dy != 0) {
-            Rumo novo = dx != 0 ? rumo : dy < 0 ? Rumo.CIMA : Rumo.BAIXO;
-            if (podeNavegar(x, y + dy * passo, novo)) {
-                y += dy * passo;
-                rumo = novo;
-                navegando = true;
-            }
-        }
+        movimentarNoMar(dx, dy);
     }
 
-    private int duracaoManobra() {
-        return etapa == Etapa.ATRACANDO ? TICKS_ATRACACAO_DE_RE : TICKS_MANOBRA;
+    private void movimentarNoMar(int dx, int dy) {
+        double velocidade = VELOCIDADE * barco.fatorVelocidadeEmMarAberto();
+        double passo = dx != 0 && dy != 0 ? velocidade / Math.sqrt(2) : velocidade;
+        double diferencaX = dx * passo - velocidadeX;
+        double diferencaY = dy * passo - velocidadeY;
+        double variacao = Math.hypot(diferencaX, diferencaY);
+        double limite = dx == 0 && dy == 0 ? FRENAGEM_MAR : ACELERACAO_MAR;
+        double progresso = variacao > limite ? limite / variacao : 1;
+        velocidadeX += diferencaX * progresso;
+        velocidadeY += diferencaY * progresso;
+
+        navegando = avancarNoMar(velocidadeX, velocidadeY);
+        if (!navegando) {
+            if (avancarNoMar(velocidadeX, 0)) navegando = true;
+            else velocidadeX = 0;
+            if (avancarNoMar(0, velocidadeY)) navegando = true;
+            else velocidadeY = 0;
+        }
+        movimentoVisual.registrar(this, x, y);
+    }
+
+    private boolean avancarNoMar(double deltaX, double deltaY) {
+        if (deltaX == 0 && deltaY == 0) return false;
+        double destinoX = x + deltaX, destinoY = y + deltaY;
+        Rumo preferido = Math.abs(deltaX) >= Math.abs(deltaY)
+                ? deltaX > 0 ? Rumo.DIREITA : Rumo.ESQUERDA
+                : deltaY < 0 ? Rumo.CIMA : Rumo.BAIXO;
+        if (podeNavegar(destinoX, destinoY, preferido)) rumo = preferido;
+        else if (preferido == rumo || !podeNavegar(destinoX, destinoY, rumo)) return false;
+        x = destinoX;
+        y = destinoY;
+        return true;
+    }
+
+    private void atualizarManobra() {
+        if (etapa == Etapa.APROXIMANDO) {
+            double t = ++tempo / (double) TICKS_APROXIMACAO;
+            double suave = t * t * (3 - 2 * t);
+            deslocamentoManobra = limiteManobra + (DISTANCIA_DA_RE - limiteManobra) * suave;
+            if (tempo >= TICKS_APROXIMACAO) {
+                etapa = Etapa.RE_MANUAL;
+                audios.Audio.pararSomManobraBarco();
+            }
+        } else {
+            int direcao = ((jogador.right || jogador.up) ? 1 : 0) - ((jogador.left || jogador.down) ? 1 : 0);
+            double alvo = direcao > 0 ? VELOCIDADE_FRENTE : direcao < 0 ? -VELOCIDADE_RE : 0;
+            if (alvo == 0) {
+                if (velocidadeManobra != 0) audios.Audio.pararSomManobraBarco();
+                velocidadeManobra = 0;
+            } else {
+                if (velocidadeManobra == 0) audios.Audio.tocarManobraBarco();
+                if (alvo * velocidadeManobra < 0) velocidadeManobra = 0;
+                velocidadeManobra += Math.clamp(alvo - velocidadeManobra, -.18, .18);
+            }
+            int inicioCanal = etapa == Etapa.SAIDA_MANUAL ? limiteRio : 0;
+            deslocamentoManobra = Math.clamp(deslocamentoManobra + velocidadeManobra, inicioCanal, limiteManobra);
+            if (deslocamentoManobra >= limiteManobra && direcao > 0) {
+                audios.Audio.pararSomManobraBarco();
+                iniciarMarAberto();
+                return;
+            }
+            if (inicioCanal == 0 && deslocamentoManobra <= 0 && direcao < 0) finalizarAtracacao();
+        }
+        atualizarCameraDaManobra();
+    }
+
+    private void atualizarCameraDaManobra() {
+        var cais = caisDaManobra();
+        int deslocamento = deslocamentoDaManobra();
+        if (cais == null) pier.posicionarCameraManobra(jogador, deslocamento);
+        else cais.posicionarCameraManobra(jogador, barco, deslocamento);
     }
 
     int deslocamentoDaManobra() {
-        double progresso = Math.min(1.0, tempo / (double) duracaoManobra());
-        double suave = progresso * progresso * (3 - 2 * progresso);
-        // A proa continua voltada para o mar quando o barco recua para o cais.
-        return (int) Math.round(CURSO_DA_MANOBRA * (etapa == Etapa.SAINDO ? suave : 1 - suave));
+        return (int) Math.round(deslocamentoManobra);
     }
 
     private boolean podeNavegar(double centroX, double centroY, Rumo direcao) {
@@ -276,12 +399,20 @@ public final class NavegacaoBarco extends Scene {
     }
 
 
-    private int cameraX() {
-        return Math.clamp((int) Math.round(x) - Game.CANVASWIDTH / 2, 0, mapa.getWidth() - Game.CANVASWIDTH);
+    private int posicaoVisualX() {
+        return (int) Math.round(movimentoVisual.x(this, x, Game.getFracaoVisual()));
     }
 
-    private int cameraY() {
-        return Math.clamp((int) Math.round(y) - Game.CANVASHEIGHT / 2, 0, mapa.getHeight() - Game.CANVASHEIGHT);
+    private int posicaoVisualY() {
+        return (int) Math.round(movimentoVisual.y(this, y, Game.getFracaoVisual()));
+    }
+
+    private int cameraX(int xVisual) {
+        return Math.clamp(xVisual - Game.CANVASWIDTH / 2, 0, mapa.getWidth() - Game.CANVASWIDTH);
+    }
+
+    private int cameraY(int yVisual) {
+        return Math.clamp(yVisual - Game.CANVASHEIGHT / 2, 0, mapa.getHeight() - Game.CANVASHEIGHT);
     }
 
     @Override
@@ -290,31 +421,37 @@ public final class NavegacaoBarco extends Scene {
             var cais = caisDaManobra();
             return cais == null ? pier.getCentroPlayerNaTela(player) : cais.getCentroPlayerNaTela(player);
         }
-        return new Point((int) Math.round(x) - cameraX(), (int) Math.round(y) - cameraY());
+        int xVisual = posicaoVisualX(), yVisual = posicaoVisualY();
+        return new Point(xVisual - cameraX(xVisual), yVisual - cameraY(yVisual));
     }
 
     @Override
     public void render(Graphics g) {
         if (emManobra()) {
+            Graphics painel = g.create();
             var cais = caisDaManobra();
             int deslocamento = deslocamentoDaManobra();
-            if (cais == null) pier.renderizarManobra(g, deslocamento);
-            else cais.renderizarManobra(g, barco, deslocamento);
+            try {
+                if (cais == null) pier.renderizarManobra(g, deslocamento);
+                else cais.renderizarManobra(g, barco, deslocamento);
+                String ajuda = switch (etapa) {
+                    case APROXIMANDO -> limiteRio < 0 ? "Aproximando da oficina náutica" : "Aproximando do píer";
+                    case RE_MANUAL -> "A / ←  Dê ré até encostar no píer";
+                    default -> limiteRio < 0
+                            ? podeAtracarNaOficina() ? "A  Rio  ·  J  Atracar  ·  D  Mar" : "A  Rio  ·  D  Mar"
+                            : "D / →  Frente     A / ←  Ré";
+                };
+                CenarioDoAbrigo.placa(painel, ajuda, Game.CANVASWIDTH / 2, Game.CANVASHEIGHT - 24);
+            } finally {
+                painel.dispose();
+            }
             return;
         }
 
-        int cameraX = cameraX(), cameraY = cameraY();
-        SpritePixel.desenhar(g, mapa, -cameraX, -cameraY, null);
-        Graphics reflexos = g.create();
-        try {
-            reflexos.translate(-cameraX, -cameraY);
-            tiles.Mar.renderizarReflexosNoMapa(reflexos, aguaNoMapa);
-        } finally {
-            reflexos.dispose();
-        }
-        for (Atracadouro local : atracadouros)
-            PontoDesembarque.desenharMarcador(g, local.x() - cameraX, local.y() - cameraY);
-        Point centro = getCentroPlayerNaTela(jogador);
+        int xVisual = posicaoVisualX(), yVisual = posicaoVisualY();
+        int cameraX = cameraX(xVisual), cameraY = cameraY(yVisual);
+        g.drawImage(quadrosMapa[tiles.Mar.quadroReflexosNoMapa()], -cameraX, -cameraY, null);
+        Point centro = new Point(xVisual - cameraX, yVisual - cameraY);
         BufferedImage sprite = imagemDoBarco(rumo);
         int largura = sprite.getWidth(), altura = sprite.getHeight();
         int px = centro.x - largura / 2, py = centro.y - altura / 2;

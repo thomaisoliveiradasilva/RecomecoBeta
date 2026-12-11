@@ -93,7 +93,7 @@ final class PainelMotor {
                 Audio.tocarConfirmar();
                 aviso = "Carvão adicionado ao tanque.";
             } else {
-                aviso = barco.getCombustivel() == Barco.CAPACIDADE_TANQUE ? "Tanque cheio." : "Você precisa de 1 carvão.";
+                aviso = barco.getCombustivel() == barco.capacidadeTanque() ? "Tanque cheio." : "Você precisa de 1 carvão.";
             }
         } else if (barco.instalarPecaMotor(inventario, selecao)) {
             Audio.tocarConfirmar();
@@ -155,11 +155,13 @@ final class PainelMotor {
             texto(p, CLARO, "Abastecer", 55, 178);
             p.setFont(TEXTO);
             texto(p, CLARO, "1 carvão por partida", 55, 194);
-            for (int nivel = 0; nivel < Barco.CAPACIDADE_TANQUE; nivel++) {
+            int capacidade = barco.capacidadeTanque();
+            int larguraSegmento = 92 / capacidade;
+            for (int nivel = 0; nivel < capacidade; nivel++) {
                 p.setColor(nivel < combustivel ? VERDE : FUNDO);
-                p.fillRect(266 + nivel * 23, 177, 19, 9);
+                p.fillRect(266 + nivel * larguraSegmento, 177, larguraSegmento - 3, 9);
             }
-            texto(p, CLARO, combustivel + "/" + Barco.CAPACIDADE_TANQUE, 368, 186);
+            texto(p, CLARO, combustivel + "/" + capacidade, 368, 186);
             texto(p, CLARO, aviso, 16, 223);
             texto(p, VERDE, "Setas para selecionar  ·  J para confirmar  ·  K para fechar", 16, 242);
         } finally {

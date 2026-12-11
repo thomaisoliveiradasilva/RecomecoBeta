@@ -19,22 +19,23 @@ import objetos.Pedra;
 public class PontaDePedra extends SceneRecursos {
 	private static final int ACESSO_ROCHA_X = 585;
 	private static final int PISO = 295;
-	private static final int LARGURA_DA_PRAIA = 2400;
 	private static final int LARGURA_CENARIO = 3200;
-	private static final int INICIO_DA_PRAIA = LARGURA_CENARIO - LARGURA_DA_PRAIA;
+	private static final int INICIO_DA_PRAIA = 1280;
+	private static final int LARGURA_DA_PRAIA = LARGURA_CENARIO - INICIO_DA_PRAIA;
+	private static final int LIMITE_CHEGADA = INICIO_DA_PRAIA + 440;
 	private static final int SUPERFICIE = 328;
 	private static final int PE_FLUTUANDO = SUPERFICIE + 38;
-	private static final int PIER_X_NA_ARTE = 2376;
+	private static final int PIER_X_NA_ARTE = LARGURA_DA_PRAIA - 24;
 	private static final int PIER_LARGURA = CostaPontaDePedra.LARGURA_TABLADO;
 	private static final int PIER_X = LARGURA_CENARIO - PIER_X_NA_ARTE - PIER_LARGURA;
-	private static final Point[] RELEVO = {new Point(0, PISO), new Point(LARGURA_DA_PRAIA, PISO),
-			new Point(2464, 318), new Point(2552, 375), new Point(2656, 451), new Point(2760, 500),
-			new Point(2896, 512), new Point(3032, 490), new Point(LARGURA_CENARIO, 505)};
+	private static final int PISO_CAVERNA = 490;
+	private static final Point[] RELEVO = {new Point(0, 518), new Point(210, 506), new Point(450, PISO_CAVERNA),
+			new Point(720, PISO_CAVERNA), new Point(858, 461), new Point(1030, 392),
+			new Point(1196, 320), new Point(INICIO_DA_PRAIA, PISO), new Point(LARGURA_CENARIO, PISO)};
 
 	public List<Objeto> objeto = objetos;
 	private final BufferedImage praiaPequena;
-	private final PlataformaInclinada solo = new PlataformaInclinada(relevoEspelhado());
-	private final int pisoDaCaverna = solo.alturaEm(ACESSO_ROCHA_X);
+	private final PlataformaInclinada solo = new PlataformaInclinada(RELEVO);
 	private final CostaPontaDePedra costa;
 	private final NadoCosteiro nado = new NadoCosteiro();
 	private int tempoAgua;
@@ -49,7 +50,7 @@ public class PontaDePedra extends SceneRecursos {
 	}
 
 	// POSIÇÃO ONDE O PLAYER APARECE QUANDO ENTRA A NA PRAIA
-	public final int PLAYER_ENTRADA_X = LARGURA_CENARIO - 72;
+	public final int PLAYER_ENTRADA_X = LIMITE_CHEGADA - 40;
 	public final int PLAYER_ENTRADA_Y = 235;
 
 	public PontaDePedra(Player player, Hotbar hotbar) {
@@ -60,15 +61,19 @@ public class PontaDePedra extends SceneRecursos {
 		plataformas.add(new Plataforma(INICIO_DA_PRAIA, PISO, LARGURA_DA_PRAIA + MARGEM_CHAO, 16));
 		plataformas.add(solo);
 		plataformas.add(new PlataformaAtravessavel(PIER_X, PISO, PIER_LARGURA));
-		costa = new CostaPontaDePedra(RELEVO, SUPERFICIE, PIER_X_NA_ARTE, PISO, PIER_LARGURA);
+		costa = new CostaPontaDePedra(relevoEspelhado(), SUPERFICIE, PIER_X_NA_ARTE, PISO, PIER_LARGURA);
 		renovarPedras();
 	}
 
 	@Override protected int getLimiteInferiorVisivel() { return 558; }
 
+	@Override public boolean jogadorEstaNaAgua() { return nado.ativo(); }
+
+	@Override protected int limiteChegadaPelaDireita() { return LIMITE_CHEGADA; }
+
 	@Override
 	protected double getTopoCameraDesejado(Player jogador, double alturaVisivel) {
-		double costaVisivel = Math.clamp((LARGURA_CENARIO - jogador.getXPreciso() - 2150) / 300, 0, 1);
+		double costaVisivel = Math.clamp((INICIO_DA_PRAIA + 300 - jogador.getXPreciso()) / 300, 0, 1);
 		return Math.max(getLimiteSuperiorVisivel(),
 				getLimiteSuperiorVisivel() + 108 * costaVisivel + Math.max(0, jogador.getYPreciso() + 40 - SUPERFICIE));
 	}
@@ -76,28 +81,42 @@ public class PontaDePedra extends SceneRecursos {
 	@Override
 	protected void atualizarMovimentoDoJogador() {
 		tempoAgua++;
+		nado.atualizarRespingos();
+		if (nado.subindoAoApoio()) return;
 		Rectangle corpo = player.getHitbox();
 		int centro = (int) corpo.getCenterX();
-		boolean dentroDaAgua = corpo.getMaxY() >= PE_FLUTUANDO && solo.alturaEm(centro) >= PE_FLUTUANDO;
+		boolean dentroDaAgua = (corpo.getMaxY() >= PE_FLUTUANDO || nado.saltandoNaSuperficie())
+				&& solo.alturaEm(centro) >= PE_FLUTUANDO;
 		if (!dentroDaAgua || player.estaNaEscada()) {
-			nado.sair();
-			if (player.down && centro >= PIER_X && centro < PIER_X + PIER_LARGURA
-					&& corpo.getMaxY() == PISO && solo.alturaEm(centro) > PISO)
-				player.solicitarDescidaApoio();
+			nado.sair(player, SUPERFICIE);
 			super.atualizarMovimentoDoJogador();
+			return;
+		}
+		if (nado.querSubirAoApoio(player, PE_FLUTUANDO) && centro >= PIER_X - 18
+				&& centro < PIER_X + PIER_LARGURA) {
+			int ponto = Math.clamp(centro, PIER_X + 9, PIER_X + PIER_LARGURA - 9);
+			nado.subirAoApoio(player, ponto, PISO);
 			return;
 		}
 		nado.movimentar(player);
 	}
 
 	@Override
-	protected void aplicarGravidadeAoJogador() {
+	public void renderizarProfundidade(Graphics g) {
+        int centro = (int) player.getHitbox().getCenterX();
+        nado.renderProfundidadeCosteira(g, solo.alturaEm(centro) - PE_FLUTUANDO);
+    }
+
+    @Override
+    protected void aplicarGravidadeAoJogador() {
 		if (!nado.ativo()) {
+			var corpo = player.getHitbox();
 			super.aplicarGravidadeAoJogador();
+			nado.registrarEntrada(player, corpo.getMaxY(), SUPERFICIE, solo.alturaEm((int) corpo.getCenterX()));
 			return;
 		}
 		int centro = (int) player.getHitbox().getCenterX();
-		nado.ajustarProfundidade(player, PE_FLUTUANDO, solo.alturaEm(centro));
+		nado.ajustarProfundidade(player, SUPERFICIE, PE_FLUTUANDO, solo.alturaEm(centro));
 	}
 
 	// Renova somente os recursos naturais; construções e cargas permanecem no cenário.
@@ -124,6 +143,12 @@ public class PontaDePedra extends SceneRecursos {
 			objetos.add(pedra);
 			proximo++;
 		}
+		for (int x : new int[] {250, 805, 950}) {
+			var pedra = new Pedra(x, solo.alturaEm(x + 15) - 32, Pedra.Veio.COMUM);
+			Rectangle area = pedra.getHitbox();
+			if (!player.getHitbox().intersects(area) && !coletorItens.temItemNaArea(area)
+					&& objetos.stream().noneMatch(obj -> obj.getHitbox().intersects(area))) objetos.add(pedra);
+		}
 	}
 
 	@Override
@@ -141,8 +166,8 @@ public class PontaDePedra extends SceneRecursos {
 	private boolean pertoDaCaverna(Player jogador) {
 		Rectangle corpo = jogador.getHitbox();
 		return Math.abs(corpo.getCenterX() - ACESSO_ROCHA_X) <= 34
-				&& corpo.getMaxY() >= pisoDaCaverna - 40
-				&& corpo.getMaxY() <= pisoDaCaverna + 3;
+				&& corpo.getMaxY() >= PISO_CAVERNA - 40
+				&& corpo.getMaxY() <= PISO_CAVERNA + 3;
 	}
 
 	boolean voltarDaPassagem(Player jogador) {
@@ -169,7 +194,7 @@ public class PontaDePedra extends SceneRecursos {
 		renderizarAstros(g, 130);
 		costa.renderFundo(g, tempoAgua);
 
-		EntradaNaRocha.desenhar(g, ACESSO_ROCHA_X, pisoDaCaverna, 0.65);
+		EntradaNaRocha.desenhar(g, ACESSO_ROCHA_X, PISO_CAVERNA, 0.65);
 
 		renderizarConstrucoes(g);
 
@@ -198,8 +223,8 @@ public class PontaDePedra extends SceneRecursos {
 		if (nado.mergulhando())
 			costa.renderBolhas(g, player.getX() + 16, player.getY() + 18, tempoAgua);
 		costa.renderSuperficie(g);
-		if (CenarioDoAbrigo.perto(player, PIER_X + 120, PISO, 94))
-			CenarioDoAbrigo.placa(g, "S / ↓  Descer do píer", PIER_X + 112, PISO - 78);
+		nado.renderRespingos(g);
+		nado.renderFolego(g, player);
 
 		// REDENRIZA A HOTBAR
 		renderizarInterface(g);

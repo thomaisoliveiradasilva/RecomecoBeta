@@ -364,6 +364,7 @@ public class Player extends Entity {
 	private final java.awt.geom.Area[][] cabecasArco = new java.awt.geom.Area[3][4];
 	private boolean golpeAcertou;
 	public void confirmarImpactoFerramenta() {
+		if (!golpeAcertou && ferramentaDoGolpe != null) ferramentaDoGolpe.desgastar();
 		golpeAcertou = true;
 		if (usandoFerramenta && ataqueDirecional && linhaFerramentas < 3
 				&& estaNoFrameImpacto()) {
@@ -916,7 +917,7 @@ public class Player extends Entity {
 		} else {
 
 			// USA A VELOCIDADE DE CORRIDA ENQUANTO L ESTIVER PRESSIONADO.
-			double velocidadeBase = corridaPressionada ? VELOCIDADE_CORRIDA : speed;
+			double velocidadeBase = velocidadeDeMovimento();
 
 			// MANTÉM A REDUCAO DE VELOCIDADE CONFORME A QUANTIDADE DE TRONCOS.
 			double cargaEquivalente = getAlturaCargaOmbro() / (16.0 * Game.WORLD_SCALE);
@@ -997,6 +998,7 @@ public class Player extends Entity {
 	private volatile boolean puloPressionado;
 	private volatile boolean pedidoPulo;
 	private boolean noChao, pulando;
+	public boolean estaApoiadoNoChao() { return noChao && !pulando && !naEscada; }
 	private enum Postura { EM_PE, DEITANDO, DEITADO, LEVANTANDO }
 	private volatile Postura postura = Postura.EM_PE;
 	private final BufferedImage[] deitarSprites = new BufferedImage[5];
@@ -1403,6 +1405,7 @@ public class Player extends Entity {
 
 	// REINICIA A ANIMAÇÃO AO ENTRAR EM UM CENÁRIO.
 	public void iniciarIdleAoEntrar() {
+		ticksSaidaDaAgua = 0;
 		definirBombeamentoContinuo(false);
 		bombaEmUso = null;
 // NÃO CONSERVA O ESTADO DE ESCALADA AO TROCAR DE CENÁRIO.
@@ -1804,7 +1807,7 @@ public class Player extends Entity {
 
 		ItemStack equipamento = hotbar.getItem(0);
 
-		if (equipamento == null) {
+		if (equipamento == null || equipamento.estaSemDurabilidade()) {
 			return false;
 		}
 
@@ -2091,7 +2094,7 @@ public class Player extends Entity {
 	public void idleAndando() {
 
 		// SEGURAR L AUMENTA A VELOCIDADE DO MOVIMENTO.
-		double velocidadeAtual = corridaPressionada ? VELOCIDADE_CORRIDA : speed;
+		double velocidadeAtual = velocidadeDeMovimento();
 
 		// MOVER PARA DIREITA 2D
 		if (right && !left) {
@@ -2114,7 +2117,7 @@ public class Player extends Entity {
 			// ACELERA A ANIMACAO ENQUANTO O JOGADOR CORRE.
 			int duracaoFrame = corridaPressionada ? CORRIDA_MAX_FRAMES : walkMaxFrames;
 
-			if (walkFrames >= duracaoFrame) {
+			if (walkFrames >= duracaoFrame / fatorMovimentoAquatico) {
 				walkFrames = 0;
 
 				walkIndex++;
@@ -2131,7 +2134,7 @@ public class Player extends Entity {
 
 			idleFrames++;
 
-			if (idleFrames >= idleMaxFrames) {
+			if (idleFrames >= idleMaxFrames / fatorMovimentoAquatico) {
 				idleFrames = 0;
 
 				idleIndex++;
@@ -2157,7 +2160,7 @@ public class Player extends Entity {
 
 		// PERMITE CORRER CARREGANDO ITEM, OBJETO OU PUXANDO A CARROÇA.
 		// MANTÉM A VELOCIDADE NORMAL DURANTE O ALINHAMENTO COM O CABO.
-		double velocidadeAtual = corridaPressionada && !alinhandoComCarroca ? VELOCIDADE_CORRIDA : speed;
+		double velocidadeAtual = velocidadeDeMovimento();
 
 		// DIREITA
 		if (right && !left) {
@@ -2179,7 +2182,7 @@ public class Player extends Entity {
 			carregandoFrames++;
 
 			// SÓ TROCA O SPRITE DEPOIS DE ALGNS FRAMES
-			if (carregandoFrames >= carregandoMaxFrames) {
+			if (carregandoFrames >= carregandoMaxFrames / fatorMovimentoAquatico) {
 
 				carregandoFrames = 0;
 				carregandoIndex++;
@@ -2297,16 +2300,13 @@ public class Player extends Entity {
 
 	// UPDATE
 	public void tick() {
+		if (ticksSaidaDaAgua > 0) ticksSaidaDaAgua--;
 		if (estaBombeando()) {
 			movimentacao = 0;
 			return;
 		}
 		bombaEmUso = null;
-		if (tempoCombo > 0) tempoCombo--;
-		if (intervaloVertical > 0) {
-			intervaloVertical--;
-			if (usoFerramentaContinuo && !usandoFerramenta) iniciarUsoFerramentaDirecional();
-		}
+		atualizarIntervalosFerramenta();
 		if (pedidoDescidaApoio.getAndSet(false) && iniciarDescidaApoio()) {
 			pedidoPulo = false;
 			postura = Postura.EM_PE;
@@ -2318,6 +2318,10 @@ public class Player extends Entity {
 			return;
 
 		atualizarPulo();
+		atualizarAcoesEMovimento();
+	}
+
+	private void atualizarAcoesEMovimento() {
 		if (right != left || temTransporteTroncos() || alinhandoComCarroca || pulando)
 			ajusteIdleAposTroncoX = 0;
 
@@ -2377,21 +2381,59 @@ public class Player extends Entity {
 
 	}
 
-	public void nadar(int deslocamentoX) {
-		noChao = pulando = apoioAtravessavel = descendoDoApoio = false;
+	private void atualizarIntervalosFerramenta() {
+		if (tempoCombo > 0) tempoCombo--;
+		if (intervaloVertical > 0) {
+			intervaloVertical--;
+			if (usoFerramentaContinuo && !usandoFerramenta) iniciarUsoFerramentaDirecional();
+		}
+	}
+
+	private double fatorMovimentoAquatico = 1.0;
+	private static final int DURACAO_SAIDA_DA_AGUA = 30;
+	private int ticksSaidaDaAgua;
+	private double velocidadeAoSairDaAgua;
+
+	public boolean temCargaQueImpedeNado() {
+		return estaPuxandoCarroca() || temTransporteTroncos() || objetoSegurando instanceof objetos.Pedra;
+	}
+
+	private double velocidadeDeMovimento() {
+		if (fatorMovimentoAquatico < 1.0) return speed * fatorMovimentoAquatico;
+		double normal = corridaPressionada && !alinhandoComCarroca ? VELOCIDADE_CORRIDA : speed;
+		double restante = ticksSaidaDaAgua / (double) DURACAO_SAIDA_DA_AGUA;
+		return normal + (Math.min(normal, velocidadeAoSairDaAgua) - normal) * restante * restante;
+	}
+
+	public void iniciarSaidaDaAgua(boolean noFundo) {
+		velocidadeAoSairDaAgua = speed * fatorDeMovimentoNaAgua(noFundo);
+		ticksSaidaDaAgua = DURACAO_SAIDA_DA_AGUA;
+	}
+
+	private double fatorDeMovimentoNaAgua(boolean noFundo) {
+		return noFundo ? 0.30 : segurando || temTransporteTroncos() ? 0.48 : 0.80;
+	}
+
+	public void nadar(boolean noFundo, boolean avancarAcao) {
+		noChao = noFundo;
+		pulando = apoioAtravessavel = descendoDoApoio = false;
 		tempoAterrissagem = 0;
 		cancelarDescidaApoio();
 		postura = Postura.EM_PE;
 		toquesBaixo.set(0);
-		x += deslocamentoX;
-		movimentacao = 0;
-		if (deslocamentoX != 0) direcaoAtual = deslocamentoX > 0 ? direita : esquerda;
-		if (segurando && !colocando) atualizarPosicaoObjeto();
+		atualizarIntervalosFerramenta();
+		if (!avancarAcao && (pegando || colocando || pegandoItem)) return;
+		fatorMovimentoAquatico = fatorDeMovimentoNaAgua(noFundo);
+		try {
+			atualizarAcoesEMovimento();
+		} finally {
+			fatorMovimentoAquatico = 1.0;
+		}
 	}
 
-	public void renderNado(Graphics g, int tempo, int direcaoNado, boolean mergulhando) {
+	public void renderNado(Graphics g, int tempo, int direcaoNado, boolean mergulhando, int ticksPorQuadro) {
 		BufferedImage[] quadros = direcaoNado == 0 ? flutuacaoSprites : nadoLateralSprites;
-		BufferedImage pose = quadros[tempo / 18 % quadros.length];
+		BufferedImage pose = quadros[tempo / ticksPorQuadro % quadros.length];
 		Rectangle corpo = getHitbox();
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
 		try {
@@ -2402,6 +2444,17 @@ public class Player extends Entity {
 			desenho.translate(centro, pes);
 			desenho.scale(sentido, 1);
 			graficos.SpritePixel.desenhar(desenho, pose, -32, -96, 64, 96, null);
+		} finally {
+			desenho.dispose();
+		}
+	}
+
+	public void renderEscaladaDaAgua(Graphics g, int tempo, boolean emPe) {
+		java.awt.Graphics2D desenho = criarDesenhoPreciso(g);
+		try {
+			BufferedImage pose = emPe ? (direcaoAtual == esquerda ? idleLeft[0] : idleRight[0])
+					: escaladaSprites[tempo / 6 % escaladaSprites.length];
+			desenharSprite(desenho, pose);
 		} finally {
 			desenho.dispose();
 		}

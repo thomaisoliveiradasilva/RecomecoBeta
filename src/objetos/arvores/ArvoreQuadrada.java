@@ -356,9 +356,14 @@ public class ArvoreQuadrada extends Objeto {
 	public boolean receberGolpe(ItemStack ferramenta, int multiplicador) {
 		if (!podeReceberGolpe(ferramenta))
 			return false;
-		audios.Audio.tocarImpactoFerramenta(ferramenta.getTipo());
+		if (ferramenta.getTipo() == TipoItem.MACHADO && (estado == Estado.NO_CHAO || estado == Estado.TRONCO)) {
+			audios.Audio.tocarCorteLenha();
+		} else {
+			audios.Audio.tocarImpactoFerramenta(ferramenta.getTipo());
+		}
 		iniciarTremor();
 		if (estado == Estado.TRONCO && ferramenta.getTipo() == TipoItem.MACHADO) return true;
+		multiplicador += ferramenta.bonusDeGume();
 
 		if (estado == Estado.EM_PE) {
 			if (ferramenta.getTipo() == TipoItem.SERROTE) serradasEmPe++;

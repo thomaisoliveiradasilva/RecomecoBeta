@@ -21,6 +21,28 @@ public final class ArteForja {
 
     private ArteForja() {}
 
+    public static BufferedImage amolador() {
+        var imagem = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
+        Graphics g = imagem.createGraphics();
+        try {
+            cor(g, CONTORNO);
+            g.fillRect(1, 11, 14, 4);
+            g.fillOval(3, 1, 11, 12);
+            cor(g, CABO);
+            g.fillRect(2, 12, 12, 2);
+            cor(g, 0x626e7a);
+            g.fillOval(4, 2, 9, 10);
+            cor(g, 0xb0bab9);
+            g.drawLine(6, 4, 9, 3);
+            g.fillRect(8, 6, 2, 2);
+            cor(g, 0xeab666);
+            g.drawLine(10, 7, 14, 9);
+        } finally {
+            g.dispose();
+        }
+        return imagem;
+    }
+
     public static BufferedImage lingote(int nivel) {
         var imagem = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
         Graphics g = imagem.createGraphics();

@@ -75,6 +75,11 @@ public final class DadosSave {
         texto(chave + ".tipo", item.getTipo().name());
         inteiro(chave + ".quantidade", item.getQuantidade());
         inteiro(chave + ".nivel", item.getNivelFerramenta());
+        if (item.getTipo().temDurabilidade()) {
+            inteiro(chave + ".durabilidade", item.getDurabilidade());
+            inteiro(chave + ".impactosNaPedra", item.getImpactosNaPedra());
+            logico(chave + ".afiado", item.estaAfiado());
+        }
         if (item.tochaApagada()) logico(chave + ".tochaApagada", true);
         if (item.getMetaEstudo() > 0) {
             inteiro(chave + ".xpEstudo", item.getXpEstudo());
@@ -96,6 +101,10 @@ public final class DadosSave {
                 inteiro(chave + ".quantidade"));
 
         int nivel = inteiro(chave + ".nivel");
+        if (tipo.temDurabilidade() && contem(chave + ".durabilidade"))
+            item.restaurarDurabilidade(inteiro(chave + ".durabilidade"));
+        if (tipo.temDurabilidade() && contem(chave + ".impactosNaPedra"))
+            item.restaurarGume(inteiro(chave + ".impactosNaPedra"), logico(chave + ".afiado"));
 
         if (tipo.podeEquiparNaLateral()) {
             item.setNivelFerramenta(nivel);

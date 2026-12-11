@@ -50,6 +50,8 @@ public class Game extends Canvas {
 		try { render(); } finally { fracaoVisual = 1; }
 	}
 
+	public static double getFracaoVisual() { return fracaoVisual; }
+
 	public static double getJogadorVisualX(Player p) {
 		return movimentoJogador.x(sceneManager == null ? null : sceneManager.getCurrentScene(), p.getXPreciso(), fracaoVisual);
 	}
@@ -387,6 +389,12 @@ public class Game extends Canvas {
 
 				requestFocusInWindow();
 
+				if (!menuInicial.estaAberto() && sceneManager.getCurrentScene() instanceof world.BarcoInterior cabine
+						&& cabine.menuVolanteAberto()) {
+					if (evento.getButton() == java.awt.event.MouseEvent.BUTTON1) cabine.clicarVolante(ponto.x, ponto.y);
+					return;
+				}
+
 				if (!menuInicial.estaAberto() && sceneManager.getCurrentScene() instanceof world.SalaDeMaquinas sala
 						&& sala.painelMotorAberto()) {
 					if (evento.getButton() == java.awt.event.MouseEvent.BUTTON1)
@@ -394,8 +402,22 @@ public class Game extends Canvas {
 					return;
 				}
 
+				if (!menuInicial.estaAberto() && sceneManager.getCurrentScene() instanceof world.CaisDeDesembarque cais
+						&& cais.oficinaAberta()) {
+					if (evento.getButton() == java.awt.event.MouseEvent.BUTTON1) cais.clicarOficina(ponto.x, ponto.y);
+					return;
+				}
+
+				if (!menuInicial.estaAberto() && !inventoryMenu.estaAberto() && !estudoMesa.estaAtivo()
+						&& sceneManager.getCurrentScene() instanceof world.SalaDoSubmarino submarino) {
+					if (evento.getButton() == java.awt.event.MouseEvent.BUTTON1 && submarino.clicar(ponto.x, ponto.y)) return;
+					if (submarino.painelAberto()) return;
+				}
+
 				// Mantém o botão direito cancelando o editor.
 				if (evento.getButton() == java.awt.event.MouseEvent.BUTTON3) {
+					if (inventoryMenu.clicarAmolador(ponto.x, ponto.y, true)) return;
+					if (inventoryMenu.dividirPilhaNaLoja(ponto.x, ponto.y)) return;
 
 					if (!inventoryMenu.estaAberto() && editorBau != null && editorBau.estaAtivo()) {
 
@@ -408,6 +430,7 @@ public class Game extends Canvas {
 				if (evento.getButton() != java.awt.event.MouseEvent.BUTTON1) {
 					return;
 				}
+				if (inventoryMenu.clicarAmolador(ponto.x, ponto.y, false)) return;
 
 				if (estudoMesa.estaAtivo()) {
 					if (estudoMesa.estaNaAbaInventario() && inventoryMenu.clicarAbas(ponto.x, ponto.y)) return;
@@ -463,6 +486,7 @@ public class Game extends Canvas {
 			public void mouseReleased(java.awt.event.MouseEvent evento) {
 
 				if (evento.getButton() == java.awt.event.MouseEvent.BUTTON1) {
+					inventoryMenu.soltarRolagemLojaVovo();
 
 					java.awt.Point ponto = converterMouseParaTela(evento);
 					if (ponto != null) inventoryMenu.soltarItemNaMaquina(ponto.x, ponto.y);
@@ -472,6 +496,11 @@ public class Game extends Canvas {
 					keyboard.comandoMouse(false);
 				}
 			}
+		});
+
+		addMouseWheelListener(evento -> {
+			var ponto = converterMouseParaTela(evento);
+			if (ponto != null) inventoryMenu.rolarLojaVovo(ponto.x, ponto.y, evento.getWheelRotation());
 		});
 
 		addMouseMotionListener(new java.awt.event.MouseMotionAdapter() {
@@ -509,7 +538,11 @@ public class Game extends Canvas {
 
 			@Override
 			public void mouseDragged(java.awt.event.MouseEvent evento) {
-
+				if (inventoryMenu.estaComLojaVovoAberta()) {
+					var ponto = converterMouseParaTela(evento);
+					if (ponto != null) inventoryMenu.arrastarRolagemLojaVovo(ponto.y);
+					return;
+				}
 				mouseMoved(evento);
 			}
 		});
@@ -663,7 +696,8 @@ public class Game extends Canvas {
 		boolean peTocouChao = frameDepois == 0 || frameDepois == 3;
 
 		// EXECUTA UMA VEZ NO INÍCIO DE CADA FRAME DE PISADA.
-		if (mesmaCena && seMoveu && noChao && mudouFrame && peTocouChao && !player.estaNaEscada()) {
+		if (mesmaCena && seMoveu && noChao && mudouFrame && peTocouChao
+				&& !player.estaNaEscada() && !cenaDepois.jogadorEstaNaAgua()) {
 			if (rastejando || cenaDepois instanceof world.Subsolo) {
 				Audio.tocarPassoNaAreia();
 			} else if (cenaDepois.usaSomDePassoNaMadeira()) {
@@ -766,6 +800,7 @@ public class Game extends Canvas {
 			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo() && exibeHudLateral) {
 				desenharCamada(inventoryMenu.getHotbar()::render);
 				desenharCamada(inventoryMenu::renderIndicadores);
+				desenharCamada(cena::renderizarProfundidade);
 				desenharCamada(inventoryMenu::renderSaldo);
 				desenharCamada(editorBau::renderInstrucoes);
 			}
@@ -787,6 +822,10 @@ public class Game extends Canvas {
 			if (!estudoMesa.estaNaAbaInventario()) desenharCamada(estudoMesa::render);
 			if (cena instanceof world.SalaDeMaquinas sala && sala.painelMotorAberto())
 				desenharCamada(sala::renderPainelMotor);
+			if (cena instanceof world.SalaDoSubmarino submarino && submarino.painelAberto())
+				desenharCamada(submarino::renderPainel);
+			if (cena instanceof world.CaisDeDesembarque cais && cais.oficinaAberta())
+				desenharCamada(cais::renderPainelOficina);
 		}
 
 		Graphics2D compor = quadroFinal.createGraphics();

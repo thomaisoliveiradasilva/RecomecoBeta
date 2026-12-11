@@ -137,22 +137,29 @@ public class Objeto extends Entity {
 	}
 
 	private int calcularDano(inventario.ItemStack ferramenta) {
-		if (quebrando || destruido || ferramenta == null || ferramenta.getNivelFerramenta() < nivelMinimo)
+		if (quebrando || destruido || ferramenta == null || ferramenta.estaSemDurabilidade()
+				|| ferramenta.getNivelFerramenta() < nivelMinimo)
 			return 0;
 		items.TipoItem tipo = ferramenta.getTipo();
 		int dano = 0;
 		if (material == Material.MADEIRA && (tipo == items.TipoItem.MACHADO || tipo == items.TipoItem.ESPADA))
 			dano = 3;
-		if (material == Material.PEDRA && (tipo == items.TipoItem.PICARRETA || tipo == items.TipoItem.MACHADO))
+		if (material == Material.PEDRA && tipo == items.TipoItem.PICARRETA)
 			dano = 3;
 		if ((material == Material.PEDRA || material == Material.MINERIO_DURO)
 				&& (tipo == items.TipoItem.MARRETA || tipo == items.TipoItem.MACA_DE_GUERRA))
 			dano = 5;
-		return dano * ferramenta.getNivelFerramenta();
+		return dano == 0 ? 0 : dano * ferramenta.getNivelFerramenta() + ferramenta.bonusDeGume();
 	}
 
 	public boolean podeReceberGolpe(inventario.ItemStack ferramenta) {
-		return calcularDano(ferramenta) > 0;
+		return machadoContraPedra(ferramenta) || calcularDano(ferramenta) > 0;
+	}
+
+	private boolean machadoContraPedra(inventario.ItemStack ferramenta) {
+		return !quebrando && !destruido && ferramenta != null && !ferramenta.estaSemDurabilidade()
+				&& ferramenta.getTipo() == items.TipoItem.MACHADO
+				&& (material == Material.PEDRA || material == Material.MINERIO_DURO);
 	}
 
 	public boolean receberGolpe(inventario.ItemStack ferramenta) {
@@ -160,6 +167,12 @@ public class Objeto extends Entity {
 	}
 
 	public boolean receberGolpe(inventario.ItemStack ferramenta, int multiplicador) {
+		if (machadoContraPedra(ferramenta)) {
+			audios.Audio.tocarImpactoFerramenta(items.TipoItem.PICARRETA);
+			ferramenta.baterMachadoNaPedra();
+			iniciarTremor();
+			return true;
+		}
 		int dano = calcularDano(ferramenta);
 		if (dano == 0)
 			return false;

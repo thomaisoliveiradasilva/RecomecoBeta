@@ -49,11 +49,13 @@ public class WorldMap extends Scene {
 	private double ultimaPosicaoY;
 	private volatile long numeroRetornos;
 
-	// ENTRADA PARA O PIER INICIAL DO JOGO
-	private int entradaPierX = 60;
-	private int entradaPierY = 65;
-	private int entradaPierWidth = 20;
-	private int entradaPierHeight = 20;
+	private boolean passagemPeloLeste;
+	private boolean naJangada;
+	private int tempoRemada;
+	private int rumoRioX;
+	private int rumoRioY;
+	private int impulsoRio;
+	private static final int[] DESVIOS_DO_RIO = {0, -1, 1, -2, 2};
 
 	// ENTRADA PARA PRAIA PEQUENA
 	private int entradaPraiaPequenaX = 30;
@@ -120,7 +122,8 @@ public class WorldMap extends Scene {
 
 	private java.awt.Rectangle[] montarAreasEntradas() {
 		java.awt.Rectangle[] existentes = {
-				new java.awt.Rectangle(entradaPierX, entradaPierY, entradaPierWidth, entradaPierHeight),
+				new java.awt.Rectangle(PontoDesembarque.PIER_PRINCIPAL_TERRA_X - margemDaArte - 7,
+						PontoDesembarque.PIER_PRINCIPAL_TERRA_Y - margemDaArte - 5, 15, 12),
 
 				new java.awt.Rectangle(entradaPraiaPequenaX, entradaPraiaPequenaY, entradaPraiaPequenaWidth,
 						entradaPraiaPequenaHeight),
@@ -134,7 +137,11 @@ public class WorldMap extends Scene {
 				new java.awt.Rectangle(entradaFlorestaX, entradaFlorestaY, entradaFlorestaWidth,
 						entradaFlorestaHeight), AREA_PONTE, AREA_FLORESTA };
 		var areas = java.util.Arrays.copyOf(existentes, existentes.length + REGIOES.length + CAIS.length);
-		for (int i = 0; i < REGIOES.length; i++) areas[existentes.length + i] = REGIOES[i].entrada(margemDaArte);
+		for (int i = 0; i < REGIOES.length; i++) {
+			areas[existentes.length + i] = REGIOES[i] == RegiaoMapa.LAGOA_DO_RIO
+					? new java.awt.Rectangle(279 - margemDaArte, 208 - margemDaArte, 68, 14)
+					: REGIOES[i].entrada(margemDaArte);
+		}
 		for (int i = 0; i < CAIS.length; i++)
 			areas[existentes.length + REGIOES.length + i] = CAIS[i].entrada(margemDaArte);
 		return areas;
@@ -190,7 +197,7 @@ public class WorldMap extends Scene {
 		double menorDistancia = Double.MAX_VALUE;
 
 		for (int i = 0; i < entradas.length; i++) {
-			if (!pes.intersects(entradas[i])) {
+			if (!pes.intersects(entradas[i]) || !podeAcionarEntrada(i, pes)) {
 				continue;
 			}
 
@@ -206,6 +213,162 @@ public class WorldMap extends Scene {
 		}
 
 		return escolhida;
+	}
+
+	private boolean podeAcionarEntrada(int indice, java.awt.Rectangle pes) {
+		int nova = indice - DESTINOS_ENTRADAS.length;
+		if (nova < 0 || nova >= REGIOES.length) return true;
+		RegiaoMapa regiao = REGIOES[nova];
+		if (regiao == RegiaoMapa.FLORESTA_DA_MONTANHA || regiao.exigeJangada()) return false;
+		if (regiao == RegiaoMapa.LAGOA_DO_RIO)
+			return pes.getCenterX() + margemDaArte <= 295 || pes.getCenterX() + margemDaArte >= 331;
+		if (!regiao.entradaNaCaverna()) return true;
+		if (!PassagemDaMontanha.nasMontanhas(pes, margemDaArte)) return false;
+		var contato = areasEntradas[indice].intersection(pes);
+		for (int y = contato.y; y < contato.y + contato.height; y++) {
+			for (int x = contato.x; x < contato.x + contato.width; x++) {
+				if ((mapa.getRGB(x, y) & 0xffffff) == 0x060608) return true;
+			}
+		}
+		return false;
+	}
+
+	private boolean tocarPassagemDaMontanha(java.awt.Rectangle pesAntes, java.awt.Rectangle pesAgora) {
+		if (pesAntes.equals(pesAgora)) return false;
+		boolean nasMontanhas = PassagemDaMontanha.nasMontanhas(pesAntes, margemDaArte);
+		boolean chegouNasMontanhas = PassagemDaMontanha.nasMontanhas(pesAgora, margemDaArte);
+		boolean entrouNaFloresta = nasMontanhas ? !chegouNasMontanhas
+				: chegouNasMontanhas || PassagemDaMontanha.tocouConiferas(pesAgora, margemDaArte);
+		if (!entrouNaFloresta || !Game.sceneManager.changeScene(SceneType.FLORESTA_DA_MONTANHA, nasMontanhas))
+			return false;
+		passagemPeloLeste = pesAgora.getCenterX() + margemDaArte >= 343;
+		prepararRetornoDaFlorestaDaMontanha(nasMontanhas);
+		return true;
+	}
+
+	void prepararRetornoDaFlorestaDaMontanha(boolean ladoMontanhas) {
+		int x = ladoMontanhas ? PassagemDaMontanha.SAIDA_MONTANHAS_X : PassagemDaMontanha.SAIDA_VALE_X;
+		int y = ladoMontanhas ? PassagemDaMontanha.SAIDA_MONTANHAS_Y : PassagemDaMontanha.SAIDA_VALE_Y;
+		if (passagemPeloLeste) {
+			x = ladoMontanhas ? 380 : 377;
+			y = ladoMontanhas ? 137 : 172;
+		}
+		ultimaPosicaoX = x - margemDaArte - player.mapaIdle[0].getWidth() / 2;
+		ultimaPosicaoY = y - margemDaArte - player.mapaIdle[0].getHeight() + ALTURA_PES / 2;
+	}
+
+	boolean estaNaJangada() { return naJangada; }
+
+	private void prepararPosicaoPorPes(int x, int y) {
+		ultimaPosicaoX = x - margemDaArte - player.mapaIdle[0].getWidth() / 2;
+		ultimaPosicaoY = y - margemDaArte - player.mapaIdle[0].getHeight() + ALTURA_PES / 2;
+	}
+
+	void prepararRetornoDeMargem(RegiaoMapa regiao, boolean direita) {
+		naJangada = false;
+		if (regiao == RegiaoMapa.LAGOA_DO_RIO) prepararPosicaoPorPes(direita ? 338 : 287, 214);
+		else prepararPosicaoPorPes(direita ? 352 : 314, 195);
+	}
+
+	boolean sairDeJangada(boolean ponte) {
+		if (!Game.sceneManager.changeScene(SceneType.WORLD_MAP)) return false;
+		naJangada = true;
+		impulsoRio = 0;
+		rumoRioX = 0;
+		rumoRioY = -1;
+		prepararPosicaoPorPes(ponte ? 329 : 308, ponte ? 202 : 214);
+		return true;
+	}
+
+	private boolean navegavelNoRio(int x, int y) {
+		if (x < 236 || x > 345 || y < 124 || y > 238) return false;
+		// O leito continua sob o desenho da ponte no mapa.
+		if (y >= 189 && y <= 201 && Math.abs(x - (335 - (y - 189) / 2)) <= 2) return true;
+		if (y < 188 && x < 325) return false;
+		return ehAzulDaAgua(mapa.getRGB(x - margemDaArte, y - margemDaArte) & 0xffffff);
+	}
+
+	private RegiaoMapa entradaPeloRio(int x, int y) {
+		if (y <= 130 && x >= 335) return RegiaoMapa.MONTANHA_DO_RIO;
+		if (y >= 190 && y <= 205 && x >= 326) return RegiaoMapa.PONTE_DO_VILAREJO;
+		if (y >= 205 && y <= 226 && x >= 295 && x <= 316) return RegiaoMapa.LAGOA_DO_RIO;
+		if (y >= 231 && x >= 248 && x <= 271) return RegiaoMapa.ILHOTA_DO_RIO;
+		return null;
+	}
+
+	private java.awt.Point centroDosPesNaArte() {
+		var pes = getPesNoMapa();
+		return new java.awt.Point((int) pes.getCenterX() + margemDaArte, (int) pes.getCenterY() + margemDaArte);
+	}
+
+	@Override public boolean comandoJangada(boolean sair) {
+		if (!naJangada) return false;
+		var ponto = centroDosPesNaArte();
+		if (sair) {
+			for (int distancia = 2; distancia <= 8; distancia++) {
+				for (int dy = -distancia; dy <= distancia; dy++) {
+					for (int dx = -distancia; dx <= distancia; dx++) {
+						if (Math.abs(dx) + Math.abs(dy) != distancia) continue;
+						var candidato = new java.awt.Rectangle(ponto.x + dx - margemDaArte - LARGURA_PES / 2,
+								ponto.y + dy - margemDaArte - ALTURA_PES / 2, LARGURA_PES, ALTURA_PES);
+						if (areaConiferasOuMontanha(candidato) || aguaNosPes(candidato)) continue;
+						player.setX(player.getX() + dx);
+						player.setY(player.getY() + dy);
+						naJangada = false;
+						impulsoRio = 0;
+						return true;
+					}
+				}
+			}
+			avisarViagem("Encoste em uma margem para sair da jangada.");
+			return true;
+		}
+
+		RegiaoMapa entrada = entradaPeloRio(ponto.x, ponto.y);
+		if (entrada != null && !player.up && !player.down && !player.left && !player.right) {
+			ultimaPosicaoX = player.getXPreciso();
+			ultimaPosicaoY = player.getYPreciso();
+			Game.sceneManager.changeScene(entrada.tipo());
+		} else {
+			impulsoRio = 18;
+		}
+		return true;
+	}
+
+	private boolean areaConiferasOuMontanha(java.awt.Rectangle area) {
+		return PassagemDaMontanha.nasMontanhas(area, margemDaArte)
+				|| PassagemDaMontanha.tocouConiferas(area, margemDaArte);
+	}
+
+	private void moverJangadaNoMapa() {
+		int dx = (player.right ? 1 : 0) - (player.left ? 1 : 0);
+		int dy = (player.down ? 1 : 0) - (player.up ? 1 : 0);
+		if (dx != 0 || dy != 0) {
+			rumoRioX = dx;
+			rumoRioY = dy;
+		} else if (impulsoRio > 0) {
+			dx = rumoRioX;
+			dy = rumoRioY;
+		}
+		if (impulsoRio > 0) impulsoRio--;
+		if (++tempoRemada % 4 != 0 || dx == 0 && dy == 0) return;
+		var centro = centroDosPesNaArte();
+		int novoX = centro.x;
+		int novoY = centro.y;
+		if (dx != 0 && navegavelNoRio(novoX + dx, novoY)) novoX += dx;
+		if (dy != 0) {
+			for (int desvio : DESVIOS_DO_RIO) {
+				if (navegavelNoRio(novoX + desvio, novoY + dy)) {
+					novoX += desvio;
+					novoY += dy;
+					break;
+				}
+			}
+		}
+		player.setX(player.getX() + novoX - centro.x);
+		player.setY(player.getY() + novoY - centro.y);
+		avisoViagem = "";
+		camera.tick(player);
 	}
 
 	public void voltarWorldMap() {
@@ -263,8 +426,9 @@ public class WorldMap extends Scene {
 		return getPesNoMapa().intersects(bloqueio);
 	}
 
-	private boolean colideComAgua() {
-		java.awt.Rectangle pes = getPesNoMapa();
+	private boolean colideComAgua() { return aguaNosPes(getPesNoMapa()); }
+
+	private boolean aguaNosPes(java.awt.Rectangle pes) {
 
 		for (int y = pes.y; y < pes.y + pes.height; y++) {
 			for (int x = pes.x; x < pes.x + pes.width; x++) {
@@ -329,6 +493,8 @@ public class WorldMap extends Scene {
 		ultimaPosicaoX = x;
 		ultimaPosicaoY = y;
 		voltouDoCenario = false;
+		var ponto = centroDosPesNaArte();
+		naJangada = naJangada && navegavelNoRio(ponto.x, ponto.y);
 
 		camera.tick(player);
 	}
@@ -339,6 +505,7 @@ public class WorldMap extends Scene {
 		super.salvarEstadoMundo(dados, chave);
 
 		save.ObjetosSave.salvarLista(dados, chave + ".caravana", caravana.getCarrocas());
+		dados.logico(chave + ".jangadaFluvial", naJangada);
 	}
 
 	@Override
@@ -360,16 +527,22 @@ public class WorldMap extends Scene {
 		return () -> {
 			restaurarBase.run();
 			caravana.definirCarrocas(novas);
+			naJangada = dados.contem(chave + ".jangadaFluvial") && dados.logico(chave + ".jangadaFluvial");
 		};
 	}
 
 	@Override
 	public void tick() {
+		if (naJangada) {
+			moverJangadaNoMapa();
+			return;
+		}
 
 		// GUARDA A POSIÇÃO ANTES DO MOVIMENTO
 		int antigaX = player.getX();
 		int antigaY = player.getY();
 		int framePassoAntes = player.mapaIndex;
+		var pesAntes = getPesNoMapa();
 
 		// MOVIMENTAÇÃO DO PLAYER
 		player.tickTopDown();
@@ -401,6 +574,8 @@ public class WorldMap extends Scene {
 			player.andandoTopDown = false;
 			// TOCA A CONFIRMAÇÃO DA ENTRADA NO CENÁRIO.
 		}
+
+		if (tocarPassagemDaMontanha(pesAntes, getPesNoMapa())) return;
 
 		// SOM SINCRONIZADO COM A CAMINHADA NO MAPA.
 		boolean mudouFramePasso = player.mapaIndex != framePassoAntes;
@@ -493,6 +668,11 @@ public class WorldMap extends Scene {
 			graficos.SpritePixel.desenhar(mundo, mapa, 0, 0, null);
 			desenharNovosPontos(mundo);
 			caravana.render(mundo, false);
+			if (naJangada) {
+				var pes = getPesNoMapa();
+				graficos.SpritePixel.desenhar(mundo, graficos.ArteJangada.icone(),
+						(int) pes.getCenterX() - 8, pes.y - 2, 16, 7, null);
+			}
 			player.renderTopDown(mundo);
 			caravana.render(mundo, true);
 		} finally {
@@ -502,7 +682,12 @@ public class WorldMap extends Scene {
 		Game.cicloDiaNoite.renderEscuridao(g, getCentroPlayerNaTela(player), this, player);
 
 		renderColisoes(g);
-		renderNomeEntrada(g);
+		if (naJangada) {
+			var ponto = centroDosPesNaArte();
+			RegiaoMapa entrada = entradaPeloRio(ponto.x, ponto.y);
+			CenarioDoAbrigo.placa(g, entrada == null ? "Setas  Remar  ·  K desembarcar" : "J  " + entrada.nome,
+					Game.CANVASWIDTH / 2, Game.CANVASHEIGHT - 24);
+		} else renderNomeEntrada(g);
 
 		if (!avisoViagem.isEmpty()) {
 			Graphics aviso = g.create();
@@ -523,16 +708,25 @@ public class WorldMap extends Scene {
 
 	private void desenharNovosPontos(Graphics g) {
 		for (int i = DESTINOS_ENTRADAS.length; i < DESTINOS_ENTRADAS.length + REGIOES.length; i++) {
+			RegiaoMapa regiao = REGIOES[i - DESTINOS_ENTRADAS.length];
+			if (regiao.entradaNaCaverna() || regiao.exigeJangada() || regiao == RegiaoMapa.FLORESTA_DA_MONTANHA) continue;
 			var area = areasEntradas[i];
-			int x = (int) area.getCenterX();
+			int x = regiao == RegiaoMapa.LAGOA_DO_RIO ? regiao.xNaArte - margemDaArte : (int) area.getCenterX();
 			int y = (int) area.getCenterY();
-			g.setColor(new Color(0x282633));
-			g.fillPolygon(new int[] {x, x + 3, x, x - 3}, new int[] {y - 3, y, y + 3, y}, 4);
-			g.setColor(new Color(0xffdf96));
-			g.fillRect(x - 1, y - 1, 3, 3);
+			desenharMarcadorRegiao(g, x, y);
+			if (regiao == RegiaoMapa.LAGOA_DO_RIO) desenharMarcadorRegiao(g, 338 - margemDaArte, y);
 		}
+		PontoDesembarque.desenharMarcador(g, PontoDesembarque.PIER_PRINCIPAL_TERRA_X - margemDaArte,
+				PontoDesembarque.PIER_PRINCIPAL_TERRA_Y - margemDaArte);
 		for (var ponto : CAIS)
 			PontoDesembarque.desenharMarcador(g, ponto.terraX - margemDaArte, ponto.terraY - margemDaArte);
+	}
+
+	private static void desenharMarcadorRegiao(Graphics g, int x, int y) {
+		g.setColor(new Color(0x282633));
+		g.fillPolygon(new int[]{x, x + 3, x, x - 3}, new int[]{y - 3, y, y + 3, y}, 4);
+		g.setColor(new Color(0xffdf96));
+		g.fillRect(x - 1, y - 1, 3, 3);
 	}
 
 	private void renderColisoes(Graphics g) {

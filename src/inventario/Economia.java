@@ -34,7 +34,8 @@ final class Economia {
 
     synchronized void avancar(Missao missao) {
         int indice = missao.ordinal();
-        if (progresso[indice] < missao.meta) progresso[indice]++;
+        if (progresso[indice] >= missao.meta) return;
+        if (++progresso[indice] == missao.meta) audios.Audio.tocarSim();
     }
 
     synchronized boolean podeResgatar(Missao missao) {

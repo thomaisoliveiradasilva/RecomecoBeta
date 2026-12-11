@@ -177,7 +177,7 @@ public final class Subsolo extends CasaInterior {
             if(objeto instanceof objetos.Tocha && !objeto.estaDestruido() && p.cabecaFerramentaAtinge(objeto.getHitbox()))return false;
         Rectangle corpo = p.getHitbox();
         int pes = (int) corpo.getMaxY();
-        int dano = p.getMultiplicadorGolpe() * (vertical ? DANO_VERTICAL : 1);
+        int dano = p.getMultiplicadorGolpe() * (vertical ? DANO_VERTICAL : 1) + ferramenta.bonusDeGume();
         int escolhido = encontrarBlocoAtingido(p, null);
         if (escolhido >= 0) return golpearBloco(escolhido % COLUNAS, escolhido / COLUNAS, dano);
         if (!vertical) return false;
