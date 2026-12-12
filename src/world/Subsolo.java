@@ -286,7 +286,6 @@ public final class Subsolo extends CasaInterior {
         item.configurarQuiques(2,8);
         coletorItens.adicionar(item);
     }
-    private static final int ALCANCE_DA_BORDA = 8;
     private static final double VELOCIDADE_DESLIZE = 1.25;
     private int direcaoSaltoParede;
     private int impulsoSaltoParede;
@@ -327,56 +326,19 @@ public final class Subsolo extends CasaInterior {
         if (direcao != 0 && impulsoSaltoParede == 0 && podeMoverNaParede()) {
             Rectangle corpo = player.getCorpoParaParede();
             var pisos = getPlataformasConstrucao();
-            if (subirNaBorda(corpo, direcao, pisos)) return;
             if (player.vy > 0 && encostadoNaParede(corpo, direcao, pisos))
                 player.vy = Math.min(player.vy, VELOCIDADE_DESLIZE - Gravity.GRAVITY);
         }
         super.aplicarGravidadeAoJogador();
     }
 
-    private boolean subirNaBorda(Rectangle corpo, int direcao, List<Plataforma> pisos) {
+    private static boolean encostadoNaParede(Rectangle corpo, int direcao, List<Plataforma> pisos) {
         for (Plataforma piso : pisos) {
-            if (!(piso instanceof PlataformaAndar) && !(piso instanceof plataformas.PlataformaAtravessavel)) continue;
-            int y = piso.getY();
-            if (corpo.y < y - 24 || corpo.y > y + 10 || corpo.getMaxY() <= y
-                    || piso.getWidth() < corpo.width || !juntoDaFace(corpo, piso, direcao)) continue;
-
-            int x = direcao > 0 ? piso.getX() : piso.getX() + piso.getWidth() - corpo.width;
-            int topo = y - corpo.height;
-            int xSubida = direcao > 0 ? Math.min(corpo.x, x - corpo.width)
-                    : Math.max(corpo.x, x + corpo.width);
-            Rectangle subida = new Rectangle(xSubida, topo, corpo.width, corpo.y - topo);
-            Rectangle travessia = new Rectangle(Math.min(x, xSubida), topo,
-                    Math.abs(x - xSubida) + corpo.width, corpo.height);
-            if (obstruido(subida, pisos) || obstruido(travessia, pisos)) continue;
-
-            player.setX(player.getX() + x - corpo.x);
-            player.setY(player.getY() + topo - corpo.y);
-            player.vy = 0;
-            player.confirmarApoioPulo();
-            return true;
+            double distancia = distanciaAteFace(corpo, piso, direcao);
+            if (piso instanceof PlataformaAndar && distancia >= -4 && distancia <= 2
+                    && corpo.getMaxY() - 4 > piso.getY() && corpo.y + 8 < piso.getY() + piso.getHeight()) return true;
         }
         return false;
-    }
-
-    private static boolean obstruido(Rectangle area, List<Plataforma> pisos) {
-        for (Plataforma piso : pisos)
-            if (piso instanceof PlataformaAndar
-                    && area.intersects(piso.getX(), piso.getY(), piso.getWidth(), piso.getHeight())) return true;
-        return false;
-    }
-
-    private static boolean encostadoNaParede(Rectangle corpo, int direcao, List<Plataforma> pisos) {
-        for (Plataforma piso : pisos)
-            if (piso instanceof PlataformaAndar && juntoDaFace(corpo, piso, direcao)
-                    && distanciaAteFace(corpo, piso, direcao) <= 2
-                    && corpo.getMaxY() - 4 > piso.getY() && corpo.y + 8 < piso.getY() + piso.getHeight()) return true;
-        return false;
-    }
-
-    private static boolean juntoDaFace(Rectangle corpo, Plataforma piso, int direcao) {
-        double distancia = distanciaAteFace(corpo, piso, direcao);
-        return distancia >= -4 && distancia <= ALCANCE_DA_BORDA;
     }
 
     private static double distanciaAteFace(Rectangle corpo, Plataforma piso, int direcao) {
