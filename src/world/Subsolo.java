@@ -17,14 +17,14 @@ import construcao.Alcapao;
 import construcao.Escada;
 import tiles.ArteEscavacao;
 
-/** Terreno escavável em células de 32 pixels na escala da arte. */
+/** Terreno escavável em células de 32 × 16 pixels na escala da arte. */
 public final class Subsolo extends CasaInterior {
     private static final int BLOCO_ANTIGO = (int) (16 * Game.WORLD_SCALE);
     private static final int COLUNAS_ANTIGAS = 2400 / BLOCO_ANTIGO, LINHAS_ANTIGAS = 32;
-    public static final int BLOCO = 2 * BLOCO_ANTIGO;
-    public static final int COLUNAS = (COLUNAS_ANTIGAS + 1) / 2, LINHAS = LINHAS_ANTIGAS / 2;
-    public static final int LARGURA_SUBSOLO=COLUNAS*BLOCO, PROFUNDIDADE=LINHAS*BLOCO;
-    public static final int INICIO_X=BLOCO, INICIO_Y=BLOCO, ESPACO_INICIAL=(int)(128*Game.WORLD_SCALE);
+    public static final int LARGURA_BLOCO = 2 * BLOCO_ANTIGO, ALTURA_BLOCO = BLOCO_ANTIGO;
+    public static final int COLUNAS = (COLUNAS_ANTIGAS + 1) / 2, LINHAS = LINHAS_ANTIGAS;
+    public static final int LARGURA_SUBSOLO=COLUNAS*LARGURA_BLOCO, PROFUNDIDADE=LINHAS*ALTURA_BLOCO;
+    public static final int INICIO_X=LARGURA_BLOCO, INICIO_Y=2*ALTURA_BLOCO, ESPACO_INICIAL=(int)(128*Game.WORLD_SCALE);
     private static final int PISO_ESCADA_ORIGINAL = INICIO_Y + ESPACO_INICIAL;
     private static final int PISO_ESCADA_NOVO = INICIO_Y + Alcapao.ESCADAS_NECESSARIAS * Escada.ALTURA;
     // Os pés chegam à altura do teto. Acima dele, a cabeça atravessa o poço do alçapão.
@@ -50,8 +50,8 @@ public final class Subsolo extends CasaInterior {
             int indice=y*COLUNAS+x;
             terreno[indice]=x==0||x==COLUNAS-1||y==0||y==LINHAS-1 ? ROCHA
                     : temVeio(x,y) ? tipoMinerio(x,y) : PEDRA;
-            if(x*BLOCO>=INICIO_X && x*BLOCO<INICIO_X+ESPACO_INICIAL
-                && y*BLOCO>=INICIO_Y && y*BLOCO<pisoEscada)terreno[indice]=VAZIO;
+            if(x*LARGURA_BLOCO>=INICIO_X && x*LARGURA_BLOCO<INICIO_X+ESPACO_INICIAL
+                && y*ALTURA_BLOCO>=INICIO_Y && y*ALTURA_BLOCO<pisoEscada)terreno[indice]=VAZIO;
         }
         protegerPisoDaEscada();
         plataformas=new ArrayList<>();
@@ -67,13 +67,13 @@ public final class Subsolo extends CasaInterior {
     }
 
     private void protegerPisoDaEscada() {
-        int coluna = ESCADA_X / BLOCO;
-        for (int y = 0; y < INICIO_Y / BLOCO; y++) {
+        int coluna = ESCADA_X / LARGURA_BLOCO;
+        for (int y = 0; y < INICIO_Y / ALTURA_BLOCO; y++) {
             int indice = y * COLUNAS + coluna;
             terreno[indice] = VAZIO;
             danos[indice] = quebras[indice] = 0;
         }
-        int indice = pisoEscada / BLOCO * COLUNAS + coluna;
+        int indice = pisoEscada / ALTURA_BLOCO * COLUNAS + coluna;
         for (int i = indice - 1; i <= indice + 1; i++) {
             terreno[i] = ROCHA;
             danos[i] = quebras[i] = 0;
@@ -135,17 +135,17 @@ public final class Subsolo extends CasaInterior {
                 boolean solido=x<COLUNAS && terreno[y*COLUNAS+x]!=0;
                 if(solido && inicio<0)inicio=x;
                 if(!solido && inicio>=0) {
-                    colisoes.add(new PlataformaAndar(inicio*BLOCO,y*BLOCO,(x-inicio)*BLOCO,BLOCO,this));inicio=-1;
+                    colisoes.add(new PlataformaAndar(inicio*LARGURA_BLOCO,y*ALTURA_BLOCO,(x-inicio)*LARGURA_BLOCO,ALTURA_BLOCO,this));inicio=-1;
                 }
             }
         }
         plataformas=new ArrayList<>(colisoes);
     }
     @Override public List<Plataforma> getPlataformasConstrucao() { return super.getPlataformasConstrucao(); }
-    @Override public int getParedeEsquerdaVeiculos(){return BLOCO;}
-    @Override public int getParedeDireitaVeiculos(){return LARGURA_SUBSOLO-BLOCO;}
-    @Override public int getLimiteSuperiorConstrucao(){return BLOCO;}
-    @Override public int getLimiteInferiorConstrucao(){return PROFUNDIDADE-BLOCO;}
+    @Override public int getParedeEsquerdaVeiculos(){return LARGURA_BLOCO;}
+    @Override public int getParedeDireitaVeiculos(){return LARGURA_SUBSOLO-LARGURA_BLOCO;}
+    @Override public int getLimiteSuperiorConstrucao(){return ALTURA_BLOCO;}
+    @Override public int getLimiteInferiorConstrucao(){return PROFUNDIDADE-ALTURA_BLOCO;}
     @Override public int getLimiteSuperiorVisivel(){return -80;}
     @Override public double getCameraRenderX(){return cameraRenderX;}
     @Override public double getCameraRenderY(){return cameraRenderY;}
@@ -199,11 +199,11 @@ public final class Subsolo extends CasaInterior {
 
     private int encontrarBlocoAtingido(Player p, Rectangle contatoPiso) {
         Rectangle corpo=p.getHitbox();int escolhido=-1;double menor=Double.MAX_VALUE;
-        for(int y=Math.max(1,corpo.y/BLOCO-3);y<Math.min(LINHAS-1,(int)corpo.getMaxY()/BLOCO+3);y++)
-            for(int x=Math.max(1,corpo.x/BLOCO-3);x<Math.min(COLUNAS-1,(int)corpo.getMaxX()/BLOCO+3);x++){
+        for(int y=Math.max(1,corpo.y/ALTURA_BLOCO-3);y<Math.min(LINHAS-1,(int)corpo.getMaxY()/ALTURA_BLOCO+3);y++)
+            for(int x=Math.max(1,corpo.x/LARGURA_BLOCO-3);x<Math.min(COLUNAS-1,(int)corpo.getMaxX()/LARGURA_BLOCO+3);x++){
                 int indice=y*COLUNAS+x;
                 if(terreno[indice]==VAZIO||terreno[indice]==ROCHA||quebras[indice]>0||!exposto(x,y))continue;
-                Rectangle alvo=new Rectangle(x*BLOCO,y*BLOCO,BLOCO,BLOCO);
+                Rectangle alvo=new Rectangle(x*LARGURA_BLOCO,y*ALTURA_BLOCO,LARGURA_BLOCO,ALTURA_BLOCO);
                 boolean contato=contatoPiso != null ? contatoPiso.intersects(alvo)
                     : alvo.y < corpo.getMaxY() && p.cabecaFerramentaAtinge(alvo);
                 if(!contato)continue;
@@ -259,14 +259,14 @@ public final class Subsolo extends CasaInterior {
         soltar(x, y, TipoItem.PEDRA);
     }
     private void soltar(int x,int y,TipoItem tipo){
-        var item=new items.ItemColetavel(x*BLOCO,y*BLOCO,tipo);
+        var item=new items.ItemColetavel(x*LARGURA_BLOCO,y*ALTURA_BLOCO,tipo);
         // Expulsa o drop para uma célula aberta próxima ao jogador, fora do bloco quebrado.
         int destinoX=x, destinoY=y;
         double menor=Double.MAX_VALUE;
         for(int[] lado:new int[][]{{0,-1},{-1,0},{1,0},{0,1}}) {
             int cx=x+lado[0],cy=y+lado[1];
             if(getTipoBloco(cx,cy)!=0)continue;
-            double distancia=Point2D.distanceSq((cx+.5)*BLOCO,(cy+.5)*BLOCO,
+            double distancia=Point2D.distanceSq((cx+.5)*LARGURA_BLOCO,(cy+.5)*ALTURA_BLOCO,
                     player.getHitbox().getCenterX(),player.getHitbox().getCenterY());
             if(distancia<menor){menor=distancia;destinoX=cx;destinoY=cy;}
         }
@@ -275,27 +275,56 @@ public final class Subsolo extends CasaInterior {
         menor=Double.MAX_VALUE;
         for(int cy=Math.max(1,y-2);cy<=y;cy++)for(int cx=Math.max(1,x-2);cx<=Math.min(COLUNAS-2,x+2);cx++) {
             if(getTipoBloco(cx,cy)!=0 || getTipoBloco(cx,cy+1)==0 || (cx==x && cy==y))continue;
-            double distancia=Point2D.distanceSq((cx+.5)*BLOCO,(cy+.5)*BLOCO,
+            double distancia=Point2D.distanceSq((cx+.5)*LARGURA_BLOCO,(cy+.5)*ALTURA_BLOCO,
                     player.getHitbox().getCenterX(),player.getHitbox().getCenterY());
             if(distancia<menor){menor=distancia;destinoX=cx;destinoY=cy;}
         }
-        int px=destinoX*BLOCO+(BLOCO-item.getWidth())/2;
-        int py=(destinoY+1)*BLOCO-item.getHeight();
-        item.iniciarLancamento(x*BLOCO,y*BLOCO,px,py,24,24);
+        int px=destinoX*LARGURA_BLOCO+(LARGURA_BLOCO-item.getWidth())/2;
+        int py=(destinoY+1)*ALTURA_BLOCO-item.getHeight();
+        item.iniciarLancamento(x*LARGURA_BLOCO,y*ALTURA_BLOCO,px,py,24,24);
         item.iniciarAnimacaoMineracao();
         item.configurarQuiques(2,8);
         coletorItens.adicionar(item);
     }
     private static final int ALCANCE_DA_BORDA = 8;
     private static final double VELOCIDADE_DESLIZE = 1.25;
+    private int direcaoSaltoParede;
+    private int impulsoSaltoParede;
+
+    @Override
+    protected void atualizarMovimentoDoJogador() {
+        if (player.estaNoChao() || player.estaNaEscada()) impulsoSaltoParede = 0;
+        if (impulsoSaltoParede == 0 && podeMoverNaParede()) {
+            Rectangle corpo = player.getCorpoParaParede();
+            var pisos = getPlataformasConstrucao();
+            int lado = player.right != player.left ? (player.right ? 1 : -1)
+                    : (player.direcaoAtual == player.direita ? 1 : -1);
+            int parede = encostadoNaParede(corpo, lado, pisos) ? lado
+                    : encostadoNaParede(corpo, -lado, pisos) ? -lado : 0;
+            if (parede != 0 && player.consumirPedidoPulo()) {
+                direcaoSaltoParede = -parede;
+                impulsoSaltoParede = 7;
+                player.saltarDaParede(direcaoSaltoParede);
+            }
+        }
+        super.atualizarMovimentoDoJogador();
+        if (impulsoSaltoParede > 0) {
+            player.setX(player.getX() + direcaoSaltoParede * 4);
+            impulsoSaltoParede--;
+        }
+    }
+
+    private boolean podeMoverNaParede() {
+        return !player.estaNoChao() && !player.estaNaEscada()
+                && !player.down && !player.estaEmPosturaBaixa() && !player.temCargaQueImpedeNado()
+                && !player.estaCarregandoEscada() && !player.estaPuxandoCarroca()
+                && !player.estaUsandoFerramenta() && !player.pegando && !player.colocando && !player.pegandoItem;
+    }
 
     @Override
     protected void aplicarGravidadeAoJogador() {
         int direcao = (player.right ? 1 : 0) - (player.left ? 1 : 0);
-        if (direcao != 0 && !player.estaNoChao() && !player.estaNaEscada()
-                && !player.down && !player.estaEmPosturaBaixa() && !player.temCargaQueImpedeNado()
-                && !player.estaCarregandoEscada() && !player.estaPuxandoCarroca()
-                && !player.estaUsandoFerramenta() && !player.pegando && !player.colocando && !player.pegandoItem) {
+        if (direcao != 0 && impulsoSaltoParede == 0 && podeMoverNaParede()) {
             Rectangle corpo = player.getCorpoParaParede();
             var pisos = getPlataformasConstrucao();
             if (subirNaBorda(corpo, direcao, pisos)) return;
@@ -363,8 +392,8 @@ public final class Subsolo extends CasaInterior {
     @Override public boolean colocarTocha(Player p){
         int x = p.getX() + (p.direcaoAtual == p.direita ? BLOCO_ANTIGO : -BLOCO_ANTIGO);
         int y = (int) p.getHitbox().getMaxY() - BLOCO_ANTIGO;
-        int cx = Math.floorDiv(x + BLOCO_ANTIGO / 2, BLOCO);
-        int cy = Math.floorDiv(y + BLOCO_ANTIGO / 2, BLOCO);
+        int cx = Math.floorDiv(x + BLOCO_ANTIGO / 2, LARGURA_BLOCO);
+        int cy = Math.floorDiv(y + BLOCO_ANTIGO / 2, ALTURA_BLOCO);
         return getTipoBloco(cx,cy)==0 && super.colocarTocha(p);
     }
     @Override public void render(Graphics g){
@@ -379,14 +408,14 @@ public final class Subsolo extends CasaInterior {
         Graphics2D mundo=(Graphics2D)g.create();
         mundo.scale(zoom,zoom);mundo.translate(-getCameraRenderX(),-getCameraRenderY());
         mundo.setColor(new Color(33,27,25));mundo.fillRect(0,0,LARGURA_SUBSOLO,PROFUNDIDADE);
-        int minX=Math.max(0,(int)getCameraRenderX()/BLOCO),maxX=Math.min(COLUNAS,(int)(getCameraRenderX()+Game.CANVASWIDTH/getZoom())/BLOCO+1);
-        int minY=Math.max(0,(int)getCameraRenderY()/BLOCO),maxY=Math.min(LINHAS,(int)(getCameraRenderY()+Game.CANVASHEIGHT/getZoom())/BLOCO+1);
+        int minX=Math.max(0,(int)getCameraRenderX()/LARGURA_BLOCO),maxX=Math.min(COLUNAS,(int)(getCameraRenderX()+Game.CANVASWIDTH/getZoom())/LARGURA_BLOCO+1);
+        int minY=Math.max(0,(int)getCameraRenderY()/ALTURA_BLOCO),maxY=Math.min(LINHAS,(int)(getCameraRenderY()+Game.CANVASHEIGHT/getZoom())/ALTURA_BLOCO+1);
         for(int y=minY;y<maxY;y++)for(int x=minX;x<maxX;x++){
             int i=y*COLUNAS+x,tipo=terreno[i];if(tipo==VAZIO)continue;
-            int px=x*BLOCO+(tremores[i]>0?(tremores[i]%2==0?2:-2):0),py=y*BLOCO;
+            int px=x*LARGURA_BLOCO+(tremores[i]>0?(tremores[i]%2==0?2:-2):0),py=y*ALTURA_BLOCO;
             BufferedImage tile = tipo == ROCHA ? ArteEscavacao.indestrutivel()
                     : ArteEscavacao.tile(linhaDaArte(tipo), quadroDoBloco(i));
-            mundo.drawImage(tile,px,py,BLOCO,BLOCO,null);
+            mundo.drawImage(tile,px,py,LARGURA_BLOCO,ALTURA_BLOCO,null);
         }
         for (int y = 0; y < pisoEscada; y += Escada.ALTURA)
             mundo.drawImage(Escada.getPrevia(), ESCADA_X, y, Escada.LARGURA, Escada.ALTURA, null);
@@ -400,8 +429,8 @@ public final class Subsolo extends CasaInterior {
         // A abertura ilumina a entrada mesmo quando ainda não há tochas na mina.
         sombra.setColor(LUZ_ENTRADA);
         sombra.fill(new java.awt.geom.Rectangle2D.Double(
-                (INICIO_X - BLOCO - getCameraRenderX()) * zoom, (INICIO_Y - BLOCO - getCameraRenderY()) * zoom,
-                (ESPACO_INICIAL + 2 * BLOCO) * zoom, (pisoEscada - INICIO_Y + 2 * BLOCO) * zoom));
+                (INICIO_X - LARGURA_BLOCO - getCameraRenderX()) * zoom, (INICIO_Y - ALTURA_BLOCO - getCameraRenderY()) * zoom,
+                (ESPACO_INICIAL + 2 * LARGURA_BLOCO) * zoom, (pisoEscada - INICIO_Y + 2 * ALTURA_BLOCO) * zoom));
         CicloDiaNoite.abrirLuzesLocais(sombra, getCentroPlayerNaTela(player), this, player, true);
         sombra.dispose();
         renderizarIndicadores(g);
@@ -424,7 +453,7 @@ public final class Subsolo extends CasaInterior {
         d.logico(c+".veiosCarvao",true);
         d.inteiro(c+".pisoEscada",pisoEscada);
     }
-    private void migrarTerreno(byte[] antigo, byte[] danoAntigo, byte[] quebraAntiga) {
+    private void migrarTerreno(byte[] antigo, byte[] danoAntigo, byte[] quebraAntiga, boolean quadrado) {
         terreno = new byte[COLUNAS * LINHAS];
         danos = new byte[terreno.length];
         quebras = new byte[terreno.length];
@@ -435,15 +464,10 @@ public final class Subsolo extends CasaInterior {
                     terreno[destino] = ROCHA;
                     continue;
                 }
-                int base = (2 * y) * COLUNAS_ANTIGAS + 2 * x;
-                int escolhido = base;
-                for (int j = 0; j < 4; j++) {
-                    int origem = base + (j / 2) * COLUNAS_ANTIGAS + j % 2;
-                    if (antigo[origem] == VAZIO) {
-                        escolhido = origem;
-                        break;
-                    }
-                    if (danoAntigo[origem] > danoAntigo[escolhido]) escolhido = origem;
+                int escolhido = quadrado ? (y / 2) * COLUNAS + x : y * COLUNAS_ANTIGAS + 2 * x;
+                if (!quadrado && antigo[escolhido] != VAZIO
+                        && (antigo[escolhido + 1] == VAZIO || danoAntigo[escolhido + 1] > danoAntigo[escolhido])) {
+                    escolhido++;
                 }
                 terreno[destino] = antigo[escolhido];
                 danos[destino] = danoAntigo[escolhido];
@@ -461,11 +485,12 @@ public final class Subsolo extends CasaInterior {
         if(pisoSalvo!=PISO_ESCADA_NOVO&&pisoSalvo!=PISO_ESCADA_ORIGINAL)
             throw new IllegalArgumentException("Piso da escada inválido.");
         boolean antigo = t.length() == COLUNAS_ANTIGAS * LINHAS_ANTIGAS;
-        if ((!antigo && t.length() != terreno.length) || a.length() != t.length()
+        boolean quadrado = t.length() == COLUNAS * (LINHAS / 2);
+        if ((!antigo && !quadrado && t.length() != terreno.length) || a.length() != t.length()
                 || (q != null && q.length() != t.length()))
             throw new IllegalArgumentException("Dimensões do subsolo inválidas.");
         int colunasSalvas = antigo ? COLUNAS_ANTIGAS : COLUNAS;
-        int linhasSalvas = antigo ? LINHAS_ANTIGAS : LINHAS;
+        int linhasSalvas = quadrado ? LINHAS / 2 : LINHAS;
         byte[] novo = new byte[t.length()], dano = new byte[t.length()], animacao = new byte[t.length()];
         for(int i=0;i<novo.length;i++){
             int tipo=t.charAt(i)-'0', durabilidade=a.charAt(i)-'0', quebra=q==null?0:q.charAt(i)-'A';
@@ -473,7 +498,7 @@ public final class Subsolo extends CasaInterior {
             if(tipo<VAZIO||tipo>(q==null?ROCHA:temCarvao?CARVAO:RUBI)||durabilidade<0||durabilidade>(q==null?2:DANO_DESTRUICAO)
                 ||quebra<0||quebra>TICKS_DESTRUICAO||((durabilidade==DANO_DESTRUICAO)!=(quebra>0))
                 ||((x==0||x==colunasSalvas-1||y==0||y==linhasSalvas-1)&&tipo!=ROCHA
-                    && !(y==0&&x==ESCADA_X/(antigo ? BLOCO_ANTIGO : BLOCO)&&tipo==VAZIO))
+                    && !(y==0&&x==ESCADA_X/(antigo ? BLOCO_ANTIGO : LARGURA_BLOCO)&&tipo==VAZIO))
                 ||((tipo==VAZIO||tipo==ROCHA)&&durabilidade!=0))
                 throw new IllegalArgumentException("Terreno do subsolo inválido.");
             // Os veios mistos dos saves antigos passam a gerar minérios distintos.
@@ -484,7 +509,7 @@ public final class Subsolo extends CasaInterior {
         }
         return ()->{
             estado.run();
-            if (antigo) migrarTerreno(novo, dano, animacao);
+            if (antigo || quadrado) migrarTerreno(novo, dano, animacao, quadrado);
             else {
                 terreno = novo;
                 danos = dano;

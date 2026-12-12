@@ -1740,7 +1740,7 @@ public abstract class Scene {
 
 			if (ignorado instanceof plataformaTiles.PlataformaTiles bloco && plataforma == bloco.getColisao()) continue;
             if (area.intersects(piso) && !(ignorado instanceof construcao.Escada
-                    && plataforma instanceof plataformas.PlataformaAndar)) {
+                    && plataforma instanceof plataformas.PlataformaAndar andar && !andar.estaNoSubsolo())) {
 				return false;
 			}
 		}

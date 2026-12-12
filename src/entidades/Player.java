@@ -1793,6 +1793,16 @@ public class Player extends Entity {
 
 	public boolean estaNoChao() { return noChao; }
 
+	public void saltarDaParede(int direcao) {
+		noChao = apoioAtravessavel = descendoDoApoio = false;
+		pulando = true;
+		tempoPulo = tempoAterrissagem = 0;
+		fatorPesoPulo = 1.0;
+		direcaoAtual = direcao > 0 ? direita : esquerda;
+		vy = -4.2;
+		audios.Audio.tocarJump();
+	}
+
 	public boolean iniciarUsoFerramentaDirecional() {
 		return iniciarUsoFerramenta(true);
 	}

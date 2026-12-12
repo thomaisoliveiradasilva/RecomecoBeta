@@ -53,11 +53,11 @@ public class ItemStack {
 	public void restaurarDurabilidade(int valor) {
 		if (!tipo.temDurabilidade() || valor < 0 || valor > DURABILIDADE_MAXIMA)
 			throw new IllegalArgumentException("Durabilidade inválida");
-		durabilidade = valor;
+		durabilidade = tipo == TipoItem.PICARRETA ? DURABILIDADE_MAXIMA : valor;
 	}
 
 	public void desgastar() {
-		if (tipo.temDurabilidade() && durabilidade > 0 && --durabilidade == 0) afiado = false;
+		if (tipo != TipoItem.PICARRETA && tipo.temDurabilidade() && durabilidade > 0 && --durabilidade == 0) afiado = false;
 	}
 
 	public boolean mesmoEquipamento(ItemStack outro) {
