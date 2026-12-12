@@ -1782,6 +1782,17 @@ public class Player extends Entity {
 		iniciarUsoFerramenta(false);
 	}
 
+	public boolean iniciarGolpeParaBaixo() {
+		var ferramenta = hotbar == null ? null : hotbar.getItem(0);
+		if (ferramenta == null) return false;
+		return switch (ferramenta.getTipo()) {
+			case MACHADO, ESPADA, PICARRETA, MARRETA, MACA_DE_GUERRA -> iniciarUsoFerramenta(true);
+			default -> false;
+		};
+	}
+
+	public boolean estaNoChao() { return noChao; }
+
 	public boolean iniciarUsoFerramentaDirecional() {
 		return iniciarUsoFerramenta(true);
 	}
@@ -1839,9 +1850,8 @@ public class Player extends Entity {
 		}
 
 		// GUARDA A DIREÇÃO E A FERRAMENTA ATÉ TERMINAR O GOLPE
-		if (direcional && linhaFerramentas == 1 && down && !up) return false;
 		boolean golpeDirecional = direcional && linhaFerramentas < 3;
-		boolean horizontal = golpeDirecional && !up;
+		boolean horizontal = golpeDirecional && !down;
 		if (golpeDirecional && !horizontal && intervaloVertical > 0) return true;
 		multiplicadorGolpe = golpeDirecional && tempoCombo > 0 && ferramentaCombo == equipamento.getTipo()
 				&& horizontal != ultimoGolpeHorizontal ? 3 : 1;

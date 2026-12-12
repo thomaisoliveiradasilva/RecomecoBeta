@@ -1030,6 +1030,15 @@ public class Keyboard implements KeyListener, FocusListener {
 			return;
 		}
 
+		if (novoPressionamentoJ && player.down && !(Game.sceneManager.getCurrentScene() instanceof WorldMap)
+				&& !inventoryMenu.getHotbar().seletorEquipamentosAberto() && player.iniciarGolpeParaBaixo()) {
+			pararColetaContinua();
+			pararDescarteContinuo();
+			repeticaoItemParar();
+			player.setAction(false);
+			return;
+		}
+
 		// Itens coletáveis no chão têm prioridade.
 		if (tecla == KeyEvent.VK_J && novoPressionamentoJ && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
 				&& !(Game.sceneManager.getCurrentScene() instanceof WorldMap) && !player.estaUsandoFerramenta()
