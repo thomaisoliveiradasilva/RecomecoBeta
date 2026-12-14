@@ -222,6 +222,11 @@ public class Pier extends SceneRecursos {
 
 	@Override public boolean jogadorEstaNaAgua() { return nado.ativo(); }
 
+	@Override public boolean objetoNaAgua(Rectangle corpo) {
+		int x = (int) corpo.getCenterX();
+		return x >= INICIO_PONTE && tocaColunaDeAgua(corpo, SUPERFICIE, fundoDoMar.alturaEm(x));
+	}
+
 	@Override
 	public void renderizarProfundidade(Graphics g) {
         int centro = (int) player.getHitbox().getCenterX();
@@ -306,7 +311,6 @@ public class Pier extends SceneRecursos {
         renderizarCarrocasAtras(g);
         
         // Ordem visual: carroças, escadas e jogador com sua carga.
-        renderizarEscadasProntas(g);
 
         if (!manobrando) player.renderTroncos(g);
 		if (barco != null && (manobrando || barco.getPontoAtracado() == null)) {

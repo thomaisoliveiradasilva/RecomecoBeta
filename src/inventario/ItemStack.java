@@ -142,9 +142,10 @@ public class ItemStack {
 	public String getNome() {
 		String qualidade = switch (nivelFerramenta) {
 			case 2 -> " · AÇO";
-			case 3 -> " · " + TipoItem.ACO_MELHORADO.getNome();
-			case 4 -> " · AÇO MÁGICO";
-			case 5 -> " · AÇO MALIGNO";
+			case 3 -> " · AÇO REFORÇADO";
+			case 4 -> " · VENENITA";
+			case 5 -> " · DIAMANTITA";
+			case 6 -> " · CURA LENDÁRIA";
 			default -> "";
 		};
 		return tipo.getNome() + qualidade + (afiado ? " · AFIADO" : "");

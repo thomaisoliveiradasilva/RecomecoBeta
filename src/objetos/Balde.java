@@ -41,6 +41,10 @@ public class Balde extends Objeto {
 		return tipoVazio == null ? "BALDE" : tipoVazio.getNome();
 	}
 
+	public TipoItem getTipoDoRecipiente() {
+		return tipoVazio == null ? TipoItem.BALDE_METAL : tipoVazio;
+	}
+
 	// CONTRUTOR
 	public Balde(int x, int y, int width, int height, BufferedImage sprite) {
 		super(x, y, width, height, sprite);

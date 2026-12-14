@@ -38,20 +38,18 @@ foreach ($name in $resources.Keys) {
 }
 
 Add-Type -AssemblyName System.Drawing
-$atlas = [Drawing.Bitmap]::new((Join-Path $assets 'Spritesheetudo1.0.png'))
+$rosto = [Drawing.Bitmap]::new((Join-Path $src 'res/icone-heroi.png'))
 $icon = [Drawing.Bitmap]::new(96, 96)
 $drawing = [Drawing.Graphics]::FromImage($icon)
 try {
-    $drawing.Clear([Drawing.Color]::FromArgb(29, 73, 91))
     $drawing.InterpolationMode = [Drawing.Drawing2D.InterpolationMode]::NearestNeighbor
     $drawing.PixelOffsetMode = [Drawing.Drawing2D.PixelOffsetMode]::Half
-    $drawing.DrawImage($atlas, [Drawing.Rectangle]::new(28, 8, 40, 80),
-        [Drawing.Rectangle]::new(0, 0, 16, 32), [Drawing.GraphicsUnit]::Pixel)
+    $drawing.DrawImage($rosto, 0, 0, 96, 96)
     $icon.Save((Join-Path $drawables 'ic_launcher.png'), [Drawing.Imaging.ImageFormat]::Png)
 } finally {
     $drawing.Dispose()
     $icon.Dispose()
-    $atlas.Dispose()
+    $rosto.Dispose()
 }
 
 $sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Recurse -Filter '*.java' |

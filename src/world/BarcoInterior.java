@@ -200,6 +200,11 @@ public class BarcoInterior extends Scene {
 		return PISO_Y - (corpo.y - jogador.getY()) - corpo.height;
 	}
 
+	@Override protected boolean temLimitesLateraisParaWallJump() { return true; }
+	@Override public int getParedeEsquerdaVeiculos() { return Barco.escala(5); }
+	@Override public int getParedeDireitaVeiculos() { return LARGURA - Barco.escala(8); }
+	@Override protected Rectangle corpoParaLimitesLaterais(Player jogador) { return jogador.getHitbox(); }
+
 	@Override
 	public void tick() {
 		// Continua o movimento do mesmo barco enquanto estamos dentro.
@@ -220,14 +225,17 @@ public class BarcoInterior extends Scene {
 			return;
 		}
 
+		prepararSaltoParede(jogador);
 		jogador.tick();
+		aplicarImpulsoParede(jogador);
+		limitarQuedaNaParede(jogador);
 		Gravity.apply(jogador);
 		Collision.plataforma(jogador, piso);
 
 		Rectangle corpo = jogador.getHitbox();
 
 		// Mantém a parede direita.
-		int direita = LARGURA - Barco.escala(8);
+		int direita = getParedeDireitaVeiculos();
 
 		if (corpo.getMaxX() > direita) {
 			jogador.setX(jogador.getX() + direita - (int) corpo.getMaxX());
@@ -243,10 +251,11 @@ public class BarcoInterior extends Scene {
 
 		corpo = jogador.getHitbox();
 
-		if (corpo.x < Barco.escala(5))
-			jogador.setX(jogador.getX() + Barco.escala(5) - corpo.x);
+		if (corpo.x < getParedeEsquerdaVeiculos())
+			jogador.setX(jogador.getX() + getParedeEsquerdaVeiculos() - corpo.x);
 
 		jogador.atualizarQuedaSemPulo();
+		atualizarPoseDeParede(jogador);
 	}
 
 	private double getEscalaSala() {

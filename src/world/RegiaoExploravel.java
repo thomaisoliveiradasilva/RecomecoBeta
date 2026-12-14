@@ -94,8 +94,45 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
 
     @Override public boolean jogadorEstaNaAgua() { return rio != null && rio.nadando(); }
 
+    @Override public boolean objetoNaAgua(java.awt.Rectangle corpo) {
+        return rio != null && tocaColunaDeAgua(corpo, RioLateral.AGUA, rio.leito.alturaEm((int) corpo.getCenterX()));
+    }
+
     @Override public boolean comandoJangada(boolean sair) {
-        return rio != null && rio.comando(player, getHotbarSave(), sair);
+        return rio != null && rio.comando(player, getHotbarSave(), sair, getPlataformasTiles());
+    }
+
+    @Override void salvarEstadoLocal(save.DadosSave dados) {
+        super.salvarEstadoLocal(dados);
+        if (rio != null) rio.salvarEmbarque(dados);
+    }
+
+    @Override void restaurarEstadoLocal(save.DadosSave dados) {
+        if (rio != null) rio.restaurarEmbarque(dados, player, getPlataformasTiles());
+        super.restaurarEstadoLocal(dados);
+    }
+
+    @Override public boolean permiteReceitaConstrucao(int receita) {
+        if (receita == plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR) return rio != null;
+        return super.permiteReceitaConstrucao(receita);
+    }
+
+    @Override public java.awt.Rectangle destinoConstrucaoEdicao(objetos.Objeto projeto, int mouseX, int mouseY) {
+        if (projeto instanceof plataformaTiles.ProjetoJangada) {
+            return new java.awt.Rectangle(mouseX - projeto.getWidth() / 2, RioLateral.AGUA - 2,
+                    projeto.getWidth(), projeto.getHeight());
+        }
+        return super.destinoConstrucaoEdicao(projeto, mouseX, mouseY);
+    }
+
+    @Override public boolean localLivreSobreSuperficie(objetos.Objeto projeto, Player jogador,
+            java.awt.Rectangle area, boolean permitirSobreporJogador) {
+        if (projeto instanceof plataformaTiles.ProjetoJangada) {
+            return rio != null && rio.cabeProjeto(area)
+                    && getPlataformasTiles().stream().noneMatch(outro -> outro != projeto
+                            && !outro.estaDestruido() && outro.getHitbox().intersects(area));
+        }
+        return super.localLivreSobreSuperficie(projeto, jogador, area, permitirSobreporJogador);
     }
 
     @Override protected void atualizarMovimentoDoJogador() {

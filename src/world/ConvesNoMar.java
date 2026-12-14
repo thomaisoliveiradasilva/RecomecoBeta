@@ -145,6 +145,10 @@ public final class ConvesNoMar extends CenarioDoAbrigo {
 
     @Override public boolean permiteConstrucao() { return false; }
     @Override public boolean jogadorEstaNaAgua() { return nado.ativo(); }
+
+    @Override public boolean objetoNaAgua(Rectangle corpo) {
+        return tocaColunaDeAgua(corpo, SUPERFICIE, PE_FLUTUANDO + profundidadeDoFundo());
+    }
     @Override protected int getLimiteInferiorVisivel() { return PE_FLUTUANDO + regiao.profundidade + 35; }
     @Override protected double getTopoCameraDesejado(Player jogador, double alturaVisivel) {
         return Math.max(super.getTopoCameraDesejado(jogador, alturaVisivel), jogador.getYPreciso() + 48 - alturaVisivel * .76);

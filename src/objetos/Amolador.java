@@ -4,23 +4,38 @@ import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Rectangle;
 
+import construcao.MoverConstrucao;
 import entidades.Player;
 import inventario.ItemStack;
+import items.TipoItem;
 import save.ContextoMundo;
 import save.DadosSave;
 import world.Scene;
 
-public final class Amolador extends Objeto {
+public final class Amolador extends MoverConstrucao {
     public static final int LARGURA = 56;
     public static final int ALTURA = 46;
     public static final int META = 10;
     private ItemStack ferramenta;
+    private boolean usouFerroReforcado = true;
     private int acertos;
     private volatile int giro;
 
     public Amolador(int x, int y) { super(x, y, LARGURA, ALTURA, null); }
 
+    public static ItemStack[] materiais() {
+        return new ItemStack[] { new ItemStack(TipoItem.BARRA_FERRO_REFORCADO, 1),
+                new ItemStack(TipoItem.MADEIRA_FINA, 10), new ItemStack(TipoItem.PEDRA, 10) };
+    }
+
+    public ItemStack[] materiaisInvestidos() {
+        var materiais = materiais();
+        if (!usouFerroReforcado) materiais[0] = new ItemStack(TipoItem.BARRA_FERRO, 1);
+        return materiais;
+    }
+
     public boolean aoAlcance(Player jogador) {
+        if (estaMarcadoParaDesmontar()) return false;
         Rectangle corpo = jogador.getHitbox();
         return Math.abs(corpo.getCenterX() - (getX() + LARGURA / 2)) <= 55
                 && Math.abs(corpo.getMaxY() - (getY() + ALTURA)) <= 8;
@@ -44,7 +59,7 @@ public final class Amolador extends Objeto {
         if (ferramenta != null && acertos < META && ++acertos == META) ferramenta.amolar();
     }
 
-    @Override public void render(Graphics g) { desenhar(g, getX(), getY(), giro); }
+    @Override public void render(Graphics g) { desenhar(g, getX() + getDeslocamentoTremor(), getY(), giro); }
 
     public static void desenhar(Graphics g, int x, int y, int giro) {
         g.setColor(new Color(0x29212b));
@@ -73,11 +88,13 @@ public final class Amolador extends Objeto {
         super.salvarEstado(dados, chave);
         dados.item(chave + ".ferramenta", ferramenta);
         dados.inteiro(chave + ".acertos", acertos);
+        dados.logico(chave + ".ferroReforcado", usouFerroReforcado);
     }
 
     @Override public void carregarEstado(DadosSave dados, String chave, Scene cena, ContextoMundo contexto) {
         super.carregarEstado(dados, chave, cena, contexto);
         definirFerramenta(dados.item(chave + ".ferramenta"));
         acertos = dados.intervalo(chave + ".acertos", 0, ferramenta == null ? 0 : META);
+        usouFerroReforcado = dados.contem(chave + ".ferroReforcado") && dados.logico(chave + ".ferroReforcado");
     }
 }

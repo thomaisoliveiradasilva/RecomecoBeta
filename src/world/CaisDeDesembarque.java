@@ -109,6 +109,10 @@ public final class CaisDeDesembarque extends CenarioDoAbrigo {
     @Override public boolean permiteConstrucao() { return false; }
     @Override public boolean usaSomDePassoNaMadeira() { return true; }
     @Override public boolean jogadorEstaNaAgua() { return nado.ativo(); }
+
+    @Override public boolean objetoNaAgua(Rectangle corpo) {
+        return tocaColunaDeAgua(corpo, superficie, fundoDoMar.alturaEm((int) corpo.getCenterX()));
+    }
     @Override public double getZoom() { return 1; }
     @Override public int getLimiteSuperiorVisivel() { return 0; }
     @Override protected int getLimiteInferiorVisivel() {
@@ -242,7 +246,6 @@ public final class CaisDeDesembarque extends CenarioDoAbrigo {
         renderizarConstrucoes(g);
         renderizarObjetos(g);
         renderizarCarrocasAtras(g);
-        renderizarEscadasProntas(g);
         renderizarItensNoChao(g);
         player.renderTroncos(g);
         if (nado.ativo()) nado.render(g, player);

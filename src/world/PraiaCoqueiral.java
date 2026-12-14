@@ -119,7 +119,6 @@ public class PraiaCoqueiral extends SceneRecursos {
 		
 		// PILHA ATRAS DO JOGADOR, COM O ROSTO E AS MAOS VISIVEIS.
         // Ordem visual: carroças, escadas e jogador com sua carga.
-        renderizarEscadasProntas(g);
 
 		player.renderTroncos(g);
 		renderizarItensNoChao(g);

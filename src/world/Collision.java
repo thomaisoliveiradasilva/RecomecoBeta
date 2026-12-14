@@ -11,6 +11,8 @@ import plataformas.PlataformaInclinada;
 
 public class Collision {
 
+    private static final int FOLGA_CABECA_SUBSOLO = 6;
+
     public static int limiteDoSolo(Rectangle antes, Rectangle corpo, List<Plataforma> plataformas) {
         int base = (int) corpo.getMaxY();
         int pisoMaisBaixo = Integer.MIN_VALUE;
@@ -52,7 +54,7 @@ if (entidade instanceof entidades.Player jogador && jogador.estaNaEscada())
     return;
 
 
-        Rectangle hitbox = entidade.getHitbox();
+        Rectangle hitbox = corpoDeColisao(entidade);
 
         if (plataforma instanceof PlataformaInclinada || plataforma instanceof PlataformaAtravessavel) {
             colidirSuperficie(entidade, plataforma, hitbox, corpoAntes);
@@ -135,12 +137,14 @@ if (entidade instanceof entidades.Player jogador && jogador.estaNaEscada())
     }
 
     private static void colidirAndar(Entity entidade, plataformas.PlataformaAndar andar, Rectangle corpoAntes) {
-        Rectangle corpo = entidade instanceof Player jogador && andar.estaNoSubsolo()
-                ? jogador.getCorpoParaParede() : entidade.getHitbox();
+        Player jogador = entidade instanceof Player player ? player : null;
+        boolean jogadorNoSubsolo = jogador != null && andar.estaNoSubsolo();
+        Rectangle corpo = jogadorNoSubsolo ? jogador.getCorpoParaParede() : corpoDeColisao(entidade);
         Rectangle piso = new Rectangle(andar.getX(), andar.getY(), andar.getWidth(), andar.getHeight());
         int offsetX = corpo.x - entidade.getX();
         int offsetPes = corpo.y - entidade.getY();
-        int offsetTopo = entidade instanceof entidades.Player jogador ? jogador.getOffsetTopoColisaoSolida() : offsetPes;
+        int offsetTopo = jogador == null ? offsetPes : jogador.getOffsetTopoColisaoSolida();
+        if (jogadorNoSubsolo && !jogador.estaEmPosturaBaixa()) offsetTopo += FOLGA_CABECA_SUBSOLO;
         double topo = entidade.getYPreciso() + offsetTopo;
         double base = entidade.getYPreciso() + offsetPes + corpo.height;
         if (corpo.getMaxX() <= piso.x || corpo.x >= piso.getMaxX() || base < piso.y) return;
@@ -152,7 +156,9 @@ if (entidade instanceof entidades.Player jogador && jogador.estaNaEscada())
             return;
         }
         double topoAntes = baseAntes - (offsetPes + corpo.height - offsetTopo);
-        if (corpoAntes != null && baseAntes > piso.y + 1 && topoAntes < piso.getMaxY()) {
+        // Ao subir junto a uma parede, a quina do bloco acima continua sendo uma face lateral.
+        if (corpoAntes != null && baseAntes > piso.y + 1
+                && (jogadorNoSubsolo || topoAntes < piso.getMaxY())) {
             if (corpoAntes.getMaxX() <= piso.x) {
                 entidade.setX(piso.x - corpo.width - offsetX);
                 return;
@@ -188,6 +194,10 @@ if (entidade instanceof entidades.Player jogador && jogador.estaNaEscada())
         entidade.vy = 0;
         if (entidade instanceof entidades.Player jogador) jogador.confirmarApoioPulo();
         if (entidade instanceof objetos.Objeto objeto) objeto.confirmarPouso();
+    }
+
+    private static Rectangle corpoDeColisao(Entity entidade) {
+        return entidade instanceof items.ItemColetavel item ? item.getCorpoParaApoio() : entidade.getHitbox();
     }
 
     

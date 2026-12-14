@@ -274,7 +274,6 @@ public class ForestBambu extends SceneRecursos {
         
         // JOGADOR GRANDE 2D
         // Ordem visual: carroças, escadas e jogador com sua carga.
-        renderizarEscadasProntas(g);
 
         player.renderTroncos(g);
         renderizarItensNoChao(g);

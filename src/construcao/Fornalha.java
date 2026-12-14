@@ -38,11 +38,15 @@ public final class Fornalha extends MoverConstrucao {
 		graficos.EfeitosFornalha.prepararFrames(FRAMES);
 	}
 
-	// Ordem dos quatro estoques de entrada.
 	private static final TipoItem[] ENTRADAS = { TipoItem.LENHA, TipoItem.CARVAO, TipoItem.MINERIO_FERRO,
-			TipoItem.MINERIO_COBRE };
+			TipoItem.MINERIO_COBRE, TipoItem.MINERIO_BRONZE };
 
-	private static final TipoItem[] PRODUTOS = { TipoItem.BARRA_FERRO, TipoItem.BARRA_COBRE };
+	private static final TipoItem[] PRODUTOS = { TipoItem.BARRA_FERRO, TipoItem.BARRA_COBRE, TipoItem.BRONZE };
+	public static final int TOTAL_ENTRADAS = ENTRADAS.length;
+	public static final int TOTAL_PRODUTOS = PRODUTOS.length;
+	public static final int TOTAL_COMBUSTIVEIS = 2;
+	public static TipoItem tipoEntrada(int slot) { return ENTRADAS[slot]; }
+	public static TipoItem tipoProduto(int slot) { return PRODUTOS[slot]; }
 
 	private static final int CAPACIDADE = 999;
 	private static final int MINERIOS_POR_LINGOTE = 3;
@@ -51,9 +55,9 @@ public final class Fornalha extends MoverConstrucao {
 	private static final int TICKS_AQUECIMENTO = 3 * engine.GameLoop.FREQUENCIA;
 	private static final int TICKS_POR_PRODUCAO = TICKS_AQUECIMENTO + FRAMES.length * TICKS_POR_FRAME;
 
-	private final int[] entradas = new int[4];
-	private final int[] saidas = new int[2];
-    private final boolean[] receitasDescobertas = new boolean[2];
+	private final int[] entradas = new int[TOTAL_ENTRADAS];
+	private final int[] saidas = new int[TOTAL_PRODUTOS];
+    private final boolean[] receitasDescobertas = new boolean[TOTAL_PRODUTOS];
 
 	private int pedrasRecebidas;
 	private int golpesRecebidos;
@@ -61,7 +65,7 @@ public final class Fornalha extends MoverConstrucao {
 	// 0 = lenha; 1 = carvão.
 	private int combustivelSelecionado;
 
-	// -1 = parada; 0 = ferro; 1 = cobre.
+	// -1 significa parada. Os demais valores seguem a ordem dos produtos.
 	private int produtoSelecionado = -1;
 
 	private int usosCombustivelRestantes;
@@ -250,7 +254,7 @@ public final class Fornalha extends MoverConstrucao {
 	}
 
 	private int encontrarProximoProduto() {
-		int primeiro = produtoSelecionado == 0 ? 1 : 0;
+		int primeiro = (produtoSelecionado + 1) % PRODUTOS.length;
 		for (int i = 0; i < PRODUTOS.length; i++) {
 			int produto = (primeiro + i) % PRODUTOS.length;
 			if (produtoDisponivel(produto)) return produto;
@@ -280,11 +284,10 @@ public final class Fornalha extends MoverConstrucao {
 		if (!temEnergia()) return new TipoItem[] { TipoItem.CARVAO, TipoItem.LENHA };
 		if (encontrarProximoProduto() == -1) {
 			// Estoque de saída cheio: o menu permite liberar espaço.
-			if ((entradas[2] >= MINERIOS_POR_LINGOTE && saidas[0] >= CAPACIDADE)
-			        || (entradas[3] >= MINERIOS_POR_LINGOTE && saidas[1] >= CAPACIDADE)) {
-			    return new TipoItem[0];
-			}
-			return new TipoItem[] { TipoItem.MINERIO_FERRO, TipoItem.MINERIO_COBRE };
+			for (int i = 0; i < PRODUTOS.length; i++)
+				if (entradas[i + TOTAL_COMBUSTIVEIS] >= MINERIOS_POR_LINGOTE && saidas[i] >= CAPACIDADE)
+					return new TipoItem[0];
+			return java.util.Arrays.copyOfRange(ENTRADAS, TOTAL_COMBUSTIVEIS, ENTRADAS.length);
 		}
 		return new TipoItem[] { TipoItem.PEDERNEIRA };
 	}
@@ -377,7 +380,7 @@ public final class Fornalha extends MoverConstrucao {
 		saidas[produtoEmProducao]++;
 		inventario.Experiencia.conceder(4);
         receitasDescobertas[produtoEmProducao] = true;
-        efeitos.produzir(PRODUTOS[produtoEmProducao]);
+        efeitos.produzir(PRODUTOS[produtoEmProducao], FRAMES[0]);
 		produtoSelecionado = produtoEmProducao;
 		produtoEmProducao = encontrarProximoProduto();
 		if (produtoEmProducao == -1 || !temEnergia()) apagar();
@@ -558,7 +561,7 @@ public final class Fornalha extends MoverConstrucao {
 
 		combustivelSelecionado = dados.intervalo(chave + ".combustivel", 0, 1);
 
-		produtoSelecionado = dados.intervalo(chave + ".produto", -1, 1);
+		produtoSelecionado = dados.intervalo(chave + ".produto", -1, PRODUTOS.length - 1);
 
 		usosCombustivelRestantes = dados.intervalo(chave + ".energia", 0, 4);
 
@@ -571,14 +574,16 @@ public final class Fornalha extends MoverConstrucao {
 		tempoParaSecar = dados.contem(chave + ".tempoParaSecar")
 				? dados.intervalo(chave + ".tempoParaSecar", 0, TICKS_PARA_SECAR) : 0;
 		produtoEmProducao = dados.contem(chave + ".produtoEmProducao")
-				? dados.intervalo(chave + ".produtoEmProducao", -1, 1) : -1;
+				? dados.intervalo(chave + ".produtoEmProducao", -1, PRODUTOS.length - 1) : -1;
 
 		for (int i = 0; i < entradas.length; i++) {
-			entradas[i] = dados.intervalo(chave + ".entrada." + i, 0, CAPACIDADE);
+			String estoque = chave + ".entrada." + i;
+			entradas[i] = i == ENTRADAS.length - 1 && !dados.contem(estoque) ? 0 : dados.intervalo(estoque, 0, CAPACIDADE);
 		}
 
 		for (int i = 0; i < saidas.length; i++) {
-			saidas[i] = dados.intervalo(chave + ".saida." + i, 0, CAPACIDADE);
+			String estoque = chave + ".saida." + i;
+			saidas[i] = i == PRODUTOS.length - 1 && !dados.contem(estoque) ? 0 : dados.intervalo(estoque, 0, CAPACIDADE);
             receitasDescobertas[i] = dados.contem(chave + ".receitaDescoberta." + i)
                     ? dados.logico(chave + ".receitaDescoberta." + i)
                     : saidas[i] > 0 || produtoSelecionado == i;

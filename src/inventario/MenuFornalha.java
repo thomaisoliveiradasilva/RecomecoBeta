@@ -21,8 +21,12 @@ public final class MenuFornalha {
     private static final Color TINTA = new Color(60, 40, 25);
     private final BufferedImage[] silhuetas = criarSilhuetas();
     private static final Color VERDE = new Color(90, 230, 110);
-    private static final TipoItem[] ITENS = { TipoItem.LENHA, TipoItem.CARVAO,
-        TipoItem.MINERIO_FERRO, TipoItem.MINERIO_COBRE, TipoItem.BARRA_FERRO, TipoItem.BARRA_COBRE };
+    private static final int INICIO_MINERIOS = Fornalha.TOTAL_COMBUSTIVEIS;
+    private static final int INICIO_PRODUTOS = Fornalha.TOTAL_ENTRADAS;
+    private static final int TOTAL_SLOTS = INICIO_PRODUTOS + Fornalha.TOTAL_PRODUTOS;
+    private static TipoItem tipoSlot(int slot) {
+        return slot < INICIO_PRODUTOS ? Fornalha.tipoEntrada(slot) : Fornalha.tipoProduto(slot - INICIO_PRODUTOS);
+    }
     private final InventoryMenu dono;
     private final BufferedImage fundo = new Spritsheet("/res/menus/inventario.png").getSprite(0,704,LARGURA,ALTURA);
     private record Sessao(Scene cena, Fornalha fornalha) {
@@ -39,7 +43,12 @@ public final class MenuFornalha {
     public MenuFornalha(InventoryMenu dono) { this.dono = dono; }
     public boolean estaAberto() { return sessao != null; }
     public void abrir(Scene cena, Fornalha fornalha) {
-        foco = fornalha.getSaida(0) > 0 ? 4 : fornalha.getSaida(1) > 0 ? 5 : 0;
+        foco = 0;
+        for (int i = 0; i < Fornalha.TOTAL_PRODUTOS; i++) {
+            if (fornalha.getSaida(i) == 0) continue;
+            foco = INICIO_PRODUTOS + i;
+            break;
+        }
         areaAtiva = Area.FORNALHA;
         indiceMochila = 0;
         origemArrasto = null;
@@ -59,7 +68,9 @@ public final class MenuFornalha {
     private int y() { return (Game.CANVASHEIGHT - ALTURA) / 2; }
     private Rectangle slot(int i) {
         if (i < 2) return new Rectangle(x() + 209 + i * 45, y() + 161, 32, 32);
-        return new Rectangle(x() + 235 + i % 2 * 34, y() + (i < 4 ? 85 : 50), 32, 32);
+        boolean produto = i >= INICIO_PRODUTOS;
+        return new Rectangle(x() + 235 + (i - (produto ? INICIO_PRODUTOS : INICIO_MINERIOS)) * 34,
+                y() + (produto ? 50 : 85), 32, 32);
     }
     private Rectangle slotMochila(int i) {
         return new Rectangle(x() + 35 + i % 5 * 27, y() + 45 + i / 5 * 27, 27, 27);
@@ -105,23 +116,26 @@ public final class MenuFornalha {
                 int coluna = indiceMochila % 5, linha = indiceMochila / 5;
                 if (dx > 0 && coluna == 4) {
                     areaAtiva = Area.FORNALHA;
-                    foco = 4 - (linha / 2) * 2;
+                    foco = linha < 2 ? INICIO_PRODUTOS : linha < 4 ? INICIO_MINERIOS : 0;
                 } else if (dy > 0 && linha == 5) {
                     areaAtiva = Area.HOTBAR;
                     dono.getHotbar().selecionar(coluna);
                 } else indiceMochila = Math.clamp(linha + dy, 0, 5) * 5 + Math.clamp(coluna + dx, 0, 4);
             }
             case FORNALHA -> {
-                if (dx < 0 && foco % 2 == 0) {
+                int linha = foco >= INICIO_PRODUTOS ? 2 : foco >= INICIO_MINERIOS ? 1 : 0;
+                int[] inicios = {0, INICIO_MINERIOS, INICIO_PRODUTOS};
+                int coluna = foco - inicios[linha];
+                if (dx < 0 && coluna == 0) {
                     areaAtiva = Area.MOCHILA;
-                    indiceMochila = foco >= 4 ? 4 : foco >= 2 ? 14 : 24;
-                } else if (dy > 0 && foco < 2) {
+                    indiceMochila = 24 - linha * 10;
+                } else if (dy > 0 && linha == 0) {
                     areaAtiva = Area.HOTBAR;
                     dono.getHotbar().selecionar(foco == 0 ? 6 : 8);
-                } else if (dy != 0) {
-                    foco = Math.clamp(foco / 2 - dy, 0, 2) * 2 + foco % 2;
                 } else {
-                    foco = foco / 2 * 2 + Math.clamp(foco % 2 + dx, 0, 1);
+                    int destino = Math.clamp(linha - dy, 0, 2);
+                    int colunas = destino == 0 ? INICIO_MINERIOS : Fornalha.TOTAL_PRODUTOS;
+                    foco = inicios[destino] + Math.clamp(coluna + dx, 0, colunas - 1);
                 }
             }
             case HOTBAR -> {
@@ -181,7 +195,7 @@ public final class MenuFornalha {
     }
 
     private void clicarSlot(int mouseX, int mouseY) {
-        for(int i=0;i<ITENS.length;i++) if(slot(i).contains(mouseX,mouseY)) {
+        for(int i=0;i<TOTAL_SLOTS;i++) if(slot(i).contains(mouseX,mouseY)) {
             areaAtiva = Area.FORNALHA;
             foco=i; acionarSlot(); return;
         }
@@ -208,15 +222,15 @@ public final class MenuFornalha {
             abastecer(aberta);
             return;
         }
-        int recebidos=foco<4 ? fornalha.recolherEntrada(foco,dono.getHotbar())
-                : fornalha.recolherProduto(foco-4,dono.getHotbar());
+        int recebidos=foco<INICIO_PRODUTOS ? fornalha.recolherEntrada(foco,dono.getHotbar())
+                : fornalha.recolherProduto(foco-INICIO_PRODUTOS,dono.getHotbar());
         if(recebidos>0) Audio.tocarConfirmar();
     }
 
     private void abastecer(Sessao aberta) {
         Fornalha fornalha = aberta.fornalha();
         ItemStack pilha = dono.itemNoCursor();
-        if (pilha == null || foco >= 4 || pilha.getTipo() != ITENS[foco]) {
+        if (pilha == null || foco >= INICIO_PRODUTOS || pilha.getTipo() != tipoSlot(foco)) {
             aviso = "Coloque o item na entrada correspondente.";
         } else if (aberta.estaNaChuva()) {
             aviso = "Cubra a fornalha antes de abastecer.";
@@ -227,9 +241,9 @@ public final class MenuFornalha {
         } else aviso = "Entrada cheia.";
     }
     private static BufferedImage[] criarSilhuetas() {
-        BufferedImage[] imagens = new BufferedImage[ITENS.length];
+        BufferedImage[] imagens = new BufferedImage[TOTAL_SLOTS];
         for (int i = 0; i < imagens.length; i++) {
-            BufferedImage original = ITENS[i].getSprite();
+            BufferedImage original = tipoSlot(i).getSprite();
             var imagem = new BufferedImage(original.getWidth(), original.getHeight(), BufferedImage.TYPE_INT_ARGB);
             for (int y = 0; y < original.getHeight(); y++)
                 for (int x = 0; x < original.getWidth(); x++)
@@ -246,15 +260,15 @@ public final class MenuFornalha {
         g.drawString("Receitas descobertas", px, y() + 29);
         g.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 10));
         int linha = 0;
-        for (int produto = 0; produto < 2; produto++) {
+        for (int produto = 0; produto < Fornalha.TOTAL_PRODUTOS; produto++) {
             if (!fornalha.receitaDescoberta(produto)) continue;
             int py = y() + 43 + linha * 43;
-            g.drawString(produto == 0 ? "Ferro" : "Cobre", px, py);
+            g.drawString(fornalha.tipoProduto(produto).getNome().replaceFirst("^LINGOTE DE ", ""), px, py);
             g.drawString("3", px + 1, py + 21);
-            g.drawImage(ITENS[produto + 2].getSprite(), px + 14, py + 8, 18, 18, null);
+            g.drawImage(Fornalha.tipoEntrada(produto + INICIO_MINERIOS).getSprite(), px + 14, py + 8, 18, 18, null);
             g.drawString("=", px + 42, py + 21);
             g.drawString("1", px + 62, py + 21);
-            g.drawImage(ITENS[produto + 4].getSprite(), px + 77, py + 8, 22, 18, null);
+            g.drawImage(Fornalha.tipoProduto(produto).getSprite(), px + 77, py + 8, 20, 20, null);
             linha++;
         }
         if (linha == 0) {
@@ -286,10 +300,15 @@ public final class MenuFornalha {
                 Rectangle area = slotHotbar(i);
                 dono.desenharItemHotbar(desenho, dono.getHotbar().getItem(i), area.x, area.y);
             }
-            for(int i=0;i<ITENS.length;i++) {
-                int quantidade=i<4 ? fornalha.getEntrada(i) : fornalha.getSaida(i-4);
+            for(int i=0;i<TOTAL_SLOTS;i++) {
+                int quantidade=i<INICIO_PRODUTOS ? fornalha.getEntrada(i) : fornalha.getSaida(i-INICIO_PRODUTOS);
                 Rectangle area=slot(i);
-                BufferedImage imagem=quantidade==0 ? silhuetas[i] : ITENS[i].getSprite();
+                if (i == INICIO_PRODUTOS - 1 || i == TOTAL_SLOTS - 1) {
+                    int origemY = area.y - y();
+                    desenho.drawImage(fundo, area.x, area.y, area.x + 32, area.y + 32,
+                            269, origemY, 301, origemY + 32, null);
+                }
+                BufferedImage imagem=quantidade==0 ? silhuetas[i] : tipoSlot(i).getSprite();
                 int imagemX=area.x+(area.width-imagem.getWidth())/2;
                 int imagemY=area.y+(area.height-(quantidade == 0 ? 0 : 8)-imagem.getHeight())/2;
                 desenho.drawImage(imagem,imagemX,imagemY,null);
@@ -327,7 +346,7 @@ public final class MenuFornalha {
             if (destacado != null) {
                 InventoryMenu.desenharDescricaoItem(desenho, destacado.getTipo(), destacado.getTipo().getDescricao(), x() + 16, y() + 292);
             } else if (areaAtiva == Area.FORNALHA) {
-                TipoItem tipo = ITENS[foco];
+                TipoItem tipo = tipoSlot(foco);
                 InventoryMenu.desenharDescricaoItem(desenho, tipo,
                         aviso.isEmpty() ? tipo.getDescricao() : aviso, x() + 16, y() + 292);
             } else desenho.drawString(instrucao, x() + 16, y() + 313);

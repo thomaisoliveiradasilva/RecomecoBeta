@@ -15,6 +15,7 @@ import java.awt.Font;
 
 public class Escada extends MoverConstrucao {
 	public static final int MATERIAL_NECESSARIO = 10;
+	public static final int LINGOTES_NECESSARIOS = 1;
 	// 16X32 NA ARTE; PRESERVA A ESCALA ATUAL DO MUNDO.
 	public static final int LARGURA = (int) (16 * Game.WORLD_SCALE);
 	public static final int ALTURA = (int) (32 * Game.WORLD_SCALE);
@@ -27,6 +28,8 @@ public class Escada extends MoverConstrucao {
 	private static final BufferedImage OMBRO = FOLHA.getSprite(176, 432, 32, 16);
 
 	private int materiaisRecebidos;
+	private int lingotesRecebidos;
+	private boolean prontaAntesDaReceitaComFerro;
 
 	public Escada(int x, int y) {
 		super(x, y, LARGURA, ALTURA, PROJETO);
@@ -43,13 +46,17 @@ public class Escada extends MoverConstrucao {
 	public static Escada criarPronta(int x, int y) {
 		Escada escada = new Escada(x, y);
 		escada.materiaisRecebidos = MATERIAL_NECESSARIO;
+		escada.lingotesRecebidos = LINGOTES_NECESSARIOS;
 		escada.sprite = PRONTA;
 		return escada;
 	}
 
 	public boolean estaPronta() {
-		return materiaisRecebidos == custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO);
+		return materiaisRecebidos == custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO)
+				&& (prontaAntesDaReceitaComFerro || lingotesRecebidos == LINGOTES_NECESSARIOS);
 	}
+
+	public int getLingotesRecebidos() { return lingotesRecebidos; }
 
 	// SALVA A POSIÇÃO E O PROGRESSO DA ESCADA.
 	public void salvarDados(save.DadosSave dados, String chave) {
@@ -57,6 +64,7 @@ public class Escada extends MoverConstrucao {
 	    dados.inteiro(chave + ".x", getX());
 	    dados.inteiro(chave + ".y", getY());
 	    dados.inteiro(chave + ".materiais", materiaisRecebidos);
+	    salvarFerro(dados, chave);
 	}
 
 	// RECONSTRÓI A ESCADA SEM CONSUMIR RECURSOS NOVAMENTE.
@@ -75,6 +83,7 @@ public class Escada extends MoverConstrucao {
 	    }
 
 	    escada.materiaisRecebidos = materiais;
+	    escada.carregarFerro(dados, chave);
 
 	    // RESTAURA A APARÊNCIA SEM EXECUTAR A CONSTRUÇÃO.
 	    escada.sprite =
@@ -86,7 +95,11 @@ public class Escada extends MoverConstrucao {
 	
 	@Override
 	public int getQuantidadeFaltante(TipoItem tipo) {
-		return tipo == TipoItem.MADEIRA_FINA ? custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO) - materiaisRecebidos : -1;
+		return switch (tipo) {
+			case MADEIRA_FINA -> custoMaterial(tipo, MATERIAL_NECESSARIO) - materiaisRecebidos;
+			case BARRA_FERRO_REFORCADO -> prontaAntesDaReceitaComFerro ? 0 : LINGOTES_NECESSARIOS - lingotesRecebidos;
+			default -> -1;
+		};
 	}
 
 	public void receberMateriais(ColetorItens coletor) {
@@ -94,9 +107,12 @@ public class Escada extends MoverConstrucao {
 			return;
 		int recebidos = coletor.entregarMateriais(getHitbox(), TipoItem.MADEIRA_FINA,
 				custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO) - materiaisRecebidos);
-		if (recebidos == 0)
+		int ferro = coletor.entregarMateriais(getHitbox(), TipoItem.BARRA_FERRO_REFORCADO,
+				LINGOTES_NECESSARIOS - lingotesRecebidos);
+		if (recebidos == 0 && ferro == 0)
 			return;
 		materiaisRecebidos += recebidos;
+		lingotesRecebidos += ferro;
 		Audio.tocarConfirmarMaterial();
 		if (estaPronta()) {
 			sprite = PRONTA;
@@ -121,31 +137,28 @@ public class Escada extends MoverConstrucao {
 		}
 
 		// CENTRALIZA O QUADRO ACIMA DA ESCADA.
-		int ix = getX() + (LARGURA) - 33;
+		int ix = getX() + LARGURA / 2 - 36;
 		int iy = getY() - 35;
-		String texto = materiaisRecebidos + "/" + custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO);
+		String madeira = materiaisRecebidos + "/" + custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO);
+		String ferro = lingotesRecebidos + "/" + LINGOTES_NECESSARIOS;
 
 		Graphics desenho = g.create();
 
 		try {
-			// FUNDO MARROM IGUAL AO DAS OUTRAS CONSTRUÇÕES.
-
-			// MATERIAL NECESSÁRIO NA METADE ESQUERDA.
-			desenho.drawImage(TipoItem.MADEIRA_FINA.getSprite(), ix+ 2, iy + 5, 16, 16, null);
-
-			// CENTRALIZA A QUANTIDADE NA METADE DIREITA.
 			desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
-			int textoX = ix + 4 + (32 - desenho.getFontMetrics().stringWidth(texto)) / 2;
-
-			// SOMBRA PARA FACILITAR A LEITURA.
-			desenho.setColor(Color.BLACK);
-			desenho.drawString(texto, textoX + 1, iy + 25);
-
-			desenho.setColor(Color.WHITE);
-			desenho.drawString(texto, textoX, iy + 25);
+			desenharProgresso(desenho, TipoItem.MADEIRA_FINA, madeira, ix, iy);
+			desenharProgresso(desenho, TipoItem.BARRA_FERRO_REFORCADO, ferro, ix + 40, iy);
 		} finally {
 			desenho.dispose();
 		}
+	}
+
+	private void desenharProgresso(Graphics g, TipoItem tipo, String quantidade, int x, int y) {
+		g.drawImage(tipo.getSprite(), x, y, 16, 16, null);
+		g.setColor(Color.BLACK);
+		g.drawString(quantidade, x + 17, y + 12);
+		g.setColor(Color.WHITE);
+		g.drawString(quantidade, x + 16, y + 11);
 	}
 
 	public static void renderNoOmbro(Graphics g, int jogadorX, int jogadorY, boolean direita) {
@@ -162,6 +175,7 @@ public class Escada extends MoverConstrucao {
         super.salvarEstado(d, c);
 
         d.inteiro(c + ".materiaisRecebidos", materiaisRecebidos);
+        salvarFerro(d, c);
 
     }
     // RESTAURA EM UMA INSTÂNCIA TEMPORÁRIA, SEM CONSUMIR RECURSOS.
@@ -169,8 +183,22 @@ public class Escada extends MoverConstrucao {
         super.carregarEstado(d, c, cena, contexto);
 
         materiaisRecebidos = d.intervalo(c + ".materiaisRecebidos", 0, custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO));
+        carregarFerro(d, c);
         sprite = estaPronta() ? PRONTA : PROJETO;
     }
+
+	private void salvarFerro(save.DadosSave dados, String chave) {
+		dados.inteiro(chave + ".lingotesRecebidos", lingotesRecebidos);
+		if (prontaAntesDaReceitaComFerro) dados.logico(chave + ".prontaAntesDaReceitaComFerro", true);
+	}
+
+	private void carregarFerro(save.DadosSave dados, String chave) {
+		boolean temFerro = dados.contem(chave + ".lingotesRecebidos");
+		lingotesRecebidos = temFerro ? dados.intervalo(chave + ".lingotesRecebidos", 0, LINGOTES_NECESSARIOS) : 0;
+		prontaAntesDaReceitaComFerro = temFerro
+				? dados.contem(chave + ".prontaAntesDaReceitaComFerro") && dados.logico(chave + ".prontaAntesDaReceitaComFerro")
+				: materiaisRecebidos == custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO);
+	}
 
 
 }

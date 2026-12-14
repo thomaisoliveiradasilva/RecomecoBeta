@@ -82,6 +82,7 @@ public abstract class SceneRecursos extends Scene {
 			return;
 		}
 		if (hotbar.retirarDoSlot(slot, items.TipoItem.AMOLADOR, 1) == 0) return;
+		colocarConstrucaoNaFrente(amolador);
 		objetos.add(amolador);
 		audios.Audio.tocarColocarObjeto();
 	}
@@ -348,6 +349,7 @@ public abstract class SceneRecursos extends Scene {
 		var pisos = new ArrayList<Plataforma>(plataformas);
         for (var bloco : getPlataformasTiles())
             if (!(bloco instanceof plataformaTiles.ForjaRustica) && !(bloco instanceof plataformaTiles.BombaDagua)
+                    && !(bloco instanceof plataformaTiles.ProjetoJangada)
                     && bloco.estaPronta() && !bloco.estaDestruido())
                 pisos.add(bloco.getColisao());
         return pisos;
@@ -382,13 +384,16 @@ public abstract class SceneRecursos extends Scene {
 		double yAntesDoMovimento = player.getYPreciso();
 
 
+        prepararSaltoParede(player);
 		atualizarMovimentoDoJogador();
+        aplicarImpulsoParede(player);
 		colocarLampiaoSolicitado(player);
 		colocarAmoladorSolicitado();
 		for (EfeitoImpacto efeito : efeitosImpacto)
 			efeito.tick();
 		efeitosImpacto.removeIf(EfeitoImpacto::terminou);
 		processarImpacto();
+		atualizarQuedaDasEscadas();
 		verificarPegada();
 
 		// ADICIONA OS TOCOS DEPOIS DO LOOP PARA NAO ALTERAR A LISTA DURANTE A ITERACAO.
@@ -407,8 +412,10 @@ public abstract class SceneRecursos extends Scene {
 			if (obj instanceof ArvoreQuadrada arvore && arvore.consumirMadeiraPendente())
 				coletorItens.soltarRecursos(items.TipoItem.MADEIRA_FINA, 20, arvore.getAreaQuedaGravetos(),
 						plataformas, getLarguraCenario(), true);
-			if (recebeGravidade(obj))
-				Gravity.apply(obj);
+			if (recebeGravidade(obj)) {
+				if (objetoNaAgua(obj.getHitbox())) Gravity.aplicarNaAgua(obj);
+				else Gravity.apply(obj);
+			}
 		}
 
 		objetos.addAll(novosTocos);
@@ -417,6 +424,7 @@ public abstract class SceneRecursos extends Scene {
 		java.awt.Rectangle corpoAntes = player.getHitbox();
 		double pesAntes = player.y + (corpoAntes.y - player.getY()) + corpoAntes.height;
 
+        limitarQuedaNaParede(player);
 		aplicarGravidadeAoJogador();
 		colidirJogadorComTelhados(player, corpoAntesDoMovimento, yAntesDoMovimento);
 
@@ -482,6 +490,7 @@ public abstract class SceneRecursos extends Scene {
 
 		// TODAS AS COLISÕES JÁ FORAM VERIFICADAS: SEM APOIO, ESTÁ CAINDO.
 		player.atualizarQuedaSemPulo();
+        atualizarPoseDeParede(player);
 
 		for (Objeto obj : objetos) {
 			if (obj instanceof Pedra pedra && obj.consumirDropAntecipado()) {
@@ -522,7 +531,7 @@ public abstract class SceneRecursos extends Scene {
 		});
 		verificarSaidaPelaBorda(xAntesDoMovimento);
 		player.atualizarCargaAposTransicao();
-        coletorItens.tick(player, hotbar, getPlataformasConstrucao());
+        coletorItens.tick(player, hotbar, getPlataformasConstrucao(), this);
 		tickConstrucoes();
 	}
 
@@ -894,7 +903,8 @@ public abstract class SceneRecursos extends Scene {
 				return true;
 		}
 
-		return false;
+		var triturador = encontrarTrituradorAoAlcance(player);
+		return triturador != null && player.iniciarPegarObjetoSolto(triturador);
 	}
 
 	// ADICIONA TRONCO NA CARROÇA
@@ -985,7 +995,7 @@ public abstract class SceneRecursos extends Scene {
 	protected void renderizarObjetos(java.awt.Graphics g) {
 		// DESENHA OS OBJETOS E AS ARVORES PRIMEIRO.
 		for (Objeto obj : objetos) {
-			if (obj instanceof Toco || obj instanceof Carroca || obj instanceof PecaMadeira || arvoreDeFundo(obj)
+			if (obj instanceof Toco || obj instanceof Carroca || obj instanceof PecaMadeira || obj instanceof Amolador || arvoreDeFundo(obj)
 					|| player.transportaObjeto(obj)
 					|| !renderizaNaCamadaDeObjetos(obj)) {
 				continue;

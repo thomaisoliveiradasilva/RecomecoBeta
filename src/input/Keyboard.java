@@ -1039,13 +1039,28 @@ public class Keyboard implements KeyListener, FocusListener {
 			return;
 		}
 
-		// Itens coletáveis no chão têm prioridade.
+		// Com um item selecionado e de frente para o funil, J alimenta o triturador.
+		// Fora do alcance dele, J ainda recolhe itens no chão.
 		if (tecla == KeyEvent.VK_J && novoPressionamentoJ && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
 				&& !(Game.sceneManager.getCurrentScene() instanceof WorldMap) && !player.estaUsandoFerramenta()
 				&& !player.pegando && !player.colocando && !player.pegandoItem && !player.segurando
 				&& !player.temTransporteTroncos() && !player.estaCarregandoEscada() && !player.estaPuxandoCarroca()) {
 
 			Scene cena = Game.sceneManager.getCurrentScene();
+
+			var barra = inventoryMenu.getHotbar();
+			var pilha = barra.getItemSelecionado();
+			if (barra.getIndice() > 0 && pilha != null
+					&& !player.estaNaEscada() && !player.estaEmPosturaBaixa()
+					&& cena.destinoItemNoTriturador(player, pilha) != null) {
+				pararColetaContinua();
+				repeticaoItemParar();
+				player.setAction(false);
+				cenaEmDescarte = cena;
+				cena.solicitarDescarte(barra.getIndice());
+				cena.setDescarteContinuo(true);
+				return;
+			}
 
 			if (cena.temItemColetavel(player)) {
 				pararDescarteContinuo();
@@ -1223,7 +1238,8 @@ public class Keyboard implements KeyListener, FocusListener {
 		if (tecla == KeyEvent.VK_J && novoPressionamentoJ
 				&& !inventoryMenu.getHotbar().seletorEquipamentosAberto()
 				&& (Game.sceneManager.getCurrentScene().encontrarCargaOmbroAoAlcance(player) != null
-					|| Game.sceneManager.getCurrentScene().encontrarLampiaoNoChao(player) != null)) {
+					|| Game.sceneManager.getCurrentScene().encontrarLampiaoNoChao(player) != null
+					|| Game.sceneManager.getCurrentScene().encontrarTrituradorAoAlcance(player) != null)) {
 			pararColetaContinua();
 			pararDescarteContinuo();
 			repeticaoItemParar();

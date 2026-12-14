@@ -43,8 +43,8 @@ public class Barco extends Objeto {
 	public enum Melhoria {
 		TANQUE("Tanque ampliado", "4 → 8 cargas", "4 lingotes de cobre + 6 tábuas",
 				TipoItem.BARRA_COBRE, 4, TipoItem.TABUA, 6),
-		HELICE("Hélice reforçada", "+25% em mar aberto", "5 lingotes de ferro + 2 de cobre",
-				TipoItem.BARRA_FERRO, 5, TipoItem.BARRA_COBRE, 2);
+		HELICE("Hélice reforçada", "+25% em mar aberto", "5 lingotes de aço reforçado + 2 de cobre",
+				TipoItem.ACO_MELHORADO, 5, TipoItem.BARRA_COBRE, 2);
 
 		private final String nome;
 		private final String efeito;

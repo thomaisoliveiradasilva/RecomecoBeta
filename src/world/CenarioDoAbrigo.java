@@ -34,6 +34,10 @@ abstract class CenarioDoAbrigo extends SceneRecursos {
         return true;
     }
 
+    @Override protected boolean temLimitesLateraisParaWallJump() {
+        return ambienteFechado();
+    }
+
     @Override
     public void tick() {
         super.tick();
@@ -96,7 +100,6 @@ abstract class CenarioDoAbrigo extends SceneRecursos {
         renderizarConstrucoes(g);
         renderizarObjetos(g);
         renderizarCarrocasAtras(g);
-        renderizarEscadasProntas(g);
         player.renderTroncos(g);
         renderizarItensNoChao(g);
         desenharJogadorNoCenario(g);

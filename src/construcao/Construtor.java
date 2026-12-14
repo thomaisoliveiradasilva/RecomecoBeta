@@ -123,7 +123,7 @@ public class Construtor {
 	// 0 = BAÚ; 1 = LONGARINA.
 	public synchronized boolean iniciar(Scene destino, int receita) {
 		if (posicionando || destino == null || !destino.permiteReceitaConstrucao(receita) || receita < 0
-				|| receita > plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR
+				|| receita > plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR
 				|| receita == Triturador.RECEITA_GRANDE
 				|| !inventario.MenuInventarioEstudar.receitaAprendida(receita)) {
 			return false;
@@ -154,6 +154,8 @@ public class Construtor {
 		case plataformaTiles.BlocoMadeira.RECEITA_CONSTRUTOR -> new plataformaTiles.BlocoMadeira(0, 0, cena);
 		case plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR -> new plataformaTiles.CoberturaMaquinas(0, 0, cena);
 		case plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR -> new plataformaTiles.BombaDagua(0, 0, cena);
+		case plataformaTiles.Canteiro.RECEITA_CONSTRUTOR -> new plataformaTiles.Canteiro(0, 0, cena);
+		case plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR -> new plataformaTiles.ProjetoJangada(0, 0, cena);
 		case plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR -> new plataformaTiles.ForjaRustica(0, 0, cena);
         case PortaInterior.RECEITA_CONSTRUTOR -> new PortaInterior(0, 0);
         case Alcapao.RECEITA_CONSTRUTOR -> new Alcapao(0, 0);
@@ -243,6 +245,7 @@ public class Construtor {
 
 					atualizarPosicaoPeloSeletor();
 					if (localLivre()) {
+						if (previa instanceof MoverConstrucao projeto) cena.colocarConstrucaoNaFrente(projeto);
 
 						// COLOCA O PROJETO SOMENTE EM UM LOCAL VÁLIDO.
 						if (previa instanceof plataformaTiles.PlataformaTiles bloco) {
@@ -278,7 +281,7 @@ public class Construtor {
 						Audio.tocarColeta();
 
 						// Após colocar a cobertura, devolve o próximo clique ao cenário.
-						if (previa instanceof plataformaTiles.CoberturaMaquinas) {
+						if (previa instanceof plataformaTiles.CoberturaMaquinas || previa instanceof plataformaTiles.ProjetoJangada) {
 							encerrar();
 							continue;
 						}
@@ -297,7 +300,8 @@ public class Construtor {
 					} else {
 
 						// NÃO TOCA O SOM SE A COLOCAÇÃO FOR RECUSADA.
-						aviso = "Local ocupado ou sem apoio no chão";
+						aviso = previa instanceof plataformaTiles.ProjetoJangada
+								? "Escolha um trecho livre na água do rio" : "Local ocupado ou sem apoio no chão";
 					}
 				}
 			}

@@ -16,14 +16,23 @@ import plataformaTiles.ForjaRustica;
 
 final class MenuForja {
     private enum Liga {
-        ACO("Aço", TipoItem.ACO, 2, 0xc2d1d7, new ItemStack(TipoItem.BARRA_FERRO, 1),
+        FERRO_REFORCADO("Ferro ref.", TipoItem.BARRA_FERRO_REFORCADO, 1, 0xb7c1ce, new ItemStack(TipoItem.BARRA_FERRO, 1),
                 new ItemStack(TipoItem.PO_DE_CARVAO, 1)),
-        REFORCADO("Reforçado", TipoItem.ACO_MELHORADO, 3, 0xf4c288, new ItemStack(TipoItem.ACO, 1),
+        ACO("Aço", TipoItem.ACO, 2, 0xc2d1d7, new ItemStack(TipoItem.BARRA_FERRO_REFORCADO, 1),
+                new ItemStack(TipoItem.PO_DE_CARVAO, 1)),
+        OURO("Ouro", TipoItem.OURO, 0, 0xf8cf32, new ItemStack(TipoItem.PEPITA_OURO, 1)),
+        REFORCADO("Aço ref.", TipoItem.ACO_MELHORADO, 3, 0x718094, new ItemStack(TipoItem.ACO, 1),
                 new ItemStack(TipoItem.PO_DE_COBRE, 1), new ItemStack(TipoItem.PO_DE_PEDRA, 1)),
-        MAGICO("Mágico", TipoItem.ACO_MAGICO, 4, 0xaab2ff, new ItemStack(TipoItem.ACO_MELHORADO, 1),
-                new ItemStack(TipoItem.PO_DE_RUBI, 1)),
-        MALIGNO("Maligno", TipoItem.ACO_MALIGNO, 5, 0xf17990, new ItemStack(TipoItem.ACO_MAGICO, 1),
-                new ItemStack(TipoItem.PO_DE_RUBI, 1), new ItemStack(TipoItem.PO_DE_CARVAO, 2));
+        ADAMANTITA("Adamantita", TipoItem.ADAMANTITA, 0, 0xe9ecfb, new ItemStack(TipoItem.ACO_MELHORADO, 1),
+                new ItemStack(TipoItem.PO_DE_FERRO_PURO, 1), new ItemStack(TipoItem.PO_DE_PEDRA, 1)),
+        VENENITA("Venenita", TipoItem.ACO_MAGICO, 4, 0xba86ec, new ItemStack(TipoItem.MINERIO_VENENITA, 1)),
+        DIAMANTITA("Diamantita", TipoItem.ACO_MALIGNO, 5, 0x3fbeeb, new ItemStack(TipoItem.MINERIO_DIAMANTITA, 1)),
+        DRAGONITA("Dragônico", TipoItem.DRAGONITA, 0, 0xd74d64, new ItemStack(TipoItem.MINERIO_DRAGONICO, 1)),
+        CURA("Cura lendária", TipoItem.ACO_LENDARIO, 6, 0x6bd94f, new ItemStack(TipoItem.DRAGONITA, 1),
+                new ItemStack(TipoItem.PO_DE_FERRO_PURO, 2), new ItemStack(TipoItem.PO_DE_RUBI, 2)),
+        SUPREMO("Supremo", TipoItem.SUPREMO, 0, 0xf8dd31, ingredientesSupremo()),
+        DEUSES("Dos deuses", TipoItem.LENDARIO_DOS_DEUSES, 0, 0xfff0ab, new ItemStack(TipoItem.SUPREMO, 1),
+                new ItemStack(TipoItem.OURO, 1), new ItemStack(TipoItem.DRAGONITA, 1), new ItemStack(TipoItem.ACO_LENDARIO, 1));
 
         final String nome;
         final TipoItem metal;
@@ -41,10 +50,11 @@ final class MenuForja {
     }
 
     private static final Liga[] LIGAS = Liga.values();
+    private static final int LINHAS_VISIVEIS = 6;
     private static final TipoItem[] EQUIPAMENTOS = {TipoItem.MACHADO, TipoItem.PICARRETA,
-            TipoItem.MARRETA, TipoItem.ESPADA, TipoItem.MACA_DE_GUERRA};
-    private static final String[] COLUNAS = {"Fundir", "Machado", "Picareta", "Marreta", "Espada", "Maça"};
-    private static final int PAINEL_RECEITAS = 344;
+            TipoItem.MARRETA, TipoItem.ENXADA, TipoItem.SERROTE, TipoItem.ESPADA, TipoItem.MACA_DE_GUERRA};
+    private static final String[] COLUNAS = {"Fundir", "Machado", "Picareta", "Marreta", "Enxada", "Serrote", "Espada", "Maça"};
+    private static final int PAINEL_RECEITAS = 389;
     private static final int PAINEL_DETALHES = 190;
     private static final int ESPACO_PAINEL = 8;
     private static final int LARGURA = PAINEL_RECEITAS + ESPACO_PAINEL + PAINEL_DETALHES;
@@ -63,15 +73,23 @@ final class MenuForja {
     private ForjaRustica forja;
     private int linha;
     private int coluna;
+    private int primeiraLinha;
     private String aviso = "";
 
     MenuForja(InventoryMenu dono) { this.dono = dono; }
+
+    private static ItemStack[] ingredientesSupremo() {
+        return java.util.stream.Stream.of(TipoItem.BARRA_FERRO, TipoItem.BARRA_FERRO_REFORCADO, TipoItem.BARRA_COBRE,
+                TipoItem.ACO, TipoItem.BRONZE, TipoItem.OURO, TipoItem.ACO_MELHORADO, TipoItem.ADAMANTITA,
+                TipoItem.ACO_MAGICO, TipoItem.ACO_MALIGNO, TipoItem.DRAGONITA, TipoItem.ACO_LENDARIO)
+                .map(tipo -> new ItemStack(tipo, 1)).toArray(ItemStack[]::new);
+    }
 
     boolean estaAberto() { return forja != null; }
 
     void abrir(ForjaRustica selecionada) {
         forja = selecionada;
-        linha = coluna = 0;
+        linha = coluna = primeiraLinha = 0;
         aviso = "";
     }
 
@@ -85,13 +103,17 @@ final class MenuForja {
             case KeyEvent.VK_S, KeyEvent.VK_DOWN -> selecionar(linha + 1, coluna);
             case KeyEvent.VK_A, KeyEvent.VK_LEFT -> selecionar(linha, coluna - 1);
             case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> selecionar(linha, coluna + 1);
+            case KeyEvent.VK_PAGE_UP -> selecionar(Math.max(0, linha - LINHAS_VISIVEIS), coluna);
+            case KeyEvent.VK_PAGE_DOWN -> selecionar(Math.min(LIGAS.length - 1, linha + LINHAS_VISIVEIS), coluna);
             default -> { }
         }
     }
 
     private void selecionar(int novaLinha, int novaColuna) {
         linha = Math.floorMod(novaLinha, LIGAS.length);
-        coluna = Math.floorMod(novaColuna, COLUNAS.length);
+        coluna = LIGAS[linha].nivel == 0 ? 0 : Math.floorMod(novaColuna, COLUNAS.length);
+        primeiraLinha = Math.clamp(primeiraLinha, Math.max(0, linha - LINHAS_VISIVEIS + 1),
+                Math.min(linha, LIGAS.length - LINHAS_VISIVEIS));
         aviso = "";
         Audio.tocarDirecional();
     }
@@ -101,8 +123,14 @@ final class MenuForja {
             confirmar();
             return;
         }
-        for (int l = 0; l < LIGAS.length; l++) {
-            for (int c = 0; c < COLUNAS.length; c++) {
+        if (setaPagina(false).contains(x, y) || setaPagina(true).contains(x, y)) {
+            int passo = setaPagina(true).contains(x, y) ? LINHAS_VISIVEIS : -LINHAS_VISIVEIS;
+            selecionar(Math.clamp(linha + passo, 0, LIGAS.length - 1), coluna);
+            return;
+        }
+        for (int l = primeiraLinha; l < primeiraLinha + LINHAS_VISIVEIS; l++) {
+            int colunas = LIGAS[l].nivel == 0 ? 1 : COLUNAS.length;
+            for (int c = 0; c < colunas; c++) {
                 if (celula(l, c).contains(x, y)) selecionar(l, c);
             }
         }
@@ -110,7 +138,7 @@ final class MenuForja {
 
     private ItemStack[] materiais(Liga liga) {
         return coluna == 0 ? liga.materiais : new ItemStack[] {
-                new ItemStack(liga.metal, coluna >= 4 ? 3 : 2), new ItemStack(TipoItem.MADEIRA, 1)};
+                new ItemStack(liga.metal, coluna >= 6 ? 3 : 2), new ItemStack(TipoItem.MADEIRA, 1)};
     }
 
     private void confirmar() {
@@ -135,7 +163,8 @@ final class MenuForja {
     private int x() { return (Game.CANVASWIDTH - LARGURA) / 2; }
     private int y() { return (Game.CANVASHEIGHT - ALTURA) / 2; }
     private int xDetalhes() { return x() + PAINEL_RECEITAS + ESPACO_PAINEL; }
-    private Rectangle celula(int l, int c) { return new Rectangle(x() + 84 + c * 43, y() + 80 + l * 38, 32, 31); }
+    private Rectangle celula(int l, int c) { return new Rectangle(x() + 85 + c * 37, y() + 74 + (l - primeiraLinha) * 29, 32, 27); }
+    private Rectangle setaPagina(boolean avancar) { return new Rectangle(x() + (avancar ? 365 : 312), y() + 249, 16, 16); }
     private Rectangle botao() { return new Rectangle(xDetalhes() + 132, y() + 232, 32, 20); }
 
     void render(Graphics g) {
@@ -146,32 +175,39 @@ final class MenuForja {
             desenho.fillRect(0, 0, Game.CANVASWIDTH, Game.CANVASHEIGHT);
             desenharPergaminho(desenho, x(), PAINEL_RECEITAS);
             desenharPergaminho(desenho, xDetalhes(), PAINEL_DETALHES);
-            desenho.drawImage(FAIXA, x() + 31, y() + 20, null);
+            desenho.drawImage(FAIXA, x() + (PAINEL_RECEITAS - FAIXA.getWidth()) / 2, y() + 20, null);
             desenho.setFont(TITULO);
             desenho.setColor(TEXTO);
             centro(desenho, "FORJA RÚSTICA", new Rectangle(x(), y(), PAINEL_RECEITAS, ALTURA), y() + 37);
-            desenho.setFont(FONTE);
+            desenho.setFont(FONTE.deriveFont(8.0f));
             for (int c = 0; c < COLUNAS.length; c++) {
-                centro(desenho, COLUNAS[c], celula(0, c), y() + 73);
+                centro(desenho, COLUNAS[c], celula(primeiraLinha, c), y() + 68);
             }
-            for (int l = 0; l < LIGAS.length; l++) {
+            desenho.setFont(FONTE);
+            for (int l = primeiraLinha; l < primeiraLinha + LINHAS_VISIVEIS; l++) {
                 Liga liga = LIGAS[l];
                 desenho.setColor(TEXTO);
                 desenho.drawString(liga.nome, x() + 16, celula(l, 0).y + 20);
-                for (int c = 0; c < COLUNAS.length; c++) {
+                for (int c = 0; c < (liga.nivel == 0 ? 1 : COLUNAS.length); c++) {
                     Rectangle area = celula(l, c);
-                    desenho.drawImage(SLOT, area.x, area.y, null);
+                    desenho.drawImage(SLOT, area.x, area.y, area.width, area.height, null);
                     TipoItem tipo = c == 0 ? liga.metal : EQUIPAMENTOS[c - 1];
-                    desenho.drawImage(graficos.ArteForja.equipamento(tipo, liga.nivel), area.x + 8, area.y + 7, 16, 16, null);
+                    int tamanho = c == 0 ? 22 : 16;
+                    graficos.SpritePixel.desenhar(desenho, graficos.ArteForja.equipamento(tipo, liga.nivel),
+                            area.x + (area.width - tamanho) / 2, area.y + (area.height - tamanho) / 2,
+                            tamanho, tamanho, null);
                     if (c > 0) {
                         desenho.setColor(liga.cor);
-                        desenho.fillRect(area.x + 24, area.y + 24, 4, 2);
+                        desenho.fillRect(area.x + 24, area.y + 21, 4, 2);
                     }
                 }
             }
             SeletorAnimado.desenhar(desenho, celula(linha, coluna), Color.YELLOW);
             desenho.setColor(TEXTO);
             desenho.drawString("Setas / WASD  •  J confirmar  •  K sair", x() + 17, y() + 253);
+            centro(desenho, "◀", setaPagina(false), y() + 261);
+            centro(desenho, "▶", setaPagina(true), y() + 261);
+            desenho.drawString((linha + 1) + "/" + LIGAS.length, x() + 333, y() + 261);
             if (!aviso.isEmpty()) {
                 desenho.drawString(aviso, x() + 17, y() + 269);
             }
@@ -200,31 +236,55 @@ final class MenuForja {
         TipoItem produto = coluna == 0 ? liga.metal : EQUIPAMENTOS[coluna - 1];
         g.drawImage(ForjaRustica.getPrevia(), x + 39, y() + 11, 112, 56, null);
         g.drawImage(SLOT, x + 79, y() + 72, null);
-        g.drawImage(graficos.ArteForja.equipamento(produto, liga.nivel), x + 87, y() + 79, 16, 16, null);
+        int tamanhoProduto = coluna == 0 ? 22 : 16;
+        graficos.SpritePixel.desenhar(g, graficos.ArteForja.equipamento(produto, liga.nivel),
+                x + 95 - tamanhoProduto / 2, y() + 87 - tamanhoProduto / 2, tamanhoProduto, tamanhoProduto, null);
         g.setFont(TITULO);
         g.setColor(TEXTO);
-        centro(g, produto.getNome(), painel, y() + 121);
+        centro(g, nomeNaForja(produto), painel, y() + 121);
         g.setFont(FONTE);
-        if (coluna > 0) centro(g, liga.metal.getNome() + "  •  Nível " + liga.nivel, painel, y() + 138);
+        if (coluna > 0) centro(g, nomeNaForja(liga.metal) + "  •  Nível " + liga.nivel, painel, y() + 138);
         g.setColor(SEPARADOR);
         g.drawLine(x + 14, y() + 148, x + PAINEL_DETALHES - 15, y() + 148);
-        int py = y() + 158;
-        for (var material : materiais(liga)) {
+        ItemStack[] custo = materiais(liga);
+        boolean compacto = custo.length > 4;
+        if (compacto) g.setFont(FONTE.deriveFont(8.0f));
+        for (int i = 0; i < custo.length; i++) {
+            ItemStack material = custo[i];
+            int px = compacto ? x + 12 + (i / 6) * 85 : x + 15;
+            int py = y() + 158 + (compacto ? i % 6 * 12 : i * 18);
             TipoItem tipo = material.getTipo();
             int disponivel = dono.getInventory().contarMaterial(tipo);
             int necessario = material.getQuantidade();
-            g.drawImage(tipo.getSprite(), x + 15, py, 16, 16, null);
+            int icone = compacto ? 10 : 18;
+            g.drawImage(tipo.getSprite(), px, py, icone, icone, null);
             g.setColor(TEXTO);
-            g.drawString(tipo.getNome(), x + 36, py + 12);
+            String nome = nomeNaForja(tipo);
+            if (compacto) nome = nomeCurtoDoMaterial(tipo, nome);
+            g.drawString(nome, px + icone + 3, py + icone - 2);
             String quantidade = disponivel + "/" + necessario;
             g.setColor(disponivel < necessario ? FALTANDO : TEXTO);
-            g.drawString(quantidade, x + 173 - g.getFontMetrics().stringWidth(quantidade), py + 12);
-            py += 21;
+            g.drawString(quantidade, (compacto ? px + 79 : x + 173) - g.getFontMetrics().stringWidth(quantidade),
+                    py + icone - 2);
         }
+        g.setFont(FONTE);
         g.setColor(TEXTO);
         g.drawString(coluna == 0 ? "Fundir" : "Forjar", x + 86, y() + 246);
         Rectangle acao = botao();
         g.drawImage(CONFIRMAR, acao.x, acao.y, null);
+    }
+
+    private static String nomeNaForja(TipoItem item) {
+        return item.getNome().replaceFirst("^LINGOTE (DE )?", "");
+    }
+
+    private static String nomeCurtoDoMaterial(TipoItem tipo, String nome) {
+        return switch (tipo) {
+            case BARRA_FERRO_REFORCADO -> "FERRO REF.";
+            case ACO_MELHORADO -> "AÇO REF.";
+            case ACO_LENDARIO -> "CURA LEND.";
+            default -> nome;
+        };
     }
 
     private void centro(Graphics g, String texto, Rectangle area, int y) {

@@ -46,6 +46,7 @@ public class ColetorItens {
 	private static final int INTERVALO_DESCARTE_TICKS = 12;
 	private static final int MAXIMO_ITENS_POR_TICK = 8;
 	private int esperaDescarte;
+	private boolean avancarLancamentosNaAgua;
 
 	private int intervaloDescarte() {
 		return switch (Math.min(3, itensDescartadosContinuamente.get() / 5)) {
@@ -80,7 +81,10 @@ public class ColetorItens {
 
 	// ALTERA A LISTA NO LOOP DO JOGO, SEM CONCORRER COM O TECLADO.
 	public void tick(Player player, Hotbar hotbar, List<Plataforma> plataformas) {
+		tick(player, hotbar, plataformas, null);
+	}
 
+	public void tick(Player player, Hotbar hotbar, List<Plataforma> plataformas, world.Scene cena) {
 		int slot = slotParaDescartar.getAndSet(-1);
 		int tempoDescarte = descarteContinuo.get() ? tempoDescarteContinuo.updateAndGet(t -> Math.min(60, t + 1)) : 0;
 		if (descarteContinuo.get() && (tempoDescarte == 1 || slotDescarteContinuo != hotbar.getIndice())) {
@@ -116,17 +120,20 @@ public class ColetorItens {
 		}
 
         var anteriores = new java.util.IdentityHashMap<ItemColetavel, Rectangle>();
-        boolean noSubsolo = plataformas.stream().anyMatch(
-                plataforma -> plataforma instanceof plataformas.PlataformaAndar bloco && bloco.estaNoSubsolo());
-        for (ItemColetavel item : itens) anteriores.put(item, new Rectangle(item.getHitbox()));
-		tick(player, hotbar);
+        for (ItemColetavel item : itens) anteriores.put(item, item.getCorpoParaApoio());
+		atualizarItens(player, hotbar, cena);
         for (ItemColetavel item : itens) {
             if (item == itemEmColeta || coletasRapidas.contains(item)) continue;
-            if (noSubsolo && !item.estaEmLancamento()) world.Gravity.apply(item);
-            for (Plataforma plataforma : plataformas)
-                if (plataforma instanceof plataformas.PlataformaAndar bloco)
-                    item.colidirComBloco(bloco, anteriores.get(item));
-            item.corrigirPenetracaoNoSolo(world.Collision.limiteDoSolo(anteriores.get(item), item.getHitbox(), plataformas));
+            Rectangle antes = anteriores.get(item);
+            if (!item.estaEmLancamento()) {
+                if (cena != null && cena.objetoNaAgua(item.getHitbox())) world.Gravity.aplicarNaAgua(item);
+                else world.Gravity.apply(item);
+            }
+            for (Plataforma plataforma : plataformas) {
+                if (plataforma instanceof plataformas.PlataformaAndar bloco) item.colidirComBloco(bloco, antes);
+                else if (!item.estaEmLancamento()) world.Collision.plataforma(item, plataforma, antes);
+            }
+            item.corrigirPenetracaoNoSolo(world.Collision.limiteDoSolo(antes, item.getCorpoParaApoio(), plataformas));
         }
 	}
 
@@ -191,15 +198,17 @@ public class ColetorItens {
 			return false;
 		}
 
-		if (pilha.getTipo()==TipoItem.TOCHA) {
-			if (!Game.sceneManager.getCurrentScene().colocarTocha(player)) return false;
+		world.Scene cenaAtual = Game.sceneManager.getCurrentScene();
+		var funil = cenaAtual.destinoItemNoTriturador(player, pilha);
+		if (funil == null && pilha.getTipo() == TipoItem.TOCHA) {
+			if (!cenaAtual.colocarTocha(player)) return false;
 			hotbar.removerUmaUnidade(slot);
 			if (hotbar.getItem(slot) != null) hotbar.getItem(slot).definirTochaApagada(false);
 			inventario.Experiencia.conceder(1);
 			return true;
 		}
-		if (pilha.getTipo() == TipoItem.ESCADA) {
-			if (!Game.sceneManager.getCurrentScene().colocarEscadaDaHotbar(player)) return false;
+		if (funil == null && pilha.getTipo() == TipoItem.ESCADA) {
+			if (!cenaAtual.colocarEscadaDaHotbar(player)) return false;
 			hotbar.removerUmaUnidade(slot);
 			inventario.Experiencia.conceder(1);
 			return true;
@@ -230,10 +239,13 @@ public class ColetorItens {
 			}
 		}
 
-		world.Scene cenaAtual = Game.sceneManager.getCurrentScene();
-
-		// Procura primeiro um baú que precisa receber material.
-		Integer alturaProjeto = cenaAtual.encontrarAlturaEntregaBau(pilha.getTipo(), x, item.getWidth(), pes);
+		if (funil != null) x = funil.x;
+		Integer alturaProjeto;
+		if (funil != null) {
+			alturaProjeto = funil.y;
+		} else {
+			alturaProjeto = cenaAtual.encontrarAlturaEntregaBau(pilha.getTipo(), x, item.getWidth(), pes);
+		}
 
 		// Mantém a entrega às longarinas.
 		if (alturaProjeto == null) {
@@ -256,10 +268,6 @@ public class ColetorItens {
         if (alturaProjeto == null) {
             alturaProjeto = cenaAtual.encontrarAlturaEntregaPlataformaTile(pilha.getTipo(), x, item.getWidth(), pes);
         }
-		if (alturaProjeto == null) {
-			alturaProjeto = cenaAtual.alturaEntradaTriturador(new Rectangle(x, 0, item.getWidth(), item.getHeight()), pes, null);
-		}
-
 		// SEM PROJETO OU CHÃO VÁLIDO, MANTÉM O ITEM NA HOTBAR.
 		if (alturaProjeto == null && alturaApoio == Integer.MAX_VALUE) {
 			return false;
@@ -272,7 +280,7 @@ public class ColetorItens {
 
 		// BLOQUEIA SOMENTE A ENTREGA A UM PROJETO EM CONTATO.
 		// DESCARTAR PARA FORA DO PROJETO CONTINUA PERMITIDO.
-		if (Game.sceneManager.getCurrentScene().deveBloquearDescarteConstrucao(player, pilha.getTipo(),
+		if (funil == null && cenaAtual.deveBloquearDescarteConstrucao(player, pilha.getTipo(),
 				destinoLancamento)) {
 			return false;
 		}
@@ -517,7 +525,11 @@ public class ColetorItens {
 
 	// METODO QUE ATULIZA TODO A CLASSE ATUAL
 	public void tick(Player player, Hotbar hotbar) {
+		atualizarItens(player, hotbar, null);
+	}
 
+	private void atualizarItens(Player player, Hotbar hotbar, world.Scene cena) {
+		avancarLancamentosNaAgua = !avancarLancamentosNaAgua;
 		if (itemEmColeta != null) {
 			itemEmColeta.atualizarDestinoColeta(maoX(player, itemEmColeta), maoY(player, itemEmColeta));
 		}
@@ -530,6 +542,9 @@ public class ColetorItens {
 
 		while (iterator.hasNext()) {
 			ItemColetavel item = iterator.next();
+			if (!avancarLancamentosNaAgua && cena != null && item.estaEmLancamento()
+					&& item != itemEmColeta && !coletasRapidas.contains(item)
+					&& cena.objetoNaAgua(item.getHitbox())) continue;
 			item.tick();
 
 			if (item instanceof LenhaAnimada animacao && animacao.terminouCorte()) {

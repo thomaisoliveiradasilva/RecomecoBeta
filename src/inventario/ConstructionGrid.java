@@ -15,7 +15,7 @@ import items.TipoItem;
 public class ConstructionGrid {
 
 	public static final int COLUNAS = 5;
-	public static final int LINHAS = 6;
+	public static final int LINHAS = 7;
 	public static final int TOTAL_SLOTS = COLUNAS * LINHAS;
 
 	private static final Spritsheet ITENS = new Spritsheet("/res/items/TODOS OS ITENS-.png");
@@ -82,7 +82,8 @@ public class ConstructionGrid {
 		definir(0, -1, "Tocha artesanal", miniatura(graficos.ArteTocha.IMAGEM, 16), graficos.ArteTocha.IMAGEM,
 				new ItemStack(TipoItem.CARVAO, 1), new ItemStack(TipoItem.MADEIRA, 1));
 		definir(1, -1, "Escada", TipoItem.ESCADA.getSprite(), Escada.getPrevia(),
-				new ItemStack(TipoItem.MADEIRA_FINA, Escada.MATERIAL_NECESSARIO));
+				new ItemStack(TipoItem.MADEIRA_FINA, Escada.MATERIAL_NECESSARIO),
+				new ItemStack(TipoItem.BARRA_FERRO_REFORCADO, Escada.LINGOTES_NECESSARIOS));
 		definirReceitasMarceneiro(2);
 		definir(10, MesaEstudos.RECEITA_CONSTRUTOR, "Mesa de estudos", icones.getSprite(0, 0, 16, 16),
 				MesaEstudos.getPrevia(), new ItemStack(MesaEstudos.MATERIAL, MesaEstudos.MATERIAL_NECESSARIO));
@@ -97,9 +98,9 @@ public class ConstructionGrid {
 				new ItemStack(TipoItem.MADEIRA_FINA, CasaDeMadeiraRustica.MADEIRAS_NECESSARIAS),
 				new ItemStack(TipoItem.PEDRA, CasaDeMadeiraRustica.PEDRAS_NECESSARIAS));
 		definir(SLOT_MOTOR_SERRA, -1, "Motor da serra", TipoItem.MOTOR_SERRA.getSprite(), TipoItem.MOTOR_SERRA.getSprite(),
-				new ItemStack(TipoItem.BARRA_FERRO, 1), new ItemStack(TipoItem.BARRA_COBRE, 1));
-		definirMotor(SLOT_MOTOR_REFORCADO, TipoItem.MOTOR_SERRA_REFORCADO, "Motor reforçado", 2, 2);
-		definirMotor(SLOT_MOTOR_INDUSTRIAL, TipoItem.MOTOR_SERRA_INDUSTRIAL, "Motor industrial", 4, 3);
+				new ItemStack(TipoItem.BARRA_FERRO_REFORCADO, 1), new ItemStack(TipoItem.BARRA_COBRE, 1));
+		definirMotor(SLOT_MOTOR_REFORCADO, TipoItem.MOTOR_SERRA_REFORCADO, "Motor reforçado", TipoItem.ACO, 2, 2);
+		definirMotor(SLOT_MOTOR_INDUSTRIAL, TipoItem.MOTOR_SERRA_INDUSTRIAL, "Motor industrial", TipoItem.ACO_MELHORADO, 4, 3);
 		BufferedImage cobertura = plataformaTiles.CoberturaMaquinas.getPrevia();
 		definir(16, plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR, "Cobertura para máquinas",
 				ITENS.getSprite(112, 64, 16, 16), cobertura,
@@ -110,16 +111,16 @@ public class ConstructionGrid {
 		definirTrituradorPequeno(20);
 		BufferedImage bomba = plataformaTiles.BombaDagua.getPrevia();
 		definir(22, plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR, "Bomba d’água manual",
-				miniatura(bomba, 16), bomba, new ItemStack(TipoItem.BARRA_FERRO, plataformaTiles.BombaDagua.BARRAS_NECESSARIAS));
+				miniatura(bomba, 16), bomba, new ItemStack(plataformaTiles.BombaDagua.MATERIAL, plataformaTiles.BombaDagua.BARRAS_NECESSARIAS));
 		BufferedImage baldeMadeira = TipoItem.BALDE_MADEIRA.getSprite();
 		definir(SLOT_BALDE_MADEIRA, -1, "Balde de madeira", baldeMadeira, baldeMadeira,
 				new ItemStack(TipoItem.BARROTE_PEQUENO, BARROTES_POR_BALDE));
 		BufferedImage baldeMetal = TipoItem.BALDE_METAL.getSprite();
 		definir(SLOT_BALDE_METAL, -1, "Balde de metal", baldeMetal, baldeMetal,
-				new ItemStack(TipoItem.BARRA_FERRO, FERRO_POR_BALDE));
+				new ItemStack(TipoItem.BARRA_FERRO_REFORCADO, FERRO_POR_BALDE));
 		var engrenagem = TipoItem.ENGRENAGEM_PRINCIPAL.getSprite();
 		definir(SLOT_ENGRENAGEM, -1, "Engrenagem principal", engrenagem, engrenagem,
-				new ItemStack(TipoItem.BARRA_FERRO, 2));
+				new ItemStack(TipoItem.BARRA_FERRO_REFORCADO, 2));
 		var correia = TipoItem.CORREIA_DE_COMANDO.getSprite();
 		definir(SLOT_CORREIA, -1, "Correia de comando", correia, correia,
 				new ItemStack(TipoItem.BAMBU, 2), new ItemStack(TipoItem.SERRAGEM, 1));
@@ -127,18 +128,20 @@ public class ConstructionGrid {
 		definir(SLOT_FILTRO, -1, "Filtro de óleo", filtro, filtro,
 				new ItemStack(TipoItem.BARRA_COBRE, 1), new ItemStack(TipoItem.CARVAO, 1));
 		var jangada = TipoItem.JANGADA.getSprite();
-		definir(SLOT_JANGADA, -1, "Jangada", jangada, jangada,
-				new ItemStack(TipoItem.TABUA, 8), new ItemStack(TipoItem.MADEIRA_FINA, 4));
+		definir(SLOT_JANGADA, plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR, "Jangada", jangada, jangada,
+				new ItemStack(TipoItem.TABUA, plataformaTiles.ProjetoJangada.TABUAS),
+				new ItemStack(TipoItem.MADEIRA_FINA, plataformaTiles.ProjetoJangada.GRAVETOS));
 		var amolador = TipoItem.AMOLADOR.getSprite();
 		definir(SLOT_AMOLADOR, -1, "Amolador", amolador, amolador,
-				new ItemStack(TipoItem.BARRA_FERRO, 1), new ItemStack(TipoItem.MADEIRA_FINA, 10),
-				new ItemStack(TipoItem.PEDRA, 10));
+				objetos.Amolador.materiais());
 		BufferedImage forja = plataformaTiles.ForjaRustica.getPrevia();
 		definir(25, plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR, "Forja rústica",
 				miniatura(forja, 16), forja,
 				new ItemStack(TipoItem.LINHA, plataformaTiles.ForjaRustica.LINHAS),
 				new ItemStack(TipoItem.PEDRA, plataformaTiles.ForjaRustica.PEDRAS),
 				new ItemStack(TipoItem.CARVAO, plataformaTiles.ForjaRustica.CARVOES));
+		definir(30, plataformaTiles.Canteiro.RECEITA_CONSTRUTOR, "Canteiro", TipoItem.TERRA.getSprite(),
+				plataformaTiles.Canteiro.getPrevia(), new ItemStack(TipoItem.TERRA, plataformaTiles.Canteiro.TERRAS));
 	}
 
 	private void definirTrituradorPequeno(int slot) {
@@ -148,9 +151,9 @@ public class ConstructionGrid {
 						.map(material -> new ItemStack(material.tipo(), material.quantidade())).toArray(ItemStack[]::new));
 	}
 
-	private void definirMotor(int slot, TipoItem tipo, String nome, int ferro, int cobre) {
+	private void definirMotor(int slot, TipoItem tipo, String nome, TipoItem liga, int metal, int cobre) {
 		definir(slot, -1, nome, tipo.getSprite(), tipo.getSprite(),
-				new ItemStack(TipoItem.BARRA_FERRO, ferro), new ItemStack(TipoItem.BARRA_COBRE, cobre));
+				new ItemStack(liga, metal), new ItemStack(TipoItem.BARRA_COBRE, cobre));
 	}
 
 	private void definirFornalha(int slot) {

@@ -3,6 +3,8 @@ package world;
 import java.awt.Color;
 import java.awt.Graphics;
 import java.awt.Point;
+import java.awt.Rectangle;
+import java.util.List;
 
 import entidades.Player;
 import graficos.ArteJangada;
@@ -12,6 +14,8 @@ import items.TipoItem;
 import main.Game;
 import plataformas.PlataformaAtravessavel;
 import plataformas.PlataformaInclinada;
+import plataformaTiles.PlataformaTiles;
+import plataformaTiles.ProjetoJangada;
 
 final class RioLateral {
     static final int AGUA = 385;
@@ -25,6 +29,7 @@ final class RioLateral {
     private final NadoCosteiro nado = new NadoCosteiro();
     NadoCosteiro nadoParaSave() { return nado; }
     private double jangadaX;
+    private ProjetoJangada jangadaConstruida;
     private double impulso;
     private int remo;
     private boolean aBordo;
@@ -41,11 +46,34 @@ final class RioLateral {
 
     boolean nadando() { return nado.ativo() && !aBordo; }
 
+    boolean cabeProjeto(Rectangle area) {
+        return area.y == AGUA - 2 && area.getCenterX() >= 241 && area.getCenterX() <= largura - 241;
+    }
+
+    void salvarEmbarque(save.DadosSave dados) {
+        if (aBordo && jangadaConstruida != null) dados.inteiro("jogador.jangadaX", jangadaConstruida.getX());
+    }
+
+    void restaurarEmbarque(save.DadosSave dados, Player jogador, List<PlataformaTiles> projetos) {
+        entrar(jogador, false);
+        if (!dados.contem("jogador.jangadaX")) return;
+        int x = dados.inteiro("jogador.jangadaX");
+        for (var bloco : projetos) {
+            if (!(bloco instanceof ProjetoJangada jangada) || jangada.getX() != x || !jangada.estaPronta()) continue;
+            jangadaConstruida = jangada;
+            jangadaX = jangada.getHitbox().getCenterX();
+            aBordo = true;
+            CenarioDoAbrigo.posicionarNaEntrada(jogador, (int) jangadaX, AGUA + 6);
+            return;
+        }
+    }
+
     private int centro(Player jogador) { return (int) jogador.getHitbox().getCenterX(); }
 
     void entrar(Player jogador, boolean chegandoDoRio) {
         nado.sair(jogador, AGUA);
         veioDoRio = chegandoDoRio;
+        jangadaConstruida = null;
         aBordo = chegandoDoRio;
         jangadaX = chegandoDoRio ? largura / 2.0 : 0;
         impulso = 0;
@@ -58,6 +86,7 @@ final class RioLateral {
         if (aBordo) {
             if (remo > 0) remo--;
             jangadaX = Math.clamp(jangadaX + impulso, 241, largura - 241);
+            if (jangadaConstruida != null) jangadaConstruida.setX((int) Math.round(jangadaX) - ProjetoJangada.LARGURA / 2);
             impulso *= .975;
             CenarioDoAbrigo.posicionarNaEntrada(jogador, (int) Math.round(jangadaX), AGUA + 6);
             return true;
@@ -86,7 +115,7 @@ final class RioLateral {
 
     private boolean saidaDoRio() { return (ponte || veioDoRio) && Math.abs(jangadaX - largura / 2.0) <= 74; }
 
-    boolean comando(Player jogador, Hotbar barra, boolean sair) {
+    boolean comando(Player jogador, Hotbar barra, boolean sair, List<PlataformaTiles> projetos) {
         if (sair) {
             if (!aBordo) return false;
             aBordo = false;
@@ -94,6 +123,10 @@ final class RioLateral {
             nado.movimentar(jogador);
             nado.saltarDaEscotilha();
             impulso = 0;
+            if (jangadaConstruida != null) {
+                jangadaConstruida = null;
+                jangadaX = 0;
+            }
             return true;
         }
         if (aBordo) {
@@ -111,7 +144,20 @@ final class RioLateral {
         boolean naMargemOuAgua = pes >= AGUA - 50 && pes <= FLUTUACAO + 15;
         if (!naMargemOuAgua || x < 180 || x > largura - 180 || jogador.temCargaQueImpedeNado()
                 || !CenarioDoAbrigo.podeInteragir(jogador)) return false;
-        if (jangadaX == 0 || Math.abs(jangadaX - x) > 63) {
+        jangadaConstruida = null;
+        double distancia = 64;
+        for (var bloco : projetos) {
+            if (!(bloco instanceof ProjetoJangada jangada) || !jangada.estaPronta() || jangada.estaDestruido()
+                    || jangada.estaQuebrando() || jangada.estaMarcadoParaDesmontar()) continue;
+            double atual = Math.abs(jangada.getHitbox().getCenterX() - x);
+            if (atual < distancia) {
+                distancia = atual;
+                jangadaConstruida = jangada;
+            }
+        }
+        if (jangadaConstruida != null) {
+            jangadaX = jangadaConstruida.getHitbox().getCenterX();
+        } else if (jangadaX == 0 || Math.abs(jangadaX - x) > 63) {
             if (selecionado == null || selecionado.getTipo() != TipoItem.JANGADA) return false;
             jangadaX = Math.clamp(x, 241, largura - 241);
         }
@@ -170,7 +216,8 @@ final class RioLateral {
     void desenharVeiculo(Graphics g, Player jogador) {
         if (jangadaX == 0) return;
         int x = (int) jangadaX;
-        SpritePixel.desenhar(g, ArteJangada.icone(), x - 38, AGUA - 2, 76, 26, null);
+        if (jangadaConstruida == null)
+            SpritePixel.desenhar(g, ArteJangada.icone(), x - 38, AGUA - 2, 76, 26, null);
         if (!aBordo) return;
         int sentido = jogador.direcaoAtual == jogador.esquerda ? -1 : 1;
         int ponta = x + sentido * (remo > 10 ? 36 : 18);

@@ -31,6 +31,8 @@ final class NadoCosteiro {
     private static final Color FOLEGO_CRITICO = new Color(0xf45c52);
     private static final double VELOCIDADE_DESCIDA = 2.2;
     private static final double VELOCIDADE_SUBIDA = 2.4;
+    private static final int TICKS_POR_QUADRO_NADO = 28;
+    private static final int DESNIVEL_PASSO_NO_FUNDO = 2;
     private double profundidade;
     private boolean descendo;
     private boolean aguardandoSoltarCima;
@@ -226,7 +228,7 @@ final class NadoCosteiro {
         if (!jogador.temCargaQueImpedeNado() && (jogador.up || subidaForcada || impulsoPulo > 0) && profundidade > 0) {
             profundidade = Math.max(0, profundidade - VELOCIDADE_SUBIDA);
             if (impulsoPulo > 0) impulsoPulo--;
-        } else if (noFundo) {
+        } else if (noFundo && limiteMergulho - profundidade <= DESNIVEL_PASSO_NO_FUNDO) {
             profundidade = limiteMergulho;
         } else if (descendo) {
             profundidade += VELOCIDADE_DESCIDA;
@@ -237,7 +239,7 @@ final class NadoCosteiro {
             subidaForcada = false;
             impulsoPulo = 0;
         }
-        noFundo = limiteMergulho > 0 && profundidade == limiteMergulho;
+        noFundo = profundidade == limiteMergulho;
         double destino = pesNaSuperficie + profundidade - offsetPes;
         jogador.vy = destino - jogador.getYPreciso();
         jogador.y = destino;
@@ -276,7 +278,7 @@ final class NadoCosteiro {
         if (subindoAoApoio()) jogador.renderEscaladaDaAgua(g, tempoSubida, tempoSubida >= DURACAO_ESCALADA - 5);
         else if (noFundo || jogador.temCargaQueImpedeNado()) jogador.render(g);
         else jogador.renderNado(g, tempoAnimacao, direcaoAnimacao, mergulhando() || saltandoNaSuperficie(),
-                submerso ? 48 : 28);
+                submerso, TICKS_POR_QUADRO_NADO);
     }
 
     void atualizarRespingos() { respingos.tick(); }

@@ -16,13 +16,23 @@ public final class EfeitosFornalha {
     private static final Color COR_FUMACA = new Color(160, 158, 150);
     private static final Color COR_AVISO = new Color(90, 230, 110);
     private static final Font FONTE_AVISO = new Font(Font.SANS_SERIF, Font.BOLD, 7);
+    private static final int MARGEM_FRAME_X = 32;
+    private static final int MARGEM_FRAME_Y = 16;
+    private static final int DURACAO_AVISO = 70;
+    private static final int ALTURA_SUBIDA_AVISO = 32;
 
     private record Chama(BufferedImage[] fases, Rectangle boca, int topo) {}
 
     private static final class Aviso {
         final TipoItem tipo;
+        final int centroX;
+        final int centroY;
         int idade;
-        Aviso(TipoItem tipo) { this.tipo = tipo; }
+        Aviso(TipoItem tipo, Rectangle boca) {
+            this.tipo = tipo;
+            centroX = (int) Math.round(boca.getCenterX()) - MARGEM_FRAME_X;
+            centroY = (int) Math.round(boca.getCenterY()) - MARGEM_FRAME_Y;
+        }
     }
 
     private int tempo;
@@ -41,12 +51,16 @@ public final class EfeitosFornalha {
         return CHAMAS.computeIfAbsent(frame, EfeitosFornalha::criarChama);
     }
 
-    public void produzir(TipoItem tipo) { avisos.add(new Aviso(tipo)); }
+    public void produzir(TipoItem tipo, BufferedImage frame) {
+        Rectangle boca = getAreaBoca(frame);
+        if (boca.isEmpty()) boca = new Rectangle(45, 56, 22, 9);
+        avisos.add(new Aviso(tipo, boca));
+    }
 
     public void tick(boolean acesa) {
         tempo = (tempo + 1) % 660;
         fumaca = acesa ? 45 : Math.max(0, fumaca - 1);
-        avisos.removeIf(a -> ++a.idade >= 70);
+        avisos.removeIf(a -> ++a.idade >= DURACAO_AVISO);
     }
 
     public void render(Graphics2D original, int x, int y, boolean acesa, BufferedImage frame) {
@@ -56,7 +70,7 @@ public final class EfeitosFornalha {
             g.scale(main.Game.WORLD_SCALE, main.Game.WORLD_SCALE);
             Chama chama = frame == null ? null : chama(frame);
             if (acesa && chama != null) {
-                g.drawImage(chama.fases()[(tempo / 2) % FASES_FOGO], -32, -16, null);
+                g.drawImage(chama.fases()[(tempo / 2) % FASES_FOGO], -MARGEM_FRAME_X, -MARGEM_FRAME_Y, null);
             }
             int topo = chama == null ? 0 : chama.topo();
             for (int i = 0; i < 5 && fumaca > 0; i++) {
@@ -70,16 +84,19 @@ public final class EfeitosFornalha {
             }
             for (Aviso aviso : avisos) {
                 double entrada = Math.min(1, aviso.idade / 10.0);
-                double saida = Math.min(1, (70 - aviso.idade) / 18.0);
+                double saida = Math.min(1, (DURACAO_AVISO - aviso.idade) / 18.0);
                 int tamanho = Math.max(1, (int) (18 * entrada * saida));
-                int altura = -25 - (int) (aviso.idade * 0.38);
+                int centroY = aviso.centroY - aviso.idade * ALTURA_SUBIDA_AVISO / DURACAO_AVISO;
+                int textoX = aviso.centroX + tamanho / 2 + 2;
+                int textoY = centroY + 2;
                 g.setComposite(AlphaComposite.SrcOver.derive((float) (entrada * saida)));
-                g.drawImage(aviso.tipo.getSprite(), 24 - tamanho / 2, altura - tamanho, tamanho, tamanho, null);
+                SpritePixel.desenhar(g, aviso.tipo.getSprite(), aviso.centroX - tamanho / 2,
+                        centroY - tamanho / 2, tamanho, tamanho, null);
                 g.setFont(FONTE_AVISO);
                 g.setColor(Color.BLACK);
-                g.drawString("+1", 34, altura + 1);
+                g.drawString("+1", textoX + 1, textoY + 1);
                 g.setColor(COR_AVISO);
-                g.drawString("+1", 33, altura);
+                g.drawString("+1", textoX, textoY);
             }
         } finally { g.dispose(); }
     }

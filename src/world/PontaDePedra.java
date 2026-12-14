@@ -70,6 +70,10 @@ public class PontaDePedra extends SceneRecursos {
 
 	@Override public boolean jogadorEstaNaAgua() { return nado.ativo(); }
 
+	@Override public boolean objetoNaAgua(Rectangle corpo) {
+		return tocaColunaDeAgua(corpo, SUPERFICIE, solo.alturaEm((int) corpo.getCenterX()));
+	}
+
 	@Override protected int limiteChegadaPelaDireita() { return LIMITE_CHEGADA; }
 
 	@Override
@@ -205,7 +209,6 @@ public class PontaDePedra extends SceneRecursos {
 		
 		// PILHA ATRAS DO JOGADOR, COM O ROSTO E AS MAOS VISIVEIS.
         // Ordem visual: carroças, escadas e jogador com sua carga.
-        renderizarEscadasProntas(g);
 
 		player.renderTroncos(g);
 		renderizarItensNoChao(g);

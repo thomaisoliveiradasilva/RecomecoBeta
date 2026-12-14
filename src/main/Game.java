@@ -264,6 +264,7 @@ public class Game extends Canvas {
 
 	public void initFrame() {
 		jframe = new JFrame("CONQUISTA DO PARAISO");
+		jframe.setIconImages(iconesDaJanela());
 		GraphicsConfiguration configuracao = jframe.getGraphicsConfiguration();
 		Rectangle area = new Rectangle(configuracao.getBounds());
 		Insets margens = Toolkit.getDefaultToolkit().getScreenInsets(configuracao);
@@ -317,6 +318,21 @@ public class Game extends Canvas {
 		});
 		// EXIBE DIRETAMENTE EM TELA CHEIA NO MONITOR ATUAL, SEM PISCAR A JANELA NORMAL.
 		alternarTelaCheia();
+	}
+
+	static java.util.List<BufferedImage> iconesDaJanela() {
+		BufferedImage rosto = new Spritsheet("/res/icone-heroi.png").spritsheet;
+		return java.util.stream.IntStream.of(16, 32, 48, 64).mapToObj(tamanho -> {
+			var imagem = new BufferedImage(tamanho, tamanho, BufferedImage.TYPE_INT_ARGB);
+			Graphics2D desenho = imagem.createGraphics();
+			try {
+				desenho.setComposite(java.awt.AlphaComposite.Src);
+				graficos.SpritePixel.desenhar(desenho, rosto, 0, 0, tamanho, tamanho, null);
+			} finally {
+				desenho.dispose();
+			}
+			return imagem;
+		}).toList();
 	}
 
 	// TELA CHEIA SEM MUDAR A RESOLUÇÃO OU A FREQUÊNCIA DO MONITOR.

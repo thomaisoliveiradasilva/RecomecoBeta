@@ -17,6 +17,7 @@ import world.Scene;
 public final class BombaDagua extends PlataformaTiles {
     public static final int RECEITA_CONSTRUTOR = 17;
     public static final int BARRAS_NECESSARIAS = 2;
+    public static final TipoItem MATERIAL = TipoItem.BARRA_FERRO_REFORCADO;
     private static final int LARGURA_FRAME = 64;
     private static final int ALTURA_FRAME = 40;
     private static final int TICKS_POR_FRAME = Math.max(1, GameLoop.FREQUENCIA / 30);
@@ -47,12 +48,27 @@ public final class BombaDagua extends PlataformaTiles {
     private int ticksDeReducao;
     private Balde baldeEmEnchimento;
     private int fracaoDeAgua;
+    private int ferroComumInvestido;
 
     public BombaDagua(int x, int y, Scene cena) {
-        super(x, y, getPrevia(), TipoItem.BARRA_FERRO, BARRAS_NECESSARIAS, cena,
+        super(x, y, getPrevia(), MATERIAL, BARRAS_NECESSARIAS, cena,
                 (int) (LARGURA_FRAME * Game.WORLD_SCALE), (int) (ALTURA_FRAME * Game.WORLD_SCALE),
                 (int) (X_CORPO * Game.WORLD_SCALE), (int) (Y_CORPO * Game.WORLD_SCALE),
                 (int) (LARGURA_CORPO * Game.WORLD_SCALE), (int) ((ALTURA_FRAME - Y_CORPO) * Game.WORLD_SCALE));
+    }
+
+    public int getFerroComumInvestido() { return ferroComumInvestido; }
+
+    @Override public void salvarEstado(save.DadosSave dados, String chave) {
+        super.salvarEstado(dados, chave);
+        dados.inteiro(chave + ".ferroComumInvestido", ferroComumInvestido);
+    }
+
+    @Override public void carregarEstado(save.DadosSave dados, String chave, Scene cena, save.ContextoMundo contexto) {
+        super.carregarEstado(dados, chave, cena, contexto);
+        ferroComumInvestido = dados.contem(chave + ".ferroComumInvestido")
+                ? dados.intervalo(chave + ".ferroComumInvestido", 0, getMateriaisInvestidos())
+                : TipoItem.BARRA_FERRO.name().equals(dados.texto(chave + ".materialConstrucao")) ? getMateriaisInvestidos() : 0;
     }
 
     private static BufferedImage[] carregarQuadros(int linha) {

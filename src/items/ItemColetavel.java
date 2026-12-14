@@ -46,6 +46,33 @@ public class ItemColetavel extends Entity {
 
 	// 0 = ícone normal; 1 e 2 = metades do tronco cortado.
 	private int varianteLenha;
+	private BufferedImage imagemDoApoio;
+	private int apoioEsquerda;
+	private int apoioDireita;
+
+	public java.awt.Rectangle getCorpoParaApoio() {
+		BufferedImage imagem = imagemAtual();
+		if (imagem != imagemDoApoio) {
+			imagemDoApoio = imagem;
+			int esquerda = imagem.getWidth();
+			int direita = 0;
+			int ultimaLinha = -1;
+			for (int y = imagem.getHeight() - 1; y >= 0; y--) {
+				if (ultimaLinha >= 0 && y < ultimaLinha - 2) break;
+				for (int x = 0; x < imagem.getWidth(); x++) {
+					if (imagem.getRGB(x, y) >>> 24 == 0) continue;
+					if (ultimaLinha < 0) ultimaLinha = y;
+					esquerda = Math.min(esquerda, x);
+					direita = Math.max(direita, x + 1);
+				}
+			}
+			apoioEsquerda = direita == 0 ? 0 : esquerda * getWidth() / imagem.getWidth();
+			apoioDireita = direita == 0 ? getWidth()
+					: (int) Math.ceil((double) direita * getWidth() / imagem.getWidth());
+		}
+		return new java.awt.Rectangle(getX() + apoioEsquerda, getY(),
+				apoioDireita - apoioEsquerda, getHeight());
+	}
 
 	private static class ImagensLenha {
 		private static final graficos.Spritsheet FOLHA = new graficos.Spritsheet(
@@ -273,19 +300,24 @@ public class ItemColetavel extends Entity {
 
 	@Override
 	public void renderParaColeta(Graphics g) {
-		java.awt.image.BufferedImage imagem = tipo == TipoItem.LENHA && varianteLenha > 0
-				? ImagensLenha.METADES[varianteLenha - 1]
-				: sprite;
+		BufferedImage imagem = imagemAtual();
 		int y = getY();
-		if (tempoAnimacaoMineracao >= 0) {
+		if (!emLancamento && tempoAnimacaoMineracao >= 0) {
 			int linha = tiles.ArteEscavacao.linhaDoMinerio(tipo);
 			int quadro = tempoAnimacaoMineracao / TICKS_POR_QUADRO_MINERACAO;
-			imagem = tiles.ArteEscavacao.queda(linha, quadro);
-			if (!emLancamento) y += tiles.ArteEscavacao.margemInferiorQueda(linha, quadro)
+			y += tiles.ArteEscavacao.margemInferiorQueda(linha, quadro)
 					* getHeight() / imagem.getHeight();
 		}
 
 		g.drawImage(imagem, getX(), y, getWidth(), getHeight(), null);
+	}
+
+	private BufferedImage imagemAtual() {
+		if (tempoAnimacaoMineracao >= 0) {
+			return tiles.ArteEscavacao.queda(tiles.ArteEscavacao.linhaDoMinerio(tipo),
+					tempoAnimacaoMineracao / TICKS_POR_QUADRO_MINERACAO);
+		}
+		return tipo == TipoItem.LENHA && varianteLenha > 0 ? ImagensLenha.METADES[varianteLenha - 1] : sprite;
 	}
 
 	private static int duracaoAnimacaoMineracao() {

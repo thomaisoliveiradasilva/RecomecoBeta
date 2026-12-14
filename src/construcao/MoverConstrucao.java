@@ -16,6 +16,11 @@ public abstract class MoverConstrucao extends Objeto {
 
 	private boolean marcadoParaDesmontar;
 	private int golpesDesmontagem;
+	private int ordemNaCamada;
+
+	public int getOrdemNaCamada() { return ordemNaCamada; }
+
+	public void definirOrdemNaCamada(int ordem) { ordemNaCamada = ordem; }
 
 	public void marcarParaDesmontar() {
 		if (marcadoParaDesmontar) {
@@ -126,12 +131,15 @@ public abstract class MoverConstrucao extends Objeto {
 		dados.logico(chave + ".desmontagemMarcada", marcadoParaDesmontar);
 
 		dados.inteiro(chave + ".desmontagemGolpes", golpesDesmontagem);
+		if (ordemNaCamada > 0) dados.inteiro(chave + ".ordemNaCamada", ordemNaCamada);
 	}
 
 	@Override
 	public void carregarEstado(save.DadosSave dados, String chave, world.Scene cena, save.ContextoMundo contexto) {
 
 		super.carregarEstado(dados, chave, cena, contexto);
+		ordemNaCamada = dados.contem(chave + ".ordemNaCamada")
+				? dados.intervalo(chave + ".ordemNaCamada", 1, Integer.MAX_VALUE) : 0;
 
 		if (!dados.contem(chave + ".desmontagemMarcada")) {
 			marcadoParaDesmontar = false;

@@ -106,7 +106,8 @@ public final class MenuConstrucao {
 		if (cena != null && cena.ambienteFechado() && world.Scene.receitaExigeAreaAberta(id)) {
 			aviso = "Construa esta máquina em área aberta.";
 		} else {
-			aviso = exigeInterior(id) && cena != null && !cena.ambienteFechado()
+			aviso = id == plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR ? "Coloque o projeto na água de um rio."
+					: exigeInterior(id) && cena != null && !cena.ambienteFechado()
 					? "Este projeto exige um local fechado." : "Não é possível construir aqui agora.";
 		}
 	}
@@ -129,7 +130,6 @@ public final class MenuConstrucao {
 			case ConstructionGrid.SLOT_CORREIA -> TipoItem.CORREIA_DE_COMANDO;
 			case ConstructionGrid.SLOT_FILTRO -> TipoItem.FILTRO_DE_OLEO;
 			case ConstructionGrid.SLOT_AMOLADOR -> TipoItem.AMOLADOR;
-			case ConstructionGrid.SLOT_JANGADA -> TipoItem.JANGADA;
 			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> TipoItem.MOTOR_SERRA_REFORCADO;
 			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> TipoItem.MOTOR_SERRA_INDUSTRIAL;
 			case ConstructionGrid.SLOT_LAMPIAO -> TipoItem.LAMPIAO;
@@ -143,20 +143,19 @@ public final class MenuConstrucao {
 		if (fabricarInstantaneo(indiceReceita, produtoFabricado(indiceReceita))) return;
 		repeticaoSemMaterial = true;
 		aviso = switch (indiceReceita) {
-			case ESCADA_ARTESANAL -> "Precisa de " + Escada.MATERIAL_NECESSARIO + " gravetos e espaço no inventário.";
-			case ConstructionGrid.SLOT_MOTOR_SERRA -> "Precisa de 1 lingote de ferro, 1 de cobre e espaço.";
-			case ConstructionGrid.SLOT_ENGRENAGEM -> "Precisa de 2 lingotes de ferro e espaço.";
+			case ESCADA_ARTESANAL -> "Precisa de " + Escada.MATERIAL_NECESSARIO + " gravetos e 1 ferro reforçado.";
+			case ConstructionGrid.SLOT_MOTOR_SERRA -> "Precisa de ferro reforçado, cobre e espaço.";
+			case ConstructionGrid.SLOT_ENGRENAGEM -> "Precisa de 2 lingotes de ferro reforçado e espaço.";
 			case ConstructionGrid.SLOT_CORREIA -> "Precisa de 2 bambus, 1 serragem e espaço.";
 			case ConstructionGrid.SLOT_FILTRO -> "Precisa de 1 lingote de cobre, 1 carvão e espaço.";
-			case ConstructionGrid.SLOT_JANGADA -> "Precisa de 8 tábuas, 4 gravetos e espaço no inventário.";
-			case ConstructionGrid.SLOT_AMOLADOR -> "Precisa de 1 lingote de ferro, 10 gravetos e 10 pedras.";
-			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> "Precisa de 2 lingotes de ferro, 2 de cobre e espaço.";
-			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> "Precisa de 4 lingotes de ferro, 3 de cobre e espaço.";
+			case ConstructionGrid.SLOT_AMOLADOR -> "Precisa de ferro reforçado, 10 gravetos e 10 pedras.";
+			case ConstructionGrid.SLOT_MOTOR_REFORCADO -> "Precisa de 2 lingotes de aço, 2 de cobre e espaço.";
+			case ConstructionGrid.SLOT_MOTOR_INDUSTRIAL -> "Precisa de 4 aços reforçados, 3 cobres e espaço.";
 			case ConstructionGrid.SLOT_LAMPIAO -> "Precisa de 4 gravetos, 2 minérios de cobre e espaço.";
 			case ConstructionGrid.SLOT_BALDE_MADEIRA -> "Precisa de " + ConstructionGrid.BARROTES_POR_BALDE
 					+ " barrotes pequenos e espaço no inventário.";
 			case ConstructionGrid.SLOT_BALDE_METAL -> "Precisa de " + ConstructionGrid.FERRO_POR_BALDE
-					+ " lingotes de ferro e espaço no inventário.";
+					+ " lingotes de ferro reforçado e espaço no inventário.";
 			default -> "Precisa de 1 carvão, 1 tronco cortado e espaço no inventário.";
 		};
 	}

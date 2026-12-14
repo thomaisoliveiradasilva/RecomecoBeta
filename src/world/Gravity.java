@@ -9,6 +9,11 @@ public class Gravity {
 	// VELOCIDADE MÁXIMA DA QUEDA
 	public static final double MAX_FALL_SPEED = 5.0;
 
+	public static void aplicarNaAgua(Entity entidade) {
+		entidade.vy = (entidade.vy + GRAVITY) * 0.85;
+		entidade.y += entidade.vy;
+	}
+
 	
 	// METOD QUE APLICA GRAVIDADE EM UMA ENTIDADE
 	public static void apply(Entity entity) {

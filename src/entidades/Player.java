@@ -72,7 +72,7 @@ public class Player extends Entity {
 	private static final int LINHA_PEDERNEIRA = 5;
 	private static final int BATIDAS_POR_FAGULHA = 4;
 	private int batidasPederneira;
-	private static final double DURACAO_FRAME_SERROTE_MS = 40.0;
+	private static final double DURACAO_FRAME_SERROTE_MS = 30.0;
 
 	private double tempoSerroteMs;
 
@@ -343,7 +343,7 @@ public class Player extends Entity {
 	private final BufferedImage[][] ataqueHorizontalSprites = new BufferedImage[3][6];
 	private boolean ataqueDirecional;
 	private boolean ataqueHorizontal;
-	private static final int INTERVALO_VERTICAL_TICKS = 6;
+	private static final int INTERVALO_VERTICAL_TICKS = 3;
 	private static final int JANELA_COMBO_TICKS = 45;
 	private int intervaloVertical;
 	private int tempoCombo;
@@ -511,8 +511,7 @@ public class Player extends Entity {
 	private int linhaFerramentas;
 	private int direcaoAtaque;
 
-	private static final int TICKS_POR_FRAME_ATAQUE = 5;
-	private static final int TICKS_POR_FRAME_HORIZONTAL = 4;
+	private static final int TICKS_POR_FRAME_ATAQUE = 3;
 
 	// CONTROLE DE ANIMAÇÃO IDLE TOPDOWN
 	public int idleMapaIndex = 0;
@@ -992,7 +991,16 @@ public class Player extends Entity {
 
 	// PULO VARIAVEL: VALORES EM PIXELS/TICK (60 TICKS POR SEGUNDO).
 	private final BufferedImage[] puloSprites = new BufferedImage[3];
+	private final BufferedImage[] deslizeParedeSprites = new BufferedImage[4];
+	private static final int TICKS_POR_QUADRO_DESLIZE_PAREDE = 4;
+	private static final int[] ANCORA_MAO_DESLIZE = {26, 25, 26, 25};
+	private static final int APROXIMACAO_VISUAL_DA_PAREDE = (int) (2 * Game.WORLD_SCALE);
+	private int ladoDeslizeParede;
+	private int faceDeslizeParede;
+	private int quadroDeslizeParede;
+	private int ticksDeslizeParede;
 	private final BufferedImage[] flutuacaoSprites = new BufferedImage[4];
+	private final BufferedImage[] flutuacaoSubmersaSprites = new BufferedImage[6];
 	private final BufferedImage[] nadoLateralSprites = new BufferedImage[4];
 	private final BufferedImage[] puloComItemSprites = new BufferedImage[3];
 	private volatile boolean puloPressionado;
@@ -1378,6 +1386,12 @@ public class Player extends Entity {
 			flutuacaoSprites[i] = Game.sprite.getSprite(640 + i * 32, 96, 32, 48);
 			nadoLateralSprites[i] = Game.sprite.getSprite(768 + i * 32, 96, 32, 48);
 		}
+		for (int i = 0; i < flutuacaoSubmersaSprites.length; i++) {
+			flutuacaoSubmersaSprites[i] = Game.sprite.getSprite(640 + i * 32, 144, 32, 48);
+		}
+		for (int i = 0; i < deslizeParedeSprites.length; i++) {
+			deslizeParedeSprites[i] = Game.sprite.getSprite(1120 + i * 32, 0, 32, 32);
+		}
 		this.animationMap();
 		this.carregarAnimacoesFerramentas();
 		// NOVOS SPRITES: SETE FRAMES EM X=576..672 E DOIS PARA EMPILHAR EM X=688..704.
@@ -1460,6 +1474,7 @@ public class Player extends Entity {
 		pulando = false;
 		pedidoPulo = false;
 		tempoAterrissagem = 0;
+		atualizarDeslizeNaParede(0, 0);
 		vy = 0;
 		setPuloPressionado(false);
 		cancelarDescidaApoio();
@@ -1793,7 +1808,20 @@ public class Player extends Entity {
 
 	public boolean estaNoChao() { return noChao; }
 
+	public void atualizarDeslizeNaParede(int lado, int face) {
+		faceDeslizeParede = face;
+		if (lado != ladoDeslizeParede || lado == 0) {
+			ladoDeslizeParede = lado;
+			quadroDeslizeParede = ticksDeslizeParede = 0;
+		} else if (quadroDeslizeParede < deslizeParedeSprites.length - 1
+				&& ++ticksDeslizeParede >= TICKS_POR_QUADRO_DESLIZE_PAREDE) {
+			ticksDeslizeParede = 0;
+			quadroDeslizeParede++;
+		}
+	}
+
 	public void saltarDaParede(int direcao) {
+		atualizarDeslizeNaParede(0, 0);
 		noChao = apoioAtravessavel = descendoDoApoio = false;
 		pulando = true;
 		tempoPulo = tempoAterrissagem = 0;
@@ -1957,7 +1985,7 @@ public class Player extends Entity {
 			return;
 		Entity objeto = (Entity) objetoSegurando;
 		// MESMO EIXO DO OBJETO JÁ SEGURADO, INCLUSIVE O DESLOCAMENTO DO IDLE.
-		int destinoX = getX() + (direcaoAtual == direita ? 28 : -28);
+		int destinoX = getX() + offsetXObjetoNasMaos(objeto);
 		int movimentoY = idleCarregandoIndex == 2 ? 2
 				: (idleCarregandoIndex == 1 || idleCarregandoIndex == 3 ? 1 : (idleCarregandoIndex == 5 ? -1 : 0));
 		int destinoY = getY() + OFFSET_Y_OBJETO_NA_MAO + movimentoY;
@@ -1974,7 +2002,7 @@ public class Player extends Entity {
 
 		Entity objeto = (Entity) objetoSegurando;
 		objeto.vy = 0;
-		int offsetX = direcaoAtual == direita ? 28 : -28;
+		int offsetX = offsetXObjetoNasMaos(objeto);
 
 		// MOVIMENTO VERTICAL DO OBJETO
 		int movimentoY = 0;
@@ -2001,6 +2029,11 @@ public class Player extends Entity {
 		objeto.setX(getX() + offsetX);
 		objeto.setY(getY() + offsetY);
 
+	}
+
+	private int offsetXObjetoNasMaos(Entity objeto) {
+		if (direcaoAtual == direita) return 28;
+		return objeto instanceof construcao.Triturador ? 4 - objeto.getWidth() : -28;
 	}
 
 	// ATUALIZA A APOSIÇÃO DO OBJETO SENDO COLOCADO NO CHÃO
@@ -2034,8 +2067,17 @@ public class Player extends Entity {
 			Scene cena = Game.sceneManager.getCurrentScene();
 			Rectangle corpo = carga.getHitbox();
 			if (!(carga instanceof objetos.Balde balde) || !cena.posicionarBaldeSobBomba(balde, this)) {
-				Integer entrada = cena.alturaEntradaTriturador(corpo, (int) getHitbox().getMaxY(), carga);
-				if (entrada != null) carga.setY(carga.getY() + entrada - (int) corpo.getMaxY() + 1);
+				int pes = (int) getHitbox().getMaxY();
+				if (carga instanceof objetos.Pedra) {
+					var entrada = cena.destinoEntradaTriturador(corpo, pes, direcaoAtual == direita, carga);
+					if (entrada != null) {
+						carga.setX(carga.getX() + entrada.x - corpo.x);
+						carga.setY(carga.getY() + entrada.y - (int) corpo.getMaxY() + 1);
+					}
+				} else {
+					Integer entrada = cena.alturaEntradaTriturador(corpo, pes, carga);
+					if (entrada != null) carga.setY(carga.getY() + entrada - (int) corpo.getMaxY() + 1);
+				}
 			}
 			carga.iniciarQuedaSolto();
 		} else
@@ -2281,8 +2323,7 @@ public class Player extends Entity {
 		}
 
 		int totalFrames = ataqueHorizontal ? ataqueHorizontalSprites[linhaFerramentas].length : ataqueCorpo.length;
-		int ticksPorFrame = ataqueHorizontal ? TICKS_POR_FRAME_HORIZONTAL : TICKS_POR_FRAME_ATAQUE;
-		if (ataqueFrames >= ticksPorFrame) {
+		if (ataqueFrames >= TICKS_POR_FRAME_ATAQUE) {
 			ataqueFrames = 0;
 			ataqueIndex++;
 			if (estaNoFrameImpacto())
@@ -2415,11 +2456,12 @@ public class Player extends Entity {
 	private double velocidadeAoSairDaAgua;
 
 	public boolean temCargaQueImpedeNado() {
-		return estaPuxandoCarroca() || temTransporteTroncos() || objetoSegurando instanceof objetos.Pedra;
+		return estaPuxandoCarroca() || temTransporteTroncos() || objetoSegurando instanceof objetos.Pedra
+				|| objetoSegurando instanceof construcao.Triturador;
 	}
 
 	private double velocidadeDeMovimento() {
-		if (fatorMovimentoAquatico < 1.0) return speed * fatorMovimentoAquatico;
+		if (fatorMovimentoAquatico != 1.0) return speed * fatorMovimentoAquatico;
 		double normal = corridaPressionada && !alinhandoComCarroca ? VELOCIDADE_CORRIDA : speed;
 		double restante = ticksSaidaDaAgua / (double) DURACAO_SAIDA_DA_AGUA;
 		return normal + (Math.min(normal, velocidadeAoSairDaAgua) - normal) * restante * restante;
@@ -2431,7 +2473,9 @@ public class Player extends Entity {
 	}
 
 	private double fatorDeMovimentoNaAgua(boolean noFundo) {
-		return noFundo ? 0.30 : segurando || temTransporteTroncos() ? 0.48 : 0.80;
+		if (noFundo) return 0.30;
+		if (segurando || temTransporteTroncos()) return 0.48;
+		return corridaPressionada ? 1.25 : 0.80;
 	}
 
 	public void nadar(boolean noFundo, boolean avancarAcao) {
@@ -2451,9 +2495,11 @@ public class Player extends Entity {
 		}
 	}
 
-	public void renderNado(Graphics g, int tempo, int direcaoNado, boolean mergulhando, int ticksPorQuadro) {
-		BufferedImage[] quadros = direcaoNado == 0 ? flutuacaoSprites : nadoLateralSprites;
-		BufferedImage pose = quadros[tempo / ticksPorQuadro % quadros.length];
+	public void renderNado(Graphics g, int tempo, int direcaoNado, boolean mergulhando, boolean submerso, int ticksPorQuadro) {
+		BufferedImage[] quadros = submerso ? flutuacaoSubmersaSprites
+				: direcaoNado == 0 ? flutuacaoSprites : nadoLateralSprites;
+		int duracaoQuadro = submerso ? ticksPorQuadro / 2 : ticksPorQuadro;
+		BufferedImage pose = quadros[tempo / duracaoQuadro % quadros.length];
 		Rectangle corpo = getHitbox();
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
 		try {
@@ -2463,7 +2509,8 @@ public class Player extends Entity {
 			double pes = Game.getJogadorVisualY(this) + corpo.getMaxY() - getY() + oscilacao;
 			desenho.translate(centro, pes);
 			desenho.scale(sentido, 1);
-			graficos.SpritePixel.desenhar(desenho, pose, -32, -96, 64, 96, null);
+			// Alinha o topo da cabeça das duas faixas na transição pela superfície.
+			graficos.SpritePixel.desenhar(desenho, pose, -32, submerso ? -84 : -96, 64, 96, null);
 		} finally {
 			desenho.dispose();
 		}
@@ -2630,7 +2677,9 @@ public class Player extends Entity {
 	}
 
 	private int limitarXObjeto(Entity objeto, int destinoX) {
-		int larguraCenario = Game.sceneManager.getCurrentScene().getLarguraCenario();
+		Scene cena = Game.sceneManager.getCurrentScene();
+		if (objeto instanceof construcao.Triturador) return cena.limitarXConstrucao(destinoX, objeto.getWidth());
+		int larguraCenario = cena.getLarguraCenario();
 		if (objeto instanceof ArvoreQuadrada arvore && arvore.estaInteiraCaida()) {
 			Rectangle arte = arvore.getAreaAtaque();
 			int offset = arte.x - arvore.getX();
@@ -2647,6 +2696,10 @@ public class Player extends Entity {
 		double visualX = Game.getJogadorVisualX(this), visualY = Game.getJogadorVisualY(this);
 		double ajusteX = visualX - getX();
 		double ajusteY = visualY - getY();
+		if (ladoDeslizeParede != 0) {
+			visualX = faceDeslizeParede;
+			ajusteX = 0;
+		}
 		java.awt.geom.AffineTransform transformacao = desenho.getTransform();
 		double escalaX = transformacao.getScaleX();
 		double escalaY = transformacao.getScaleY();
@@ -2773,6 +2826,24 @@ public class Player extends Entity {
 				espelhar ? -largura : largura, altura, null);
 	}
 
+	private void renderDeslizeNaParede(Graphics g) {
+		BufferedImage quadro = deslizeParedeSprites[quadroDeslizeParede];
+		Rectangle corpo = getCorpoParaParede();
+		int largura = (int) (quadro.getWidth() * Game.WORLD_SCALE);
+		int altura = (int) (quadro.getHeight() * Game.WORLD_SCALE);
+		int ancoraMao = (int) (ANCORA_MAO_DESLIZE[quadroDeslizeParede] * Game.WORLD_SCALE);
+		boolean paredeADireita = ladoDeslizeParede > 0;
+		int x = faceDeslizeParede - ladoDeslizeParede * (ancoraMao - APROXIMACAO_VISUAL_DA_PAREDE);
+		int y = corpo.y + corpo.height - altura;
+		Graphics desenho = g.create();
+		try {
+			desenho.clipRect(paredeADireita ? faceDeslizeParede - largura : faceDeslizeParede, y, largura, altura);
+			desenho.drawImage(quadro, x, y, paredeADireita ? largura : -largura, altura, null);
+		} finally {
+			desenho.dispose();
+		}
+	}
+
 	private void renderCorpo(Graphics g, boolean somenteCorpo) {
 		if (!somenteCorpo && Game.estudoMesa.renderJogador(g)) {
 			return;
@@ -2823,6 +2894,11 @@ public class Player extends Entity {
 		if (estaCarregandoEscada()
 				|| (estaComEscadaSelecionada() && !usandoFerramenta && !pegandoItem && !pegando && !colocando)) {
 			renderEscadaNoOmbro(g, somenteCorpo);
+			return;
+		}
+
+		if (ladoDeslizeParede != 0) {
+			renderDeslizeNaParede(g);
 			return;
 		}
 

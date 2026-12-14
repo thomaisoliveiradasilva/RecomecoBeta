@@ -32,7 +32,8 @@ public final class Subsolo extends CasaInterior {
     private static final int ESCADA_X = INICIO_X + ESPACO_INICIAL / 2;
     private int pisoEscada = PISO_ESCADA_NOVO;
     private static final Color LUZ_ENTRADA = new Color(255,255,255,150);
-    private static final byte VAZIO=0, PEDRA=1, FERRO=2, ROCHA=3, COBRE=4, RUBI=5, CARVAO=6;
+    private static final byte VAZIO=0, PEDRA=1, FERRO=2, ROCHA=3, COBRE=4, RUBI=5, CARVAO=6, TERRA=7;
+    private static final byte BRONZE=8, OURO=9, VENENITA=10, DIAMANTITA=11, DRACONICO=12;
     private static final int DANO_VERTICAL=2;
     private static final int DANO_PRIMEIRA_RACHADURA=3, DANO_SEGUNDA_RACHADURA=6, DANO_DESTRUICAO=8;
     private static final int QUADROS_DESTRUICAO=4, TICKS_POR_QUADRO_DESTRUICAO=6;
@@ -49,11 +50,12 @@ public final class Subsolo extends CasaInterior {
         for(int y=0;y<LINHAS;y++)for(int x=0;x<COLUNAS;x++) {
             int indice=y*COLUNAS+x;
             terreno[indice]=x==0||x==COLUNAS-1||y==0||y==LINHAS-1 ? ROCHA
-                    : temVeio(x,y) ? tipoMinerio(x,y) : PEDRA;
+                    : temVeio(x,y) ? tipoMinerio(x,y) : tipoComum(x, y);
             if(x*LARGURA_BLOCO>=INICIO_X && x*LARGURA_BLOCO<INICIO_X+ESPACO_INICIAL
                 && y*ALTURA_BLOCO>=INICIO_Y && y*ALTURA_BLOCO<pisoEscada)terreno[indice]=VAZIO;
         }
         protegerPisoDaEscada();
+        acrescentarVeiosNovos();
         plataformas=new ArrayList<>();
         reconstruirColisoes();
         alinharSaida();
@@ -120,6 +122,10 @@ public final class Subsolo extends CasaInterior {
         return (dy == 0 && (dx == 0 || dx == 1)) || (dx == 0 && dy == 1 && semente % 3 == 0);
     }
 
+    private static byte tipoComum(int x, int y) {
+        return Math.floorMod((x / 4) * 17 + (y / 3) * 13, 5) == 0 ? PEDRA : TERRA;
+    }
+
     private static byte tipoMinerio(int x, int y) {
         int veio = Math.floorMod(sementeVeio(x, y) / 7, 10);
         if (veio == 0) return RUBI;
@@ -133,7 +139,38 @@ public final class Subsolo extends CasaInterior {
             case COBRE -> ArteEscavacao.COBRE;
             case RUBI -> ArteEscavacao.RUBI;
             case CARVAO -> ArteEscavacao.CARVAO;
+            case TERRA -> ArteEscavacao.TERRA;
             default -> ArteEscavacao.PEDRA;
+        };
+    }
+
+    private void acrescentarVeiosNovos() {
+        for (int y = 4; y < LINHAS - 1; y += 6) {
+            for (int x = 4; x < COLUNAS - 2; x += 9) {
+                int grupo = Math.floorMod(x / 9 * 7 + y / 6 * 13, 8);
+                byte veio = switch (grupo) {
+                    case 0, 1, 2, 3 -> BRONZE;
+                    case 4 -> OURO;
+                    case 5 -> VENENITA;
+                    case 6 -> DIAMANTITA;
+                    default -> DRACONICO;
+                };
+                for (int dx = 0; dx < 2; dx++) {
+                    int i = y * COLUNAS + x + dx;
+                    if (danos[i] == 0 && (terreno[i] == TERRA || terreno[i] == PEDRA)) terreno[i] = veio;
+                }
+            }
+        }
+    }
+
+    private static TipoItem minerioNovo(int tipo) {
+        return switch (tipo) {
+            case BRONZE -> TipoItem.MINERIO_BRONZE;
+            case OURO -> TipoItem.PEPITA_OURO;
+            case VENENITA -> TipoItem.MINERIO_VENENITA;
+            case DIAMANTITA -> TipoItem.MINERIO_DIAMANTITA;
+            case DRACONICO -> TipoItem.MINERIO_DRAGONICO;
+            default -> null;
         };
     }
     private void reconstruirColisoes() {
@@ -141,7 +178,7 @@ public final class Subsolo extends CasaInterior {
         for(int y=0;y<LINHAS;y++) {
             int inicio=-1;
             for(int x=0;x<=COLUNAS;x++) {
-                boolean solido=x<COLUNAS && terreno[y*COLUNAS+x]!=0;
+                boolean solido=x<COLUNAS && getTipoBloco(x,y)!=VAZIO;
                 if(solido && inicio<0)inicio=x;
                 if(!solido && inicio>=0) {
                     colisoes.add(new PlataformaAndar(inicio*LARGURA_BLOCO,y*ALTURA_BLOCO,(x-inicio)*LARGURA_BLOCO,ALTURA_BLOCO,this));inicio=-1;
@@ -177,7 +214,11 @@ public final class Subsolo extends CasaInterior {
             }
         return false;
     }
-    public int getTipoBloco(int x,int y){return dentro(x,y)?terreno[y*COLUNAS+x]:ROCHA;}
+    public int getTipoBloco(int x, int y) {
+        if (!dentro(x, y)) return ROCHA;
+        int indice = y * COLUNAS + x;
+        return quebras[indice] > 0 ? VAZIO : terreno[indice];
+    }
     public int getDanosBloco(int x,int y){return dentro(x,y)?danos[y*COLUNAS+x]:0;}
     private boolean dentro(int x,int y){return x>=0&&x<COLUNAS&&y>=0&&y<LINHAS;}
     private boolean exposto(int x,int y){return getTipoBloco(x-1,y)==0||getTipoBloco(x+1,y)==0||getTipoBloco(x,y-1)==0||getTipoBloco(x,y+1)==0;}
@@ -234,6 +275,7 @@ public final class Subsolo extends CasaInterior {
         inventario.Experiencia.conceder(1);
         if(danos[i]==DANO_DESTRUICAO) {
             quebras[i]=1;
+            reconstruirColisoes();
             audios.Audio.tocarPedraDestruindo();
         }
         return true;
@@ -248,7 +290,6 @@ public final class Subsolo extends CasaInterior {
         }
         if (concluidas == null) return;
         for (int i : concluidas) concluirQuebra(i);
-        reconstruirColisoes();
     }
 
     private void concluirQuebra(int indice) {
@@ -256,16 +297,18 @@ public final class Subsolo extends CasaInterior {
         byte tipo = terreno[indice];
         terreno[indice] = VAZIO;
         danos[indice] = quebras[indice] = 0;
-        inventario.Experiencia.conceder(tipo == PEDRA ? 3 : 5);
-        TipoItem produto = switch (tipo) {
+        inventario.Experiencia.conceder(tipo == PEDRA || tipo == TERRA ? 3 : 5);
+        TipoItem extraido = minerioNovo(tipo);
+        TipoItem produto = extraido != null ? extraido : switch (tipo) {
             case FERRO -> TipoItem.MINERIO_FERRO;
             case COBRE -> TipoItem.MINERIO_COBRE;
             case RUBI -> TipoItem.RUBI;
             case CARVAO -> TipoItem.CARVAO;
+            case TERRA -> TipoItem.TERRA;
             default -> TipoItem.PEDRA;
         };
         soltar(x, y, produto);
-        soltar(x, y, TipoItem.PEDRA);
+        if (tipo != TERRA) soltar(x, y, TipoItem.PEDRA);
     }
     private void soltar(int x,int y,TipoItem tipo){
         var item=new items.ItemColetavel(x*LARGURA_BLOCO,y*ALTURA_BLOCO,tipo);
@@ -295,65 +338,6 @@ public final class Subsolo extends CasaInterior {
         item.configurarQuiques(2,8);
         coletorItens.adicionar(item);
     }
-    private static final double VELOCIDADE_DESLIZE = 1.25;
-    private int direcaoSaltoParede;
-    private int impulsoSaltoParede;
-
-    @Override
-    protected void atualizarMovimentoDoJogador() {
-        if (player.estaNoChao() || player.estaNaEscada()) impulsoSaltoParede = 0;
-        if (impulsoSaltoParede == 0 && podeMoverNaParede()) {
-            Rectangle corpo = player.getCorpoParaParede();
-            var pisos = getPlataformasConstrucao();
-            int lado = player.right != player.left ? (player.right ? 1 : -1)
-                    : (player.direcaoAtual == player.direita ? 1 : -1);
-            int parede = encostadoNaParede(corpo, lado, pisos) ? lado
-                    : encostadoNaParede(corpo, -lado, pisos) ? -lado : 0;
-            if (parede != 0 && player.consumirPedidoPulo()) {
-                direcaoSaltoParede = -parede;
-                impulsoSaltoParede = 7;
-                player.saltarDaParede(direcaoSaltoParede);
-            }
-        }
-        super.atualizarMovimentoDoJogador();
-        if (impulsoSaltoParede > 0) {
-            player.setX(player.getX() + direcaoSaltoParede * 4);
-            impulsoSaltoParede--;
-        }
-    }
-
-    private boolean podeMoverNaParede() {
-        return !player.estaNoChao() && !player.estaNaEscada()
-                && !player.down && !player.estaEmPosturaBaixa() && !player.temCargaQueImpedeNado()
-                && !player.estaCarregandoEscada() && !player.estaPuxandoCarroca()
-                && !player.estaUsandoFerramenta() && !player.pegando && !player.colocando && !player.pegandoItem;
-    }
-
-    @Override
-    protected void aplicarGravidadeAoJogador() {
-        int direcao = (player.right ? 1 : 0) - (player.left ? 1 : 0);
-        if (direcao != 0 && impulsoSaltoParede == 0 && podeMoverNaParede()) {
-            Rectangle corpo = player.getCorpoParaParede();
-            var pisos = getPlataformasConstrucao();
-            if (player.vy > 0 && encostadoNaParede(corpo, direcao, pisos))
-                player.vy = Math.min(player.vy, VELOCIDADE_DESLIZE - Gravity.GRAVITY);
-        }
-        super.aplicarGravidadeAoJogador();
-    }
-
-    private static boolean encostadoNaParede(Rectangle corpo, int direcao, List<Plataforma> pisos) {
-        for (Plataforma piso : pisos) {
-            double distancia = distanciaAteFace(corpo, piso, direcao);
-            if (piso instanceof PlataformaAndar && distancia >= -4 && distancia <= 2
-                    && corpo.getMaxY() - 4 > piso.getY() && corpo.y + 8 < piso.getY() + piso.getHeight()) return true;
-        }
-        return false;
-    }
-
-    private static double distanciaAteFace(Rectangle corpo, Plataforma piso, int direcao) {
-        return direcao > 0 ? piso.getX() - corpo.getMaxX() : corpo.x - (piso.getX() + piso.getWidth());
-    }
-
     @Override public void tick(){
         atualizarQuebras();
         super.tick();
@@ -387,11 +371,15 @@ public final class Subsolo extends CasaInterior {
             BufferedImage tile = tipo == ROCHA ? ArteEscavacao.indestrutivel()
                     : ArteEscavacao.tile(linhaDaArte(tipo), quadroDoBloco(i));
             mundo.drawImage(tile,px,py,LARGURA_BLOCO,ALTURA_BLOCO,null);
+            TipoItem minerio = minerioNovo(tipo);
+            if (minerio != null && quebras[i] == 0)
+                graficos.SpritePixel.desenhar(mundo, minerio.getSprite(), px + 4, py + 4,
+                        LARGURA_BLOCO - 8, ALTURA_BLOCO - 8, null);
         }
         for (int y = 0; y < pisoEscada; y += Escada.ALTURA)
             mundo.drawImage(Escada.getPrevia(), ESCADA_X, y, Escada.LARGURA, Escada.ALTURA, null);
         renderizarConstrucoes(mundo);renderizarObjetos(mundo);renderizarCarrocasAtras(mundo);
-        renderizarEscadasProntas(mundo);player.renderTroncos(mundo);renderizarItensNoChao(mundo);player.render(mundo);renderizarCarrocasNaFrente(mundo);renderizarPuxadoresCarrocasNaFrente(mundo);
+        player.renderTroncos(mundo);renderizarItensNoChao(mundo);player.render(mundo);renderizarCarrocasNaFrente(mundo);renderizarPuxadoresCarrocasNaFrente(mundo);
         for(var efeito:efeitosImpacto)efeito.render(mundo);
         player.renderObjetoNasMaos(mundo);
         mundo.dispose();
@@ -423,14 +411,18 @@ public final class Subsolo extends CasaInterior {
         d.texto(c+".quebrasTerreno",q.toString());
         d.logico(c+".veiosCarvao",true);
         d.logico(c + ".veiosEspacados", true);
+        d.logico(c + ".terraEscavavel", true);
+        d.logico(c + ".veiosDeLigas", true);
         d.inteiro(c+".pisoEscada",pisoEscada);
     }
     private void migrarTerreno(byte[] antigo, byte[] danoAntigo, byte[] quebraAntiga, boolean quadrado) {
         terreno = new byte[COLUNAS * LINHAS];
         danos = new byte[terreno.length];
         quebras = new byte[terreno.length];
+        // A entrada antiga ocupava um bloco largo. Reconstrói o teto sem duplicar a abertura.
+        java.util.Arrays.fill(terreno, 0, COLUNAS, ROCHA);
         int linhasPorBloco = quadrado ? 2 : 1;
-        for (int y = 0; y < LINHAS; y++) {
+        for (int y = 1; y < LINHAS; y++) {
             for (int x = 0; x < COLUNAS; x++) {
                 int destino = y * COLUNAS + x;
                 int origem = (y / linhasPorBloco) * COLUNAS_DOS_BLOCOS_LARGOS + x / 2;
@@ -448,7 +440,7 @@ public final class Subsolo extends CasaInterior {
         for (int i = 0; i < terreno.length; i++) {
             if (terreno[i] == VAZIO || terreno[i] == ROCHA || danos[i] != 0) continue;
             int x = i % COLUNAS, y = i / COLUNAS;
-            terreno[i] = temVeio(x, y) ? tipoMinerio(x, y) : PEDRA;
+            terreno[i] = temVeio(x, y) ? tipoMinerio(x, y) : tipoComum(x, y);
         }
     }
 
@@ -467,12 +459,15 @@ public final class Subsolo extends CasaInterior {
             throw new IllegalArgumentException("Dimensões do subsolo inválidas.");
         int colunasSalvas = retangular || quadrado ? COLUNAS_DOS_BLOCOS_LARGOS : COLUNAS;
         boolean veiosEspacados = d.contem(c + ".veiosEspacados") && d.logico(c + ".veiosEspacados");
+        boolean terraEscavavel = d.contem(c + ".terraEscavavel") && d.logico(c + ".terraEscavavel");
+        boolean veiosDeLigas = d.contem(c + ".veiosDeLigas") && d.logico(c + ".veiosDeLigas");
+        int tipoMaximo = q == null ? ROCHA : veiosDeLigas ? DRACONICO : terraEscavavel ? TERRA : temCarvao ? CARVAO : RUBI;
         int linhasSalvas = quadrado ? LINHAS / 2 : LINHAS;
         byte[] novo = new byte[t.length()], dano = new byte[t.length()], animacao = new byte[t.length()];
         for(int i=0;i<novo.length;i++){
             int tipo=t.charAt(i)-'0', durabilidade=a.charAt(i)-'0', quebra=q==null?0:q.charAt(i)-'A';
             int x=i%colunasSalvas,y=i/colunasSalvas;
-            if(tipo<VAZIO||tipo>(q==null?ROCHA:temCarvao?CARVAO:RUBI)||durabilidade<0||durabilidade>(q==null?2:DANO_DESTRUICAO)
+            if(tipo<VAZIO||tipo>tipoMaximo||durabilidade<0||durabilidade>(q==null?2:DANO_DESTRUICAO)
                 ||quebra<0||quebra>TICKS_DESTRUICAO||((durabilidade==DANO_DESTRUICAO)!=(quebra>0))
                 ||((x==0||x==colunasSalvas-1||y==0||y==linhasSalvas-1)&&tipo!=ROCHA
                     && !(y==0&&x==ESCADA_X/(retangular || quadrado ? LARGURA_BLOCO * 2 : LARGURA_BLOCO)&&tipo==VAZIO))
@@ -492,9 +487,16 @@ public final class Subsolo extends CasaInterior {
                 quebras = animacao;
             }
             if (!veiosEspacados) espacarVeios();
+            else if (!terraEscavavel) {
+                for (int i = 0; i < terreno.length; i++) {
+                    if (terreno[i] == PEDRA && danos[i] == 0)
+                        terreno[i] = tipoComum(i % COLUNAS, i / COLUNAS);
+                }
+            }
             pisoEscada=pisoSalvo;
             java.util.Arrays.fill(tremores,0);
             protegerPisoDaEscada();
+            if (!veiosDeLigas) acrescentarVeiosNovos();
             alinharSaida();
             reconstruirColisoes();
         };

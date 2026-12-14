@@ -11,6 +11,7 @@ public final class ArteEscavacao {
 	public static final int FERRO = 2;
 	public static final int PEDRA = 3;
 	public static final int COBRE = 4;
+	public static final int TERRA = 5;
 	public static final int QUADROS_QUEDA = 4;
 
 	private static final int TAMANHO = 16;
@@ -23,7 +24,7 @@ public final class ArteEscavacao {
 	private ArteEscavacao() {}
 
 	private static BufferedImage[][] carregar(int primeiraColuna, int quadros) {
-		BufferedImage[][] imagens = new BufferedImage[5][quadros];
+		BufferedImage[][] imagens = new BufferedImage[TERRA + 1][quadros];
 		for (int linha = 0; linha < imagens.length; linha++) {
 			for (int quadro = 0; quadro < quadros; quadro++) {
 				imagens[linha][quadro] = FOLHA.getSprite(
@@ -34,7 +35,9 @@ public final class ArteEscavacao {
 	}
 
 	public static BufferedImage tile(int linha, int quadro) {
-		return TILES[linha][quadro];
+		// A primeira coluna da faixa da terra pertence ao bloco indestrutível.
+		int coluna = linha == TERRA && quadro < 3 ? Math.min(quadro + 1, 2) : quadro;
+		return TILES[linha][coluna];
 	}
 
 	public static BufferedImage indestrutivel() {
@@ -70,6 +73,7 @@ public final class ArteEscavacao {
 	public static int linhaDoMinerio(TipoItem tipo) {
 		return switch (tipo) {
 			case PEDRA -> PEDRA;
+			case TERRA -> TERRA;
 			case CARVAO -> CARVAO;
 			case MINERIO_FERRO -> FERRO;
 			case MINERIO_COBRE -> COBRE;

@@ -156,6 +156,8 @@ public class CasaInterior extends SceneRecursos {
 	@Override public int getCameraY() { return (int)Math.floor(getCameraRenderY()); }
 	@Override public int getLimiteSuperiorConstrucao() { return escala(16); }
 	@Override public boolean ambienteFechado() { return true; }
+
+	@Override protected boolean temLimitesLateraisParaWallJump() { return true; }
 	@Override public boolean usaSomDePassoNaMadeira() { return true; }
 	@Override public int getParedeEsquerdaVeiculos() { return ESPESSURA_COLUNA; }
 	@Override public int getParedeDireitaVeiculos() { return LARGURA - ESPESSURA_COLUNA; }
@@ -183,7 +185,7 @@ public class CasaInterior extends SceneRecursos {
 	public boolean localLivreSobreSuperficie(objetos.Objeto objeto, Player player, Rectangle area, boolean sobreporJogador) {
         if (objeto == portaSaida && portaOrigem == null && area.y + area.height != PISO_Y) return false;
 		if (area.x < getParedeEsquerdaVeiculos() || area.getMaxX() > getParedeDireitaVeiculos()
-                || !(objeto instanceof construcao.Escada) && objeto != portaSaida
+                || objeto instanceof construcao.PortaInterior && objeto != portaSaida
                     && area.intersects(portaSaida.getHitbox())) return false;
 		return super.localLivreSobreSuperficie(objeto, player, area, sobreporJogador);
 	}
@@ -284,7 +286,6 @@ public class CasaInterior extends SceneRecursos {
 			renderizarConstrucoes(sala);
 			renderizarObjetos(sala);
 			renderizarCarrocasAtras(sala);
-			renderizarEscadasProntas(sala);
 			jogador.renderTroncos(sala);
 			renderizarItensNoChao(sala);
 			jogador.render(sala);

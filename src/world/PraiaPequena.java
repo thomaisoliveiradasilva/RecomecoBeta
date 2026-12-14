@@ -207,7 +207,6 @@ public class PraiaPequena extends SceneRecursos {
 		renderizarCarrocasAtras(g);
 		
         // Ordem visual: carroças, escadas e jogador com sua carga.
-        renderizarEscadasProntas(g);
 
 		player.renderTroncos(g);
 		renderizarItensNoChao(g);
