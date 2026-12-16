@@ -8,19 +8,26 @@ Projeto Java com entrada em `src/main/Game.java` (classe `main.Game`).
 2. Selecione a pasta que contém este README, `.project`, `.classpath` e `src`.
    Se o Eclipse listar dois projetos, importe apenas `JogoDoCursoUdemy2`.
 3. Se necessário, configure um JDK 21 em **Window > Preferences > Java > Installed JREs**.
-4. Execute **Project > Clean** para recompilar.
-5. Abra `src/main/Game.java` e selecione **Run As > Java Application**.
+4. No Windows, selecione **Jogar no Windows** em **Run > External Tools**.
+   Essa configuração usa o mesmo inicializador de `Jogar.cmd` e compila fora
+   da pasta de saída do Eclipse.
+5. Para executar ou depurar com **Run As > Java Application**, abra
+   `src/main/Game.java`. No Windows, o builder do projeto usa o
+   `Jogar.ps1 -SomenteCompilar -SaidaEclipse` para gerar as classes e copiar
+   os recursos para `bin`.
 
 `src` contém o código e os recursos; `bin` recebe os arquivos compilados.
 
 ## Executar no Windows sem Eclipse
 
-Com o JDK 21 no PATH, abra o PowerShell na pasta deste README e execute:
+Com um JDK 21 ou superior no PATH ou em `JAVA_HOME`, abra `Jogar.cmd`.
+O atalho compila o jogo antes de abrir a janela. A compilação fica em
+`.build/windows`, separada da pasta que o Eclipse limpa.
+
+Para conferir apenas a compilação no PowerShell, execute:
 
 ```powershell
-$fontes = (Get-ChildItem src -Recurse -Filter *.java).FullName
-javac --release 21 -encoding UTF-8 -cp 'src/lib/*' -d bin $fontes
-if ($LASTEXITCODE -eq 0) { java -cp 'bin;src;src/lib/*' main.Game }
+.\Jogar.ps1 -SomenteCompilar
 ```
 
 ## Motor e cenários

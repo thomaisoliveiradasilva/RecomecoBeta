@@ -26,12 +26,20 @@ public final class Triturador extends MoverConstrucao {
     public static final int RECEITA_PEQUENO = 15;
     public static final int RECEITA_GRANDE = 16;
     private static final int GOLPES_PEQUENO = 5;
-    private static final BufferedImage ARTE = criarArte();
+    private static final int TAMANHO_SPRITE = 32;
+    private static final int TICKS_POR_QUADRO = 6; // 100 ms por quadro no Aseprite, a 60 Hz.
+    private static final graficos.Spritsheet FOLHA =
+            new graficos.Spritsheet("/res/construções/interior das casas/triturador-Sheet.png");
+    private static final List<BufferedImage> QUADROS_TRITURANDO = java.util.stream.IntStream.range(0, 3)
+            .mapToObj(i -> FOLHA.getSprite(i * 48 + 11, 16, TAMANHO_SPRITE, TAMANHO_SPRITE)).toList();
+    private static final BufferedImage ARTE = QUADROS_TRITURANDO.getFirst();
+    private static final int DURACAO_TRITURACAO = engine.GameLoop.FREQUENCIA;
+    private static final int LIMITE_FILA = 256;
 
     public record Material(TipoItem tipo, int quantidade) {}
 
     private static final List<Material> PEQUENO = List.of(
-            new Material(TipoItem.BARRA_FERRO_REFORCADO, 5), new Material(TipoItem.MADEIRA_FINA, 50));
+            new Material(TipoItem.BARRA_FERRO, 1));
     private static final List<Material> GRANDE = List.of(
             new Material(TipoItem.LINHA, 50), new Material(TipoItem.PEDRA, 50), new Material(TipoItem.BARRA_FERRO_REFORCADO, 20));
 
@@ -39,7 +47,28 @@ public final class Triturador extends MoverConstrucao {
     private final int[] recebidos;
     private int golpes;
     private int ferroComumInvestido;
+    private int ferroReforcadoLegado;
+    private int ferroComumLegado;
+    private int gravetosLegados;
+
+    public int getGravetosLegados() { return gravetosLegados; }
+
+    public int getFerroReforcadoLegado() { return ferroReforcadoLegado; }
+    public int getFerroComumLegado() { return ferroComumLegado; }
     private boolean caindo;
+    private int ticksTriturando;
+    private ItemStack produtoTriturado;
+    private final java.util.ArrayDeque<ItemStack> filaTrituracao = new java.util.ArrayDeque<>();
+
+    public boolean temProdutoTriturando() { return produtoTriturado != null; }
+
+    public ItemStack retirarProdutoTriturado() {
+        if (ticksTriturando > 0) return null;
+        ItemStack pronto = produtoTriturado;
+        produtoTriturado = filaTrituracao.pollFirst();
+        if (produtoTriturado != null) ticksTriturando = DURACAO_TRITURACAO;
+        return pronto;
+    }
 
     public int getFerroComumInvestido() { return ferroComumInvestido; }
 
@@ -53,6 +82,11 @@ public final class Triturador extends MoverConstrucao {
 
     public static List<Material> materiais(boolean grande) { return grande ? GRANDE : PEQUENO; }
     public static BufferedImage getArte() { return ARTE; }
+
+    public java.awt.Point bocaDeSaida() {
+        return new java.awt.Point(getX() + getWidth() * 29 / TAMANHO_SPRITE,
+                getY() + getHeight() * 11 / TAMANHO_SPRITE);
+    }
     public boolean ehGrande() { return grande; }
 
     private boolean temMateriais() {
@@ -65,7 +99,7 @@ public final class Triturador extends MoverConstrucao {
     public boolean estaPronta() { return temMateriais() && (grande || golpes == GOLPES_PEQUENO); }
 
     public boolean podeCarregar() {
-        return estaPronta() && !caindo && !estaDestruido() && !estaQuebrando() && !estaMarcadoParaDesmontar();
+        return estaPronta() && !temProdutoTriturando() && !caindo && !estaDestruido() && !estaQuebrando() && !estaMarcadoParaDesmontar();
     }
 
     public boolean estaCaindo() { return caindo; }
@@ -81,7 +115,8 @@ public final class Triturador extends MoverConstrucao {
     }
 
     private boolean emOperacao() {
-        return podeCarregar() && (Game.player == null || !Game.player.transportaObjeto(this));
+        return estaPronta() && !caindo && !estaDestruido() && !estaQuebrando() && !estaMarcadoParaDesmontar()
+                && filaTrituracao.size() < LIMITE_FILA && (Game.player == null || !Game.player.transportaObjeto(this));
     }
 
     @Override public int getQuantidadeFaltante(TipoItem tipo) {
@@ -135,7 +170,7 @@ public final class Triturador extends MoverConstrucao {
         if (objeto instanceof Pedra) return true;
         if (!grande) return false;
         return objeto instanceof PecaMadeira || objeto instanceof objetos.Caixa
-                || objeto instanceof objetos.Bambu || objeto instanceof objetos.Balde
+                || objeto instanceof objetos.Bambu
                 || objeto instanceof ArvoreQuadrada arvore && (arvore.estaInteiraCaida() || arvore.podeCarregar());
     }
 
@@ -152,69 +187,74 @@ public final class Triturador extends MoverConstrucao {
                 && pes >= getY() - 32 * Game.WORLD_SCALE && pes <= getHitbox().getMaxY() + 8 * Game.WORLD_SCALE;
     }
 
-    public ItemStack triturar(TipoItem tipo, int quantidade) {
-        iniciarTremor();
-        Audio.tocarImpactoFerramenta(TipoItem.MARRETA);
-        TipoItem produto = switch (tipo) {
+    public static boolean aceitaItem(TipoItem tipo) {
+        return produtoDe(tipo) != null;
+    }
+
+    private static TipoItem produtoDe(TipoItem tipo) {
+        return switch (tipo) {
             case PEDRA, PO_DE_PEDRA -> TipoItem.PO_DE_PEDRA;
             case CARVAO, PO_DE_CARVAO -> TipoItem.PO_DE_CARVAO;
             case MINERIO_COBRE, PO_DE_COBRE -> TipoItem.PO_DE_COBRE;
             case RUBI, PO_DE_RUBI -> TipoItem.PO_DE_RUBI;
-            case MADEIRA, SERRAGEM -> TipoItem.SERRAGEM;
-            case RESIDUO_TRITURADO -> TipoItem.RESIDUO_TRITURADO;
+            case MADEIRA, SERRAGEM, MADEIRA_FINA, LENHA, BARROTE_PEQUENO, BARROTE, BARROTE_GRANDE,
+                    TABUA, LINHA, COLUNA, BAMBU -> TipoItem.SERRAGEM;
+            case SAL_GEMA, SAL -> TipoItem.SAL;
             case TERRA, PO_DE_TERRA -> TipoItem.PO_DE_TERRA;
-            case BAMBU, PO_DE_BAMBU -> TipoItem.PO_DE_BAMBU;
-            case MADEIRA_FINA, PO_DE_GRAVETOS -> TipoItem.PO_DE_GRAVETOS;
-            case LENHA, PO_DE_LENHA -> TipoItem.PO_DE_LENHA;
-            case BARROTE_PEQUENO, PO_DE_BARROTE_PEQUENO -> TipoItem.PO_DE_BARROTE_PEQUENO;
-            case BARROTE, PO_DE_BARROTE -> TipoItem.PO_DE_BARROTE;
-            case BARROTE_GRANDE, PO_DE_BARROTE_GRANDE -> TipoItem.PO_DE_BARROTE_GRANDE;
-            case TABUA, PO_DE_TABUA -> TipoItem.PO_DE_TABUA;
-            case LINHA, PO_DE_LINHA -> TipoItem.PO_DE_LINHA;
-            case COLUNA, PO_DE_COLUNA -> TipoItem.PO_DE_COLUNA;
             case MINERIO_FERRO, PO_DE_FERRO -> TipoItem.PO_DE_FERRO;
             case BARRA_FERRO, PO_DE_FERRO_PURO -> TipoItem.PO_DE_FERRO_PURO;
             case BARRA_FERRO_REFORCADO, PO_DE_FERRO_REFORCADO -> TipoItem.PO_DE_FERRO_REFORCADO;
             case BARRA_COBRE, PO_DE_COBRE_PURO -> TipoItem.PO_DE_COBRE_PURO;
-            case PICARRETA, PO_DE_PICARETA -> TipoItem.PO_DE_PICARETA;
-            case MACHADO, PO_DE_MACHADO -> TipoItem.PO_DE_MACHADO;
-            case MARRETA, PO_DE_MARRETA -> TipoItem.PO_DE_MARRETA;
-            case ENXADA, PO_DE_ENXADA -> TipoItem.PO_DE_ENXADA;
-            case SERROTE, PO_DE_SERROTE -> TipoItem.PO_DE_SERROTE;
-            case PEDERNEIRA, PO_DE_PEDERNEIRA -> TipoItem.PO_DE_PEDERNEIRA;
-            case TOCHA, PO_DE_TOCHA -> TipoItem.PO_DE_TOCHA;
-            case ESCADA, PO_DE_ESCADA -> TipoItem.PO_DE_ESCADA;
-            case LIVRO_MARCENEIRO_I, LIVRO_MARCENEIRO_II, LIVRO_MARCENEIRO_III, LIVRO_MARCENEIRO_IV,
-                    LIVRO_MARCENEIRO_V, LIVRO_MARCENEIRO_VI, PERGAMINHO, PO_DE_PAPEL -> TipoItem.PO_DE_PAPEL;
-            case MOTOR_BARCO, PO_DE_MOTOR_BARCO -> TipoItem.PO_DE_MOTOR_BARCO;
-            case MOTOR_SERRA, PO_DE_MOTOR_SERRA -> TipoItem.PO_DE_MOTOR_SERRA;
-            case MOTOR_SERRA_REFORCADO, PO_DE_MOTOR_SERRA_REFORCADO -> TipoItem.PO_DE_MOTOR_SERRA_REFORCADO;
-            case MOTOR_SERRA_INDUSTRIAL, PO_DE_MOTOR_SERRA_INDUSTRIAL -> TipoItem.PO_DE_MOTOR_SERRA_INDUSTRIAL;
-            case LAMPIAO, PO_DE_LAMPIAO -> TipoItem.PO_DE_LAMPIAO;
-            case BALDE_MADEIRA, PO_DE_BALDE_MADEIRA -> TipoItem.PO_DE_BALDE_MADEIRA;
-            case BALDE_METAL, BALDE_DAGUA, PO_DE_BALDE_METAL -> TipoItem.PO_DE_BALDE_METAL;
             case ACO, PO_DE_ACO -> TipoItem.PO_DE_ACO;
             case ACO_MELHORADO, PO_DE_ACO_MELHORADO -> TipoItem.PO_DE_ACO_MELHORADO;
-            case MINERIO_VENENITA, ACO_MAGICO, PO_DE_ACO_MAGICO -> TipoItem.PO_DE_ACO_MAGICO;
-            case MINERIO_DIAMANTITA, ACO_MALIGNO, PO_DE_ACO_MALIGNO -> TipoItem.PO_DE_ACO_MALIGNO;
+            case MINERIO_VENENITA, PO_DE_MINERIO_VENENITA -> TipoItem.PO_DE_MINERIO_VENENITA;
+            case ACO_MAGICO, PO_DE_ACO_MAGICO -> TipoItem.PO_DE_ACO_MAGICO;
+            case MINERIO_DIAMANTITA, PO_DE_MINERIO_DIAMANTITA -> TipoItem.PO_DE_MINERIO_DIAMANTITA;
+            case ACO_MALIGNO, PO_DE_ACO_MALIGNO -> TipoItem.PO_DE_ACO_MALIGNO;
             case ACO_LENDARIO, PO_DE_ACO_LENDARIO -> TipoItem.PO_DE_ACO_LENDARIO;
-            case MINERIO_BRONZE, BRONZE, PO_DE_BRONZE -> TipoItem.PO_DE_BRONZE;
-            case PEPITA_OURO, OURO, PO_DE_OURO -> TipoItem.PO_DE_OURO;
+            case MINERIO_BRONZE, PO_DE_MINERIO_BRONZE -> TipoItem.PO_DE_MINERIO_BRONZE;
+            case BRONZE, PO_DE_BRONZE -> TipoItem.PO_DE_BRONZE;
+            case PEPITA_OURO, PO_DE_MINERIO_OURO -> TipoItem.PO_DE_MINERIO_OURO;
+            case OURO, PO_DE_OURO -> TipoItem.PO_DE_OURO;
             case ADAMANTITA, PO_DE_ADAMANTITA -> TipoItem.PO_DE_ADAMANTITA;
-            case MINERIO_DRAGONICO, DRAGONITA, PO_DE_DRAGONITA -> TipoItem.PO_DE_DRAGONITA;
+            case MINERIO_DRAGONICO, PO_DE_MINERIO_DRAGONICO -> TipoItem.PO_DE_MINERIO_DRAGONICO;
+            case DRAGONITA, PO_DE_DRAGONITA -> TipoItem.PO_DE_DRAGONITA;
+            case VENENITA_BRUTA -> TipoItem.PO_DE_MINERIO_VENENITA;
+            case DIAMANTITA_BRUTA -> TipoItem.PO_DE_MINERIO_DIAMANTITA;
+            case DRAGONITA_BRUTA -> TipoItem.PO_DE_MINERIO_DRAGONICO;
             case SUPREMO, PO_DE_SUPREMO -> TipoItem.PO_DE_SUPREMO;
             case LENDARIO_DOS_DEUSES, PO_DOS_DEUSES -> TipoItem.PO_DOS_DEUSES;
-            case ESPADA, PO_DE_ESPADA -> TipoItem.PO_DE_ESPADA;
-            case MACA_DE_GUERRA, PO_DE_MACA_DE_GUERRA -> TipoItem.PO_DE_MACA_DE_GUERRA;
-            case ENGRENAGEM_PRINCIPAL, PO_DE_ENGRENAGEM_PRINCIPAL -> TipoItem.PO_DE_ENGRENAGEM_PRINCIPAL;
-            case CORREIA_DE_COMANDO, PO_DE_CORREIA_DE_COMANDO -> TipoItem.PO_DE_CORREIA_DE_COMANDO;
-            case FILTRO_DE_OLEO, PO_DE_FILTRO_DE_OLEO -> TipoItem.PO_DE_FILTRO_DE_OLEO;
-            case AMOLADOR, PO_DE_AMOLADOR -> TipoItem.PO_DE_AMOLADOR;
-            case ROUPA_MERGULHO, PO_DE_ROUPA_MERGULHO -> TipoItem.PO_DE_ROUPA_MERGULHO;
-            case SUBMARINO, PO_DE_SUBMARINO -> TipoItem.PO_DE_SUBMARINO;
-            case JANGADA, PO_DE_JANGADA -> TipoItem.PO_DE_JANGADA;
+            case PICARRETA, MACHADO, MARRETA, ENXADA, SERROTE, PEDERNEIRA,
+                    ESPADA, MACA_DE_GUERRA, AMOLADOR, ESCADA, BALDE_MADEIRA, BALDE_METAL, BALDE_DAGUA,
+                    JANGADA, TOCHA, LAMPIAO, MOTOR_BARCO, MOTOR_SERRA, MOTOR_SERRA_REFORCADO, MOTOR_SERRA_INDUSTRIAL,
+                    ENGRENAGEM_PRINCIPAL, CORREIA_DE_COMANDO, FILTRO_DE_OLEO, ROUPA_MERGULHO, SUBMARINO,
+                    LIVRO_MARCENEIRO_I, LIVRO_MARCENEIRO_II, LIVRO_MARCENEIRO_III, LIVRO_MARCENEIRO_IV,
+                    LIVRO_MARCENEIRO_V, LIVRO_MARCENEIRO_VI, PERGAMINHO,
+                    PONTA_MACHADO, PONTA_PICARRETA, PONTA_MARRETA, PONTA_ENXADA, PONTA_SERROTE,
+                    PONTA_ESPADA, PONTA_MACA_DE_GUERRA, CABO_FORJADO -> null;
         };
-        return new ItemStack(produto, quantidade);
+    }
+
+    public ItemStack triturar(TipoItem tipo, int quantidade) {
+        TipoItem produto = produtoDe(tipo);
+        if (produto == null || quantidade <= 0) return null;
+        int rendimento = inventario.LigaForja.paraProduto(tipo) == null ? 1 : 50;
+        long restante = (long) quantidade * rendimento;
+        int limitePilha = produto.getLimitePilha();
+        int vagas = LIMITE_FILA - filaTrituracao.size() + (produtoTriturado == null ? 1 : 0);
+        if (restante > (long) vagas * limitePilha) return null;
+
+        ItemStack primeiro = new ItemStack(produto, (int) Math.min(restante, limitePilha));
+        while (restante > 0) {
+            int unidades = (int) Math.min(restante, limitePilha);
+            ItemStack resultado = new ItemStack(produto, unidades);
+            if (produtoTriturado == null) {
+                produtoTriturado = resultado;
+                ticksTriturando = DURACAO_TRITURACAO;
+            } else filaTrituracao.addLast(resultado);
+            restante -= unidades;
+        }
+        return primeiro;
     }
 
     public ItemStack triturar(Objeto objeto) {
@@ -223,18 +263,25 @@ public final class Triturador extends MoverConstrucao {
         if (objeto instanceof ArvoreQuadrada arvore)
             return triturar(TipoItem.MADEIRA, arvore.estaInteiraCaida() ? 32 : 4);
         if (objeto instanceof PecaMadeira peca) return triturar(peca.getTipo(), 1);
-        if (objeto instanceof objetos.Balde balde) return triturar(balde.getTipoDoRecipiente(), 1);
         if (objeto instanceof objetos.Bambu) return triturar(TipoItem.BAMBU, 3);
-        return triturar(TipoItem.MADEIRA, 3);
+        return objeto instanceof objetos.Caixa ? triturar(TipoItem.MADEIRA, 3) : null;
     }
 
     @Override protected Rectangle getAreaVisualDesmontagem() { return getHitbox(); }
+
+    @Override public void tick() {
+        super.tick();
+        if (ticksTriturando > 0) ticksTriturando--;
+    }
 
     @Override public void render(Graphics g) {
         Graphics2D desenho = (Graphics2D) g.create();
         try {
             if (!estaPronta()) desenho.setComposite(AlphaComposite.SrcOver.derive(.45f));
-            graficos.SpritePixel.desenhar(desenho, ARTE, getX() + getDeslocamentoTremor(), getY(),
+            BufferedImage quadro = ticksTriturando == 0 ? ARTE
+                    : QUADROS_TRITURANDO.get((DURACAO_TRITURACAO - ticksTriturando) / TICKS_POR_QUADRO
+                            % QUADROS_TRITURANDO.size());
+            graficos.SpritePixel.desenhar(desenho, quadro, getX() + getDeslocamentoTremor(), getY(),
                     getWidth(), getHeight(), null);
         } finally {
             desenho.dispose();
@@ -268,7 +315,19 @@ public final class Triturador extends MoverConstrucao {
         for (int i = 0; i < recebidos.length; i++) dados.inteiro(chave + ".material." + i, recebidos[i]);
         dados.inteiro(chave + ".golpes", golpes);
         dados.inteiro(chave + ".ferroComumInvestido", ferroComumInvestido);
+        if (!grande) {
+            dados.inteiro(chave + ".ferroReforcadoLegado", ferroReforcadoLegado);
+            dados.inteiro(chave + ".ferroComumLegado", ferroComumLegado);
+            dados.inteiro(chave + ".gravetosLegados", gravetosLegados);
+        }
         if (caindo) dados.logico(chave + ".caindo", true);
+        if (produtoTriturado != null) {
+            dados.item(chave + ".produtoTriturado", produtoTriturado);
+            dados.inteiro(chave + ".ticksTriturando", ticksTriturando);
+            dados.inteiro(chave + ".filaTrituracao", filaTrituracao.size());
+            int indice = 0;
+            for (ItemStack produto : filaTrituracao) dados.item(chave + ".filaTrituracao." + indice++, produto);
+        }
     }
 
     @Override public void carregarEstado(DadosSave dados, String chave, Scene cena, ContextoMundo contexto) {
@@ -276,39 +335,45 @@ public final class Triturador extends MoverConstrucao {
         super.carregarEstado(dados, chave, cena, contexto);
         if (getWidth() != largura || getHeight() != altura || getHitbox().width != largura || getHitbox().height != altura)
             throw new IllegalArgumentException("Dimensões do triturador inválidas.");
-        for (int i = 0; i < recebidos.length; i++)
-            recebidos[i] = dados.intervalo(chave + ".material." + i, 0, materiais(grande).get(i).quantidade());
+        boolean receitaAntiga = !grande && !dados.contem(chave + ".ferroReforcadoLegado");
+        for (int i = 0; i < recebidos.length; i++) {
+            int limite = receitaAntiga && i == 0 ? 5 : materiais(grande).get(i).quantidade();
+            recebidos[i] = dados.intervalo(chave + ".material." + i, 0, limite);
+        }
         int ferroRecebido = recebidos[grande ? 2 : 0];
         ferroComumInvestido = dados.contem(chave + ".ferroComumInvestido")
                 ? dados.intervalo(chave + ".ferroComumInvestido", 0, ferroRecebido) : ferroRecebido;
+        if (receitaAntiga) {
+            ferroComumLegado = ferroComumInvestido;
+            ferroReforcadoLegado = ferroRecebido - ferroComumLegado;
+            recebidos[0] = Math.min(1, ferroRecebido);
+        } else if (!grande) {
+            ferroReforcadoLegado = dados.intervalo(chave + ".ferroReforcadoLegado", 0, 5);
+            ferroComumLegado = dados.intervalo(chave + ".ferroComumLegado", 0, 5 - ferroReforcadoLegado);
+        }
+        if (!grande) {
+            ferroComumInvestido = 0;
+            gravetosLegados = dados.contem(chave + ".gravetosLegados")
+                    ? dados.intervalo(chave + ".gravetosLegados", 0, 50)
+                    : dados.contem(chave + ".material.1") ? dados.intervalo(chave + ".material.1", 0, 50) : 0;
+        }
         golpes = dados.intervalo(chave + ".golpes", 0, grande ? 0 : GOLPES_PEQUENO);
         caindo = dados.contem(chave + ".caindo") && dados.logico(chave + ".caindo");
-        if (golpes > 0 && !temMateriais()) throw new IllegalArgumentException("Triturador sem materiais.");
-    }
-
-    private static BufferedImage criarArte() {
-        var imagem = new BufferedImage(32, 32, BufferedImage.TYPE_INT_ARGB);
-        var g = imagem.createGraphics();
-        try {
-            g.setColor(new Color(0x211d25));
-            g.fillPolygon(new int[] {1, 31, 25, 22, 22, 30, 30, 4, 4, 10, 10, 6},
-                    new int[] {1, 1, 12, 12, 18, 19, 32, 32, 26, 23, 12, 12}, 12);
-            g.setColor(new Color(0x7c8994));
-            g.fillPolygon(new int[] {3, 29, 24, 8}, new int[] {2, 2, 11, 11}, 4);
-            g.setColor(new Color(0x303340));
-            g.fillPolygon(new int[] {6, 26, 22, 10}, new int[] {3, 3, 8, 8}, 4);
-            g.setColor(new Color(0x566574));
-            g.fillRect(11, 12, 10, 15);
-            g.fillRect(5, 27, 24, 4);
-            g.setColor(new Color(0xaebbba));
-            g.fillRect(12, 13, 2, 12);
-            g.fillRect(6, 27, 20, 1);
-            g.setColor(new Color(0xc78945));
-            g.fillPolygon(new int[] {20, 28, 29, 24, 20}, new int[] {17, 18, 24, 24, 21}, 5);
-            g.fillRect(15, 17, 4, 4);
-        } finally {
-            g.dispose();
+        produtoTriturado = dados.contem(chave + ".ticksTriturando") ? dados.item(chave + ".produtoTriturado") : null;
+        ticksTriturando = produtoTriturado == null ? 0
+                : Math.min(DURACAO_TRITURACAO, dados.intervalo(chave + ".ticksTriturando", 0, 422));
+        filaTrituracao.clear();
+        if (dados.contem(chave + ".filaTrituracao")) {
+            int total = dados.intervalo(chave + ".filaTrituracao", 0, LIMITE_FILA);
+            for (int i = 0; i < total; i++) {
+                ItemStack produto = dados.item(chave + ".filaTrituracao." + i);
+                if (produto != null) filaTrituracao.addLast(produto);
+            }
         }
-        return imagem;
+        if (produtoTriturado == null && !filaTrituracao.isEmpty()) {
+            produtoTriturado = filaTrituracao.removeFirst();
+            ticksTriturando = DURACAO_TRITURACAO;
+        }
+        if (golpes > 0 && !temMateriais()) throw new IllegalArgumentException("Triturador sem materiais.");
     }
 }

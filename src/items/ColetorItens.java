@@ -479,21 +479,32 @@ public class ColetorItens {
 		return entregues;
 	}
 
+	public boolean receberNaForja(Rectangle area, TipoItem tipo) {
+		var iterator = itens.iterator();
+		while (iterator.hasNext()) {
+			ItemColetavel item = iterator.next();
+			if (item == itemEmColeta || !item.foiDescartadoPeloJogador() || !item.permiteEntregaAutomatica()
+					|| item.getTipo() != tipo || item.getVy() < 0 || !area.intersects(item.getHitbox())) continue;
+			if (item.retirarQuantidade(1)) iterator.remove();
+			return true;
+		}
+		return false;
+	}
+
 	public void adicionar(ItemColetavel item) {
 		itens.add(item);
 	}
 
-	public List<ItemStack> triturarDescartes(construcao.Triturador triturador) {
-		List<ItemStack> produtos = new java.util.ArrayList<>();
+	public void triturarDescarte(construcao.Triturador triturador) {
 		var iterator = itens.iterator();
 		while (iterator.hasNext()) {
 			ItemColetavel item = iterator.next();
 			if (item == itemEmColeta || coletasRapidas.contains(item) || !item.foiDescartadoPeloJogador()
 					|| item.estaEmLancamento() || !triturador.naEntrada(item.getHitbox())) continue;
-			produtos.add(triturador.triturar(item.getTipo(), item.getQuantidade()));
+			if (triturador.triturar(item.getTipo(), item.getQuantidade()) == null) continue;
 			iterator.remove();
+			return;
 		}
-		return produtos;
 	}
 
 	public boolean recuperarBarroteLegado(objetos.Objeto objeto, int x, int y) {
@@ -751,8 +762,10 @@ public class ColetorItens {
 	public Runnable prepararEstado(save.DadosSave d, String c) {
 		int total = d.intervalo(c + ".quantidade", 0, 100000);
 		List<ItemColetavel> novos = new ArrayList<>();
-		for (int i = 0; i < total; i++)
-			novos.add(ItemColetavel.carregarEstado(d, c + "." + i));
+		for (int i = 0; i < total; i++) {
+			ItemColetavel item = ItemColetavel.carregarEstado(d, c + "." + i);
+			if (item != null) novos.add(item);
+		}
 		return () -> {
 			itens.clear();
 			itens.addAll(novos);

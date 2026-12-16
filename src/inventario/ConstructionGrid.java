@@ -36,21 +36,30 @@ public class ConstructionGrid {
 	static final int BARROTES_POR_BALDE = 10;
 	static final int FERRO_POR_BALDE = 2;
 
-	private final BufferedImage[] icones = new BufferedImage[TOTAL_SLOTS];
+	private final BufferedImage[] icones;
 
-	private final BufferedImage[] previas = new BufferedImage[TOTAL_SLOTS];
+	private final BufferedImage[] previas;
 
-	private final ItemStack[][] materiais = new ItemStack[TOTAL_SLOTS][];
+	private final ItemStack[][] materiais;
 
-	private final String[] receitas = new String[TOTAL_SLOTS];
+	private final String[] receitas;
 
 	// O índice do slot não precisa ser igual ao ID do Construtor.
-	private final int[] idsConstrutor = new int[TOTAL_SLOTS];
+	private final int[] idsConstrutor;
 
 	private int coluna;
 	private int linha;
 
 	public ConstructionGrid() {
+		this(TOTAL_SLOTS);
+	}
+
+	ConstructionGrid(int capacidade) {
+		icones = new BufferedImage[capacidade];
+		previas = new BufferedImage[capacidade];
+		materiais = new ItemStack[capacidade][];
+		receitas = new String[capacidade];
+		idsConstrutor = new int[capacidade];
 		limpar();
 	}
 
@@ -108,7 +117,7 @@ public class ConstructionGrid {
 		definir(SLOT_LAMPIAO, -1, "Lampião", TipoItem.LAMPIAO.getSprite(), TipoItem.LAMPIAO.getSprite(),
 				new ItemStack(TipoItem.MADEIRA_FINA, objetos.Lampiao.GRAVETOS),
 				new ItemStack(TipoItem.MINERIO_COBRE, objetos.Lampiao.MINERIOS_COBRE));
-		definirTrituradorPequeno(20);
+		definirTrituradorPequeno(20, icones.getSprite(80, 32, 16, 16));
 		BufferedImage bomba = plataformaTiles.BombaDagua.getPrevia();
 		definir(22, plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR, "Bomba d’água manual",
 				miniatura(bomba, 16), bomba, new ItemStack(plataformaTiles.BombaDagua.MATERIAL, plataformaTiles.BombaDagua.BARRAS_NECESSARIAS));
@@ -128,7 +137,7 @@ public class ConstructionGrid {
 		definir(SLOT_FILTRO, -1, "Filtro de óleo", filtro, filtro,
 				new ItemStack(TipoItem.BARRA_COBRE, 1), new ItemStack(TipoItem.CARVAO, 1));
 		var jangada = TipoItem.JANGADA.getSprite();
-		definir(SLOT_JANGADA, plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR, "Jangada", jangada, jangada,
+		definir(SLOT_JANGADA, plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR, "Jangada", jangada, graficos.ArteJangada.icone(),
 				new ItemStack(TipoItem.TABUA, plataformaTiles.ProjetoJangada.TABUAS),
 				new ItemStack(TipoItem.MADEIRA_FINA, plataformaTiles.ProjetoJangada.GRAVETOS));
 		var amolador = TipoItem.AMOLADOR.getSprite();
@@ -144,9 +153,9 @@ public class ConstructionGrid {
 				plataformaTiles.Canteiro.getPrevia(), new ItemStack(TipoItem.TERRA, plataformaTiles.Canteiro.TERRAS));
 	}
 
-	private void definirTrituradorPequeno(int slot) {
+	private void definirTrituradorPequeno(int slot, BufferedImage icone) {
 		var arte = construcao.Triturador.getArte();
-		definir(slot, construcao.Triturador.RECEITA_PEQUENO, "Triturador pequeno", miniatura(arte, 16), arte,
+		definir(slot, construcao.Triturador.RECEITA_PEQUENO, "Triturador pequeno", icone, arte,
 				construcao.Triturador.materiais(false).stream()
 						.map(material -> new ItemStack(material.tipo(), material.quantidade())).toArray(ItemStack[]::new));
 	}

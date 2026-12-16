@@ -9,6 +9,13 @@ public final class ArteJangada {
 
     public static BufferedImage icone() { return IMAGEM; }
 
+    private static class IconeMenu {
+        static final BufferedImage IMAGEM = new Spritsheet("/res/icones/todos os icones do menu .png")
+                .getSprite(64, 32, 16, 16);
+    }
+
+    public static BufferedImage iconeMenu() { return IconeMenu.IMAGEM; }
+
     private static BufferedImage criar() {
         var imagem = new BufferedImage(36, 14, BufferedImage.TYPE_INT_ARGB);
         Graphics g = imagem.getGraphics();

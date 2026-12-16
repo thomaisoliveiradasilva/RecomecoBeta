@@ -1753,6 +1753,7 @@ public class Player extends Entity {
 				case COMUM -> "PEDRA";
 				case FERRO -> "PEDRA DE FERRO";
 				case COBRE -> "PEDRA DE COBRE";
+				case SAL_GEMA -> "PEDRA DE SAL-GEMA";
 			};
 			case objetos.Balde balde -> balde.getNome();
 			case objetos.Caixa caixa -> "CAIXA";
@@ -3107,8 +3108,8 @@ public class Player extends Entity {
 			break;
 		}
 		BufferedImage imagem = item.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : item.getIcone();
-		int largura = (int) (imagem.getWidth() * Game.WORLD_SCALE);
-		int altura = (int) (imagem.getHeight() * Game.WORLD_SCALE);
+		int largura = graficos.ArteForja.larguraItemNoCenario(item.getTipo(), imagem);
+		int altura = graficos.ArteForja.alturaItemNoCenario(item.getTipo(), imagem);
 
 		// MESMA BASE USADA NO INÍCIO DO ARCO DE DESCARTE.
 		int larguraVisualPlayer = (int) (16 * Game.WORLD_SCALE);

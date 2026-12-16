@@ -332,7 +332,7 @@ public class ArvoreQuadrada extends Objeto {
 
 	@Override
 	public boolean podeReceberGolpe(ItemStack ferramenta) {
-		return ferramenta != null && switch (ferramenta.getTipo()) {
+		return ferramenta != null && !ferramenta.estaSemDurabilidade() && switch (ferramenta.getTipo()) {
 			case SERROTE -> podeSerrar();
 			case MACHADO -> podeSerCortada();
 			default -> false;
@@ -363,10 +363,13 @@ public class ArvoreQuadrada extends Objeto {
 		}
 		iniciarTremor();
 		if (estado == Estado.TRONCO && ferramenta.getTipo() == TipoItem.MACHADO) return true;
-		multiplicador += ferramenta.bonusDeGume();
+		int nivel = Math.clamp(ferramenta.getNivelFerramenta(), 1, 6);
+		multiplicador = multiplicador * nivel + ferramenta.bonusDeGume();
 
 		if (estado == Estado.EM_PE) {
-			if (ferramenta.getTipo() == TipoItem.SERROTE) serradasEmPe++;
+			if (ferramenta.getTipo() == TipoItem.SERROTE) {
+				serradasEmPe = Math.min(MACHADADAS_PARA_DERRUBAR * SERRADAS_POR_MACHADADA, serradasEmPe + nivel);
+			}
 			else golpes = Math.min(MACHADADAS_PARA_DERRUBAR, golpes + multiplicador);
 			if (golpes * SERRADAS_POR_MACHADADA + serradasEmPe
 					>= MACHADADAS_PARA_DERRUBAR * SERRADAS_POR_MACHADADA) {
@@ -382,7 +385,9 @@ public class ArvoreQuadrada extends Objeto {
 				audios.Audio.tocarArvoreCaindo();
 			}
 		} else if (ferramenta.getTipo() == TipoItem.SERROTE) {
-			if (++golpesTronco % SERRADAS_POR_TRONCO_CORTADO == 0) {
+			int cortesAntes = golpesTronco / SERRADAS_POR_TRONCO_CORTADO;
+			golpesTronco = Math.min(MADEIRAS_POR_TRONCO * SERRADAS_POR_TRONCO_CORTADO, golpesTronco + nivel);
+			if (golpesTronco / SERRADAS_POR_TRONCO_CORTADO > cortesAntes) {
 				extrairMadeiras();
 			}
 

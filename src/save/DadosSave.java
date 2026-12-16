@@ -77,6 +77,7 @@ public final class DadosSave {
         inteiro(chave + ".nivel", item.getNivelFerramenta());
         if (item.getTipo().temDurabilidade()) {
             inteiro(chave + ".durabilidade", item.getDurabilidade());
+            inteiro(chave + ".durabilidadeMaxima", item.getDurabilidadeMaxima());
             inteiro(chave + ".impactosNaPedra", item.getImpactosNaPedra());
             logico(chave + ".afiado", item.estaAfiado());
         }
@@ -87,6 +88,21 @@ public final class DadosSave {
         }
     }
 
+    public static TipoItem tipoItemSalvo(String nome) {
+        return switch (nome) {
+            case "PO_DE_BAMBU", "PO_DE_GRAVETOS", "PO_DE_LENHA", "PO_DE_BARROTE_PEQUENO",
+                    "PO_DE_BARROTE", "PO_DE_BARROTE_GRANDE", "PO_DE_TABUA", "PO_DE_LINHA",
+                    "PO_DE_COLUNA" -> TipoItem.SERRAGEM;
+            case "RESIDUO_TRITURADO", "PO_DE_PICARETA", "PO_DE_MACHADO", "PO_DE_MARRETA", "PO_DE_ENXADA",
+                    "PO_DE_SERROTE", "PO_DE_PEDERNEIRA", "PO_DE_ESPADA", "PO_DE_MACA_DE_GUERRA", "PO_DE_AMOLADOR",
+                    "PO_DE_ESCADA", "PO_DE_BALDE_MADEIRA", "PO_DE_JANGADA", "PO_DE_TOCHA", "PO_DE_PAPEL",
+                    "PO_DE_MOTOR_BARCO", "PO_DE_MOTOR_SERRA", "PO_DE_MOTOR_SERRA_REFORCADO", "PO_DE_MOTOR_SERRA_INDUSTRIAL",
+                    "PO_DE_LAMPIAO", "PO_DE_BALDE_METAL", "PO_DE_ENGRENAGEM_PRINCIPAL", "PO_DE_CORREIA_DE_COMANDO",
+                    "PO_DE_FILTRO_DE_OLEO", "PO_DE_ROUPA_MERGULHO", "PO_DE_SUBMARINO" -> null;
+            default -> TipoItem.valueOf(nome);
+        };
+    }
+
     public ItemStack item(String chave) {
         String nome = texto(chave + ".tipo");
 
@@ -94,24 +110,30 @@ public final class DadosSave {
             return null;
         }
 
-        TipoItem tipo = TipoItem.valueOf(nome);
+        TipoItem tipo = tipoItemSalvo(nome);
+        if (tipo == null) return null;
 
         ItemStack item = new ItemStack(
                 tipo,
                 inteiro(chave + ".quantidade"));
 
         int nivel = inteiro(chave + ".nivel");
-        if (tipo.temDurabilidade() && contem(chave + ".durabilidade"))
-            item.restaurarDurabilidade(inteiro(chave + ".durabilidade"));
-        if (tipo.temDurabilidade() && contem(chave + ".impactosNaPedra"))
-            item.restaurarGume(inteiro(chave + ".impactosNaPedra"), logico(chave + ".afiado"));
-
-        if (tipo.podeEquiparNaLateral()) {
+        if (tipo.podeEquiparNaLateral() || tipo.ehPecaForjada()) {
             item.setNivelFerramenta(nivel);
         } else if (nivel != 1) {
             throw new IllegalArgumentException(
                     "Nível inválido para material: " + chave);
         }
+
+        if (tipo.temDurabilidade() && contem(chave + ".durabilidade")) {
+            int maximoSalvo = contem(chave + ".durabilidadeMaxima")
+                    ? intervalo(chave + ".durabilidadeMaxima", 1, ItemStack.durabilidadePorNivel(6))
+                    : ItemStack.DURABILIDADE_MAXIMA;
+            int valor = intervalo(chave + ".durabilidade", 0, maximoSalvo);
+            item.restaurarDurabilidade(Math.round((float) valor * item.getDurabilidadeMaxima() / maximoSalvo));
+        }
+        if (tipo.temDurabilidade() && contem(chave + ".impactosNaPedra"))
+            item.restaurarGume(inteiro(chave + ".impactosNaPedra"), logico(chave + ".afiado"));
 
         if (item.getMetaEstudo() > 0 && contem(chave + ".xpEstudo"))
             item.restaurarEstudo(inteiro(chave + ".xpEstudo"), logico(chave + ".estudoConcluido"));

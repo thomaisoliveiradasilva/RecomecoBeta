@@ -439,7 +439,7 @@ public final class MenuSerraCircular {
                 Point mouse = ponteiro;
                 int px = mouse == null ? cursor.x + cursor.width - 8 : mouse.x + 8;
                 int py = mouse == null ? cursor.y - 8 : mouse.y + 8;
-                BufferedImage sprite = carregada.getTipo().getSprite();
+                BufferedImage sprite = carregada.getIcone();
                 desenho.drawImage(sprite, px, py, null);
                 NumerosPixel.desenharQuantidade(desenho, carregada.getQuantidade(), px + sprite.getWidth(), py + sprite.getHeight());
             }

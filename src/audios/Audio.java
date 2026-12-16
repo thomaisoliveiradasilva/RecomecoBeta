@@ -24,6 +24,8 @@ public class Audio {
 	private static final EfeitoSonoro COLOCAR_NO_SLOT = new EfeitoSonoro("/audios/efeitos/inventarioDevolver.wav");
 
 	// EFEITO TOCANDO QUANDO O ITEM É LANÇADO PARA O CENÁRIO.
+	private static final EfeitoSonoro TRITURAR = new EfeitoSonoro("/audios/efeitos/triturar.wav");
+	private static final EfeitoSonoro LINGOTE_NA_BIGORNA = new EfeitoSonoro("/audios/efeitos/metalAgudo.wav");
 	private static final EfeitoSonoro JOGAR = new EfeitoSonoro("/audios/efeitos/jogandoItens.wav");
 
 	private static final EfeitoSonoro MARRETA_NO_CHAO = new EfeitoSonoro("/audios/efeitos/batendo-na-areia.wav");
@@ -288,6 +290,7 @@ public class Audio {
 
 		// PAUSA SOMENTE OS SONS DAS ACOES NO CENARIO.
 		JOGAR.definirPausado(pausar);
+		TRITURAR.definirLoopPausado(pausar);
 		PEGAR_BLOCO.definirPausado(pausar);
 		MACHADO_NA_MADEIRA.definirPausado(pausar);
         CORTE_LENHA.definirPausado(pausar);
@@ -381,6 +384,7 @@ public class Audio {
 		CONCLUIR_FABRICACAO.fechar();
 		COLOCAR_NO_SLOT.fechar();
 		JOGAR.fechar();
+		TRITURAR.fechar();
 		PEGAR_BLOCO.fechar();
 		PEGAR_BLOCO_ESTUDO.fechar();
 		MACHADO_NA_MADEIRA.fechar();
@@ -473,6 +477,13 @@ public class Audio {
 	}
 
 	// METODO QUE REPRODUZ O SOM DE JOGAR
+	public static void atualizarSomTriturador(boolean ativo, float volume) {
+		TRITURAR.definirVolume(volume*4.25f);
+		TRITURAR.atualizarLoop(ativo);
+	}
+
+	public static void tocarLingoteNaBigorna() { LINGOTE_NA_BIGORNA.tocar(); }
+
 	public static void tocarDescartar() {
 		JOGAR.tocar();
 	}

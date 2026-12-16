@@ -1,4 +1,5 @@
 /bin/
+/.build/
 *.class
 /JogoDoCursoUdemy2/build-check/
 

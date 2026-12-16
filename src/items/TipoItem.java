@@ -30,15 +30,15 @@ public enum TipoItem {
 	MINERIO_FERRO("MINÉRIO DE FERRO", "Derreta na fornalha para produzir lingotes de ferro.", 999, 16, 64, 16, 16),
 	MINERIO_COBRE("MINÉRIO DE COBRE", "Derreta na fornalha para produzir lingotes de cobre.", 999, 32, 64, 16, 16),
 	MINERIO_BRONZE("MINÉRIO DE BRONZE", "Derreta na fornalha para produzir bronze.", 999, graficos.ArteForja.iconeMineral("minerio-bronze")),
-	PEPITA_OURO("PEPITA DE OURO", "Funda na forja para produzir um lingote de ouro.", 999, graficos.ArteForja.iconeMineral("pepita-ouro")),
-	MINERIO_DIAMANTITA("MINÉRIO DE DIAMANTITA", "Funda na forja para produzir diamantita.", 999, graficos.ArteForja.iconeMineral("minerio-diamantita")),
-	MINERIO_VENENITA("MINÉRIO DE VENENITA", "Funda na forja para produzir venenita.", 999, graficos.ArteForja.iconeMineral("minerio-venenita")),
-	MINERIO_DRAGONICO("MINÉRIO DRAGÔNICO", "Funda na forja para produzir um lingote dragônico.", 999, graficos.ArteForja.iconeMineral("minerio-dragonico")),
+	PEPITA_OURO("PEPITA DE OURO", "Funda na fornalha para produzir um lingote de ouro.", 999, graficos.ArteForja.iconeMineral("pepita-ouro")),
+	MINERIO_DIAMANTITA("MINÉRIO DE DIAMANTITA", "Derreta na fornalha para obter diamantita bruta.", 999, graficos.ArteForja.iconeMineral("minerio-diamantita")),
+	MINERIO_VENENITA("MINÉRIO DE VENENITA", "Derreta na fornalha para obter venenita bruta.", 999, graficos.ArteForja.iconeMineral("minerio-venenita")),
+	MINERIO_DRAGONICO("MINÉRIO DRAGÔNICO", "Derreta na fornalha para obter um lingote dragônico bruto.", 999, graficos.ArteForja.iconeMineral("minerio-dragonico")),
 	RUBI("RUBI", "Gema encontrada no subsolo. Pode ser vendida na loja da Vovó.", 999,
 			tiles.ArteEscavacao.queda(tiles.ArteEscavacao.RUBI, 0)),
 	BARRA_FERRO("LINGOTE DE FERRO", "Produzido na fornalha.", 999, Lingote.FERRO.sprite()),
-	BARRA_FERRO_REFORCADO("LINGOTE DE FERRO REFORÇADO", "Ferro refinado na forja com pó de carvão. É a base para produzir aço.", 999, 320, 284, 20, 20),
-	BARRA_COBRE("LINGOTE DE COBRE", "Produzido na fornalha. Pode ser usado na bigorna.", 999, 352, 284, 20, 20),
+	BARRA_FERRO_REFORCADO("LINGOTE DE FERRO REFORÇADO", "Ferro refinado na forja com pó de carvão. É a base para produzir aço.", 999, Lingote.FERRO_REFORCADO.sprite()),
+	BARRA_COBRE("LINGOTE DE COBRE", "Produzido na fornalha. Pode ser usado na bigorna.", 999, Lingote.COBRE.sprite()),
 
 	// FERRAMENTAS
 	PICARRETA("PICARETA", "Ferramenta de mineração para trabalhar pedras e minérios.", 999, 496, 0),
@@ -51,8 +51,7 @@ public enum TipoItem {
 	ESCADA("ESCADA", "J coloca no cenário ou entrega a escada ao projeto de um alçapão próximo.", 999,
 			construcao.Escada.getIcone()),
 
-	LIVRO_MARCENEIRO_I(1, "I"),
-	LIVRO_MARCENEIRO_II(2, "II"),
+	LIVRO_MARCENEIRO_I(1, "I"), LIVRO_MARCENEIRO_II(2, "II"),
 	LIVRO_MARCENEIRO_III(3, "III"),
 	LIVRO_MARCENEIRO_IV(4, "IV"),
 	LIVRO_MARCENEIRO_V(5, "V"),
@@ -65,30 +64,31 @@ public enum TipoItem {
 	MOTOR_SERRA_REFORCADO("MOTOR REFORÇADO", "A serra circular corta a 1,5× da velocidade padrão.", 99, 240, 48),
 	MOTOR_SERRA_INDUSTRIAL("MOTOR INDUSTRIAL", "A serra circular corta ao dobro da velocidade padrão.", 99, 224, 48),
 	LAMPIAO("LAMPIÃO", "Resiste à chuva. Use J para pendurar na altura do rosto. Pule para colocar mais alto.", 999, 192, 48),
-	PO_DE_PEDRA("PÓ DE PEDRA", "Resultado de triturar pedras.", 999, Imagens.po(0x85848d, 0xc6c4c9)),
-	PO_DE_CARVAO("PÓ DE CARVÃO", "Resultado de triturar carvão.", 999, Imagens.po(0x282531, 0x696373)),
-	SERRAGEM("PÓ DE MADEIRA (SERRAGEM)", "Resultado de triturar um tronco. Usado na receita do filtro de óleo.", 999,
-			Imagens.po(0x9a653b, 0xeac38a)),
-	RESIDUO_TRITURADO("RESÍDUO TRITURADO", "Mistura de partículas produzida pelo triturador.", 999,
-			Imagens.po(0x55496e, 0xa79bb6)),
+	PO_DE_PEDRA("PÓ DE PEDRA", "Resultado de triturar pedras.", 999, Imagens.poDaFolha(64, 48)),
+	PO_DE_CARVAO("GRAFITE", "Obtido ao triturar carvão.", 999, Imagens.poDaFolha(32, 0)),
+	SERRAGEM("SERRAGEM", "Resultado de triturar madeira. Usada na receita do filtro de óleo.", 999,
+			Imagens.poDaFolha(96, 16)),
 	BALDE_DAGUA("BALDE D’ÁGUA", "Água coletada na bomba manual.", 99,
 			new Spritsheet("/res/balde-dagua.png").spritsheet),
 	BALDE_MADEIRA("BALDE DE MADEIRA", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIconeMadeira()),
 	BALDE_METAL("BALDE DE METAL", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIcone()),
-	ACO("LINGOTE DE AÇO", "Fundido com ferro reforçado e pó de carvão.", 99, Lingote.ACO.sprite()),
+	ACO("LINGOTE DE AÇO", "Fundido com ferro reforçado e pó de carvão.", 999, Lingote.ACO.sprite()),
 	BRONZE("LINGOTE DE BRONZE", "Obtido na fornalha a partir de minério de bronze.", 999, Lingote.BRONZE.sprite()),
-	OURO("LINGOTE DE OURO", "Obtido na forja a partir de uma pepita de ouro.", 99, Lingote.OURO.sprite()),
-	ACO_MELHORADO("LINGOTE DE AÇO REFORÇADO", "Aço combinado com pó de cobre e pó de pedra.", 99, Lingote.ACO_REFORCADO.sprite()),
-	ADAMANTITA("LINGOTE DE ADAMANTITA", "Aço reforçado ligado a pó de ferro puro e pó de pedra.", 99, Lingote.ADAMANTITA.sprite()),
-	ACO_MAGICO("LINGOTE DE VENENITA", "Obtido na forja a partir de minério de venenita.", 99, Lingote.VENENITA.sprite()),
-	ACO_MALIGNO("LINGOTE DE DIAMANTITA", "Obtido na forja a partir de minério de diamantita.", 99, Lingote.DIAMANTITA.sprite()),
-	DRAGONITA("LINGOTE DRAGÔNICO", "Obtido na forja a partir de minério dragônico.", 99, Lingote.DRAGONITA.sprite()),
-	ACO_LENDARIO("LINGOTE DE CURA LENDÁRIA", "Lingote dragônico combinado com pó de ferro puro e pó de rubi.", 99, Lingote.CURA_LENDARIA.sprite()),
-	SUPREMO("LINGOTE SUPREMO", "Fusão dos doze lingotes de base e das ligas anteriores.", 99, Lingote.SUPREMO.sprite()),
-	LENDARIO_DOS_DEUSES("LINGOTE LENDÁRIO DOS DEUSES", "Lingote supremo refinado com ouro, lingote dragônico e cura lendária.", 99, Lingote.LENDARIO_DOS_DEUSES.sprite()),
+	OURO("LINGOTE DE OURO", "Obtido na fornalha a partir de uma pepita de ouro.", 999, Lingote.OURO.sprite()),
+	ACO_MELHORADO("LINGOTE DE AÇO REFORÇADO", "Aço combinado com pó de cobre e pó de pedra.", 999, Lingote.ACO_REFORCADO.sprite()),
+	ADAMANTITA("LINGOTE DE ADAMANTITA", "Aço reforçado ligado a pó de ferro e pó de pedra.", 999, Lingote.ADAMANTITA.sprite()),
+	ACO_MAGICO("LINGOTE DE VENENITA", "Venenita bruta aprimorada com pó de ferro.", 999, Lingote.VENENITA.sprite()),
+	ACO_MALIGNO("LINGOTE DE DIAMANTITA", "Diamantita bruta aprimorada com pó de aço reforçado e pó de pedra.", 999, Lingote.DIAMANTITA.sprite()),
+	DRAGONITA("LINGOTE DRAGÔNICO", "Lingote dragônico bruto aprimorado na bigorna da forja rústica.", 999, Lingote.DRAGONITA.sprite()),
+	VENENITA_BRUTA("LINGOTE DE VENENITA BRUTA", "Aprimore na forja rústica com pó de ferro.", 999, graficos.ArteForja.lingoteBruto(Lingote.VENENITA)),
+	DIAMANTITA_BRUTA("LINGOTE DE DIAMANTITA BRUTA", "Aprimore na forja rústica com pó de aço reforçado e pó de pedra.", 999, graficos.ArteForja.lingoteBruto(Lingote.DIAMANTITA)),
+	DRAGONITA_BRUTA("LINGOTE DRAGÔNICO BRUTO", "Aqueça na forja rústica e martele na bigorna para aprimorar.", 999, graficos.ArteForja.lingoteBruto(Lingote.DRAGONITA)),
+	ACO_LENDARIO("LINGOTE DE CURA LENDÁRIA", "Lingote dragônico combinado com pó de ferro e pó de rubi.", 999, Lingote.CURA_LENDARIA.sprite()),
+	SUPREMO("LINGOTE SUPREMO", "Fusão dos doze lingotes de base e das ligas anteriores.", 999, Lingote.SUPREMO.sprite()),
+	LENDARIO_DOS_DEUSES("LINGOTE LENDÁRIO DOS DEUSES", "Lingote supremo refinado com ouro, lingote dragônico e cura lendária.", 999, Lingote.LENDARIO_DOS_DEUSES.sprite()),
 	ESPADA("ESPADA", "Arma forjada. Também corta bambu e quebra caixas.", 1, 464, 0),
 	MACA_DE_GUERRA("MAÇA DE GUERRA", "Arma de impacto que também quebra pedra.", 1, 480, 0),
-	PO_DE_COBRE("PÓ DE COBRE", "Minério de cobre triturado. Usado para produzir aço reforçado.", 999, Imagens.po(0xa3603b, 0xe9a471)),
+	PO_DE_COBRE("PÓ DE MINÉRIO DE COBRE", "Minério de cobre triturado. Usado para produzir aço reforçado.", 999, Imagens.poDaFolha(16, 96)),
 	PO_DE_RUBI("PÓ DE RUBI", "Rubi triturado. Usado na produção das ligas avançadas da forja.", 999, Imagens.po(0x902649, 0xf27798)),
 	ENGRENAGEM_PRINCIPAL("ENGRENAGEM PRINCIPAL", "Instale no primeiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.ENGRENAGEM),
 	CORREIA_DE_COMANDO("CORREIA DE COMANDO", "Instale no segundo encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.CORREIA),
@@ -96,58 +96,55 @@ public enum TipoItem {
 	AMOLADOR("AMOLADOR", "Selecione na hotbar e pressione J para colocar no chão. Interaja com J para amolar uma ferramenta.", 1, graficos.ArteForja.amolador()),
 	ROUPA_MERGULHO("TRAJE ABISSAL", "Selecione na hotbar antes de entrar no mar aberto. Permite mergulhar na zona abissal.", 1, graficos.ArteMergulho.roupa()),
 	SUBMARINO("MINISSUBMARINO", "Selecione na hotbar antes de entrar no mar aberto. Permite alcançar 10 km de profundidade.", 1, graficos.ArteMergulho.submarino()),
-	JANGADA("JANGADA", "Selecione perto da água e pressione J para embarcar. A ou D com J rema, K desembarca.", 1, graficos.ArteJangada.icone()),
+	JANGADA("JANGADA", "Selecione perto da água e pressione J para embarcar. A ou D com J rema, K desembarca.", 1, graficos.ArteJangada.iconeMenu()),
 
 	PO_DE_TERRA("TERRA", 0x6a3a29, 0xba8260),
-	PO_DE_BAMBU("BAMBU", 0x65743a, 0xc3cb76),
-	PO_DE_GRAVETOS("GRAVETOS", 0x79482a, 0xc88854),
-	PO_DE_LENHA("LENHA", 0x67452f, 0xb68360),
-	PO_DE_BARROTE_PEQUENO("BARROTE PEQUENO", 0x8b6347, 0xd7ac77),
-	PO_DE_BARROTE("BARROTE", 0x80583d, 0xd0a277),
-	PO_DE_BARROTE_GRANDE("BARROTE GRANDE", 0x654430, 0xba8959),
-	PO_DE_TABUA("TÁBUA", 0x93703e, 0xefd093),
-	PO_DE_LINHA("LINHA DE MADEIRA", 0x9a714c, 0xe2af80),
-	PO_DE_COLUNA("COLUNA DE MADEIRA", 0x6e4d39, 0xbf906e),
 	PO_DE_FERRO("PÓ DE MINÉRIO DE FERRO", "Obtido ao triturar minério de ferro bruto.", 999, Imagens.po(0x596180, 0xa3afcb)),
-	PO_DE_FERRO_PURO("PÓ DE FERRO PURO", "Obtido ao triturar um lingote de ferro.", 999, Imagens.po(0x828d99, 0xe2e9ee)),
-	PO_DE_FERRO_REFORCADO("FERRO REFORÇADO", 0x738297, 0xf3f8ff),
-	PO_DE_COBRE_PURO("PÓ DE COBRE PURO", "Obtido ao triturar um lingote de cobre.", 999, Imagens.po(0xa35436, 0xffb681)),
-	PO_DE_PICARETA("PICARETA", 0x495878, 0x92b5c3),
-	PO_DE_MACHADO("MACHADO", 0x788477, 0xcbb88e),
-	PO_DE_MARRETA("MARRETA", 0x515866, 0xbdc9bc),
-	PO_DE_ENXADA("ENXADA", 0x4d645a, 0xa3b48d),
-	PO_DE_SERROTE("SERROTE", 0x7b815f, 0xcabd98),
-	PO_DE_PEDERNEIRA("PEDERNEIRA", 0x55484e, 0xb7917d),
-	PO_DE_TOCHA("TOCHA", 0x774330, 0xd78a50),
-	PO_DE_ESCADA("ESCADA", 0x746251, 0xcda47f),
-	PO_DE_PAPEL("PAPEL", 0x9b8e6d, 0xe6d6a6),
-	PO_DE_MOTOR_BARCO("MOTOR DO BARCO", 0x535d65, 0x9eabb6),
-	PO_DE_MOTOR_SERRA("MOTOR DA SERRA", 0x615a68, 0xb4a9bc),
-	PO_DE_MOTOR_SERRA_REFORCADO("MOTOR REFORÇADO", 0x5b6d74, 0xb0c0b1),
-	PO_DE_MOTOR_SERRA_INDUSTRIAL("MOTOR INDUSTRIAL", 0x475962, 0x8dbed0),
-	PO_DE_LAMPIAO("LAMPIÃO", 0x80664a, 0xcfc086),
-	PO_DE_BALDE_MADEIRA("BALDE DE MADEIRA", 0x764b2e, 0xbb875c),
-	PO_DE_BALDE_METAL("BALDE DE METAL", 0x555d6a, 0xa8b1bc),
-	PO_DE_ACO("AÇO", 0x525b72, 0xc4cede),
-	PO_DE_ACO_MELHORADO("AÇO REFORÇADO", 0x485e7c, 0xb2d0e3),
-	PO_DE_ACO_MAGICO("VENENITA", 0x50316e, 0xe3afff),
-	PO_DE_ACO_MALIGNO("DIAMANTITA", 0x14445d, 0x90e3fc),
-	PO_DE_ACO_LENDARIO("CURA LENDÁRIA", 0x27572c, 0xc1ff99),
-	PO_DE_BRONZE("BRONZE", 0x923a21, 0xffaa63),
-	PO_DE_OURO("OURO", 0x8e6411, 0xffea7a),
-	PO_DE_ADAMANTITA("ADAMANTITA", 0x494956, 0xe7ecfd),
-	PO_DE_DRAGONITA("MINÉRIO DRAGÔNICO", 0x87243a, 0xfe8d92),
-	PO_DE_SUPREMO("LINGOTE SUPREMO", 0x5d416e, 0x9cf1e9),
-	PO_DOS_DEUSES("LINGOTE LENDÁRIO DOS DEUSES", 0x826c36, 0xfff1a5),
-	PO_DE_ESPADA("ESPADA", 0x5a7085, 0xb5cfd8),
-	PO_DE_MACA_DE_GUERRA("MAÇA DE GUERRA", 0x536361, 0xa1bfb8),
-	PO_DE_ENGRENAGEM_PRINCIPAL("ENGRENAGEM", 0x705b48, 0xc59974),
-	PO_DE_CORREIA_DE_COMANDO("CORREIA", 0x4d403c, 0x8a7768),
-	PO_DE_FILTRO_DE_OLEO("FILTRO DE ÓLEO", 0x675f48, 0xbcaf6b),
-	PO_DE_AMOLADOR("AMOLADOR", 0x575f6b, 0xa6a59e),
-	PO_DE_ROUPA_MERGULHO("TRAJE ABISSAL", 0x2f5e61, 0x6d9a91),
-	PO_DE_SUBMARINO("MINISSUBMARINO", 0x6e6449, 0xd6b363),
-	PO_DE_JANGADA("JANGADA", 0x735438, 0xd4a16e);
+	PO_DE_FERRO_PURO("PÓ DE FERRO", "Obtido ao triturar um lingote de ferro.", 999, Imagens.poDaFolha(32, 160)),
+	PO_DE_FERRO_REFORCADO("PÓ DE FERRO REFORÇADO", Imagens.poDaFolha(32, 288)),
+	PO_DE_COBRE_PURO("PÓ DE COBRE", "Obtido ao triturar um lingote de cobre.", 999, Imagens.poDaFolha(32, 224)),
+	PO_DE_ACO("PÓ DE AÇO", Imagens.poDaFolha(32, 192)),
+	PO_DE_ACO_MELHORADO("PÓ DE AÇO REFORÇADO", Imagens.poDaFolha(32, 288)),
+	PO_DE_ACO_MAGICO("PÓ DE VENENITA", Imagens.poDaFolha(32, 352)),
+	PO_DE_ACO_MALIGNO("PÓ DE DIAMANTITA", Imagens.poDaFolha(32, 384)),
+	PO_DE_ACO_LENDARIO("PÓ DE CURA LENDÁRIA", Imagens.poDaFolha(32, 448)),
+	PO_DE_BRONZE("PÓ DE BRONZE", Imagens.poDaFolha(32, 224)),
+	PO_DE_OURO("PÓ DE OURO", Imagens.poDaFolha(32, 256)),
+	PO_DE_ADAMANTITA("PÓ DE ADAMANTITA", Imagens.poDaFolha(32, 320)),
+	PO_DE_DRAGONITA("PÓ DRAGÔNICO", Imagens.poDaFolha(32, 416)),
+	PO_DE_SUPREMO("PÓ SUPREMO", Imagens.poDaFolha(96, 448)),
+	PO_DOS_DEUSES("PÓ LENDÁRIO DOS DEUSES", 0x826c36, 0xfff1a5),
+	SAL_GEMA("SAL-GEMA", "Encontrado em pedras no fundo do mar. Triture para obter sal.", 999, Imagens.FOLHA_POS.getSprite(0, 48, 16, 16)),
+	SAL("SAL", "Obtido ao triturar sal-gema.", 999, Imagens.poDaFolha(16, 48)),
+	PO_DE_MINERIO_BRONZE("PÓ DE MINÉRIO DE BRONZE", Imagens.poDaFolha(16, 112)),
+	PO_DE_MINERIO_OURO("PÓ DE MINÉRIO DE OURO", Imagens.poDaFolha(16, 64)),
+	PO_DE_MINERIO_VENENITA("PÓ DE MINÉRIO DE VENENITA", Imagens.poMinerioVenenita()),
+	PO_DE_MINERIO_DIAMANTITA("PÓ DE MINÉRIO DE DIAMANTITA", Imagens.poDaFolha(16, 128)),
+	PO_DE_MINERIO_DRAGONICO("PÓ DE MINÉRIO DRAGÔNICO", Imagens.poDaFolha(16, 80)),
+	PONTA_MACHADO("CABEÇA DE MACHADO"),
+	PONTA_PICARRETA("CABEÇA DE PICARETA"),
+	PONTA_MARRETA("CABEÇA DE MARRETA"),
+	PONTA_ENXADA("LÂMINA DE ENXADA"),
+	PONTA_SERROTE("LÂMINA DE SERROTE"),
+	PONTA_ESPADA("LÂMINA DE ESPADA"),
+	PONTA_MACA_DE_GUERRA("CABEÇA DE MAÇA"),
+	CABO_FORJADO("CABO FORJADO");
+
+	TipoItem(String nomePeca) {
+		this(nomePeca, "Junte uma ponta e um cabo do mesmo metal na mochila.", 1, Lingote.FERRO.sprite());
+	}
+
+	public static TipoItem pontaDe(TipoItem ferramenta) {
+		return valueOf("PONTA_" + ferramenta.name());
+	}
+
+	public TipoItem ferramentaDaPonta() {
+		return name().startsWith("PONTA_") ? valueOf(name().substring("PONTA_".length())) : null;
+	}
+
+	public boolean ehPecaForjada() {
+		return this == CABO_FORJADO || name().startsWith("PONTA_");
+	}
 
 	public int getPrecoCompraLivro() {
 		return getNivelLivroMarceneiro() == 0 ? 0 : 15 + 5 * (getNivelLivroMarceneiro() - 1);
@@ -155,6 +152,8 @@ public enum TipoItem {
 
 	public int getValorVenda() {
 		return switch (this) {
+			case PONTA_MACHADO, PONTA_PICARRETA, PONTA_MARRETA, PONTA_ENXADA, PONTA_SERROTE,
+					PONTA_ESPADA, PONTA_MACA_DE_GUERRA, CABO_FORJADO -> 0;
 			case ACO -> 24;
 			case ACO_MELHORADO -> 34;
 			case ACO_MAGICO -> 52;
@@ -164,6 +163,7 @@ public enum TipoItem {
 			case MINERIO_BRONZE -> 5;
 			case PEPITA_OURO -> 15;
 			case MINERIO_DIAMANTITA, MINERIO_VENENITA, MINERIO_DRAGONICO -> 12;
+			case VENENITA_BRUTA, DIAMANTITA_BRUTA, DRAGONITA_BRUTA -> 18;
 			case OURO -> 30;
 			case ADAMANTITA -> 45;
 			case DRAGONITA -> 76;
@@ -173,7 +173,7 @@ public enum TipoItem {
 			case BALDE_DAGUA -> 0;
 			case BALDE_MADEIRA -> 6;
 			case BALDE_METAL -> 20;
-			case PEDRA, TERRA, MADEIRA_FINA, BAMBU, LENHA, PO_DE_PEDRA, PO_DE_CARVAO, SERRAGEM, RESIDUO_TRITURADO -> 1;
+			case PEDRA, TERRA, MADEIRA_FINA, BAMBU, LENHA, PO_DE_PEDRA, PO_DE_CARVAO, SERRAGEM -> 1;
 			case CARVAO, MADEIRA, BARROTE_PEQUENO -> 2;
 			case BARROTE, TABUA, TOCHA, MINERIO_COBRE -> 3;
 			case BARROTE_GRANDE, LINHA, MINERIO_FERRO, PERGAMINHO -> 4;
@@ -191,17 +191,13 @@ public enum TipoItem {
 			case RUBI -> 18;
 			case PO_DE_COBRE -> 3;
 			case PO_DE_RUBI -> 18;
-			case PO_DE_TERRA, PO_DE_BAMBU, PO_DE_GRAVETOS, PO_DE_LENHA, PO_DE_BARROTE_PEQUENO,
-					PO_DE_BARROTE, PO_DE_BARROTE_GRANDE, PO_DE_TABUA, PO_DE_LINHA, PO_DE_COLUNA,
-					PO_DE_FERRO, PO_DE_FERRO_PURO, PO_DE_FERRO_REFORCADO, PO_DE_COBRE_PURO, PO_DE_PICARETA, PO_DE_MACHADO,
-					PO_DE_MARRETA, PO_DE_ENXADA, PO_DE_SERROTE, PO_DE_PEDERNEIRA, PO_DE_TOCHA,
-					PO_DE_ESCADA, PO_DE_PAPEL, PO_DE_MOTOR_BARCO, PO_DE_MOTOR_SERRA, PO_DE_MOTOR_SERRA_REFORCADO,
-					PO_DE_MOTOR_SERRA_INDUSTRIAL, PO_DE_LAMPIAO, PO_DE_BALDE_MADEIRA, PO_DE_BALDE_METAL, PO_DE_ACO,
+			case PO_DE_TERRA,
+					PO_DE_FERRO, PO_DE_FERRO_PURO, PO_DE_FERRO_REFORCADO, PO_DE_COBRE_PURO,
+					PO_DE_ACO,
 					PO_DE_ACO_MELHORADO, PO_DE_ACO_MAGICO, PO_DE_ACO_MALIGNO, PO_DE_ACO_LENDARIO,
 					PO_DE_BRONZE, PO_DE_OURO, PO_DE_ADAMANTITA, PO_DE_DRAGONITA, PO_DE_SUPREMO, PO_DOS_DEUSES,
-					PO_DE_ESPADA, PO_DE_MACA_DE_GUERRA,
-					PO_DE_ENGRENAGEM_PRINCIPAL, PO_DE_CORREIA_DE_COMANDO, PO_DE_FILTRO_DE_OLEO, PO_DE_AMOLADOR, PO_DE_ROUPA_MERGULHO,
-					PO_DE_SUBMARINO, PO_DE_JANGADA -> 1;
+					SAL_GEMA, SAL, PO_DE_MINERIO_BRONZE, PO_DE_MINERIO_OURO,
+					PO_DE_MINERIO_VENENITA, PO_DE_MINERIO_DIAMANTITA, PO_DE_MINERIO_DRAGONICO -> 1;
 			case PICARRETA, MACHADO, MARRETA, ENXADA, SERROTE, PEDERNEIRA -> 12;
 			case LIVRO_MARCENEIRO_I, LIVRO_MARCENEIRO_II, LIVRO_MARCENEIRO_III,
 					LIVRO_MARCENEIRO_IV, LIVRO_MARCENEIRO_V, LIVRO_MARCENEIRO_VI -> getPrecoCompraLivro() / 2;
@@ -217,6 +213,10 @@ public enum TipoItem {
 
 	TipoItem(String materialMoido, int corBase, int corLuz) {
 		this("PÓ DE " + materialMoido, "Obtido no triturador.", 999, Imagens.po(corBase, corLuz));
+	}
+
+	TipoItem(String materialMoido, BufferedImage sprite) {
+		this("PÓ DE " + materialMoido, "Obtido no triturador.", 999, sprite);
 	}
 
 	TipoItem(int nivel, String romano) {
@@ -239,11 +239,23 @@ public enum TipoItem {
 	}
 
 	private TipoItem(String nome, String descricao, int limitePilha, BufferedImage sprite, int nivelLivroMarceneiro) {
+		this(nome, descricao, limitePilha, sprite,
+				nivelLivroMarceneiro == 0 ? sprite : Imagens.livroColetavel(sprite), nivelLivroMarceneiro);
+	}
+
+	private record SpritesPo(BufferedImage icone, BufferedImage coletavel) {}
+
+	TipoItem(String nome, String descricao, int limitePilha, SpritesPo sprites) {
+		this(nome, descricao, limitePilha, sprites.icone(), sprites.coletavel(), 0);
+	}
+
+	private TipoItem(String nome, String descricao, int limitePilha, BufferedImage sprite,
+			BufferedImage spriteColetavel, int nivelLivroMarceneiro) {
 		this.nome = nome;
 		this.descricao = descricao;
 		this.limitePilha = limitePilha;
 		this.sprite = sprite;
-		this.spriteColetavel = nivelLivroMarceneiro == 0 ? sprite : Imagens.livroColetavel(sprite);
+		this.spriteColetavel = spriteColetavel;
 		this.nivelLivroMarceneiro = nivelLivroMarceneiro;
 	}
 	TipoItem(String nome, String descricao, int limitePilha, int spriteX, int spriteY) {
@@ -270,22 +282,50 @@ public enum TipoItem {
 		private static final Spritsheet FOLHA = new Spritsheet("/res/items/TODOS OS ITENS-.png");
 		private static final BufferedImage ICONE_LIVRO = recortarLivroDaAbaEstudar();
 
-		private static BufferedImage po(int base, int luz) {
+		private static final Spritsheet FOLHA_POS = new Spritsheet("/res/items/todos os pos..png");
+		private static final BufferedImage MODELO_PO = poDaFolha(32, 0);
+		private static final BufferedImage MODELO_PO_COLETAVEL = spritePo(32, 0);
+
+		private static BufferedImage poDaFolha(int x, int y) { return FOLHA_POS.getSprite(x, y, 32, 16); }
+
+		private static BufferedImage spritePo(int x, int y) {
 			var imagem = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
-			var g = imagem.createGraphics();
+			var desenho = imagem.createGraphics();
 			try {
-				g.setColor(new Color(base));
-				g.fillPolygon(new int[] {1, 4, 7, 11, 15, 13, 3}, new int[] {12, 9, 6, 8, 12, 14, 14}, 7);
-				g.setColor(new Color(luz));
-				g.fillRect(6, 8, 3, 1);
-				g.fillRect(10, 10, 2, 1);
-				g.fillRect(4, 11, 2, 1);
-				g.fillRect(2, 5, 1, 1);
-				g.fillRect(12, 6, 1, 1);
+				graficos.SpritePixel.desenhar(desenho, FOLHA_POS.getSprite(x, y, 32, 16), 0, 8, 16, 8, null);
 			} finally {
-				g.dispose();
+				desenho.dispose();
 			}
 			return imagem;
+		}
+
+		private static SpritesPo po(int base, int luz) {
+			return new SpritesPo(colorirPo(MODELO_PO, base, luz), colorirPo(MODELO_PO_COLETAVEL, base, luz));
+		}
+
+		private static BufferedImage poMinerioVenenita() {
+			return colorirPo(MODELO_PO, 0x50316e, 0xe3afff);
+		}
+
+		private static BufferedImage colorirPo(BufferedImage fonte, int base, int luz) {
+			var imagem = new BufferedImage(fonte.getWidth(), fonte.getHeight(), BufferedImage.TYPE_INT_ARGB);
+			for (int y = 0; y < fonte.getHeight(); y++) {
+				for (int x = 0; x < fonte.getWidth(); x++) {
+					int original = fonte.getRGB(x, y);
+					if (original >>> 24 == 0) continue;
+					int cinza = ((original >> 16 & 255) + (original >> 8 & 255) + (original & 255)) / 3;
+					double intensidade = Math.clamp((cinza - 8) / 90.0, 0, 1);
+					int r = canalPo(base >> 16 & 255, luz >> 16 & 255, intensidade);
+					int g = canalPo(base >> 8 & 255, luz >> 8 & 255, intensidade);
+					int b = canalPo(base & 255, luz & 255, intensidade);
+					imagem.setRGB(x, y, (original & 0xff000000) | (r << 16) | (g << 8) | b);
+				}
+			}
+			return imagem;
+		}
+
+		private static int canalPo(int base, int luz, double intensidade) {
+			return (int) Math.round(base * .35 + (luz - base * .35) * intensidade);
 		}
 
 		private static BufferedImage recortarLivroDaAbaEstudar() {
@@ -344,8 +384,7 @@ public enum TipoItem {
 	}
 
 	public boolean temDurabilidade() {
-		return this == MACHADO || this == PICARRETA || this == MARRETA
-				|| this == ESPADA || this == MACA_DE_GUERRA;
+		return podeEquiparNaLateral() && this != PEDERNEIRA;
 	}
 
 	// METODOS ACESSORES
@@ -362,11 +401,14 @@ public enum TipoItem {
 	}
 
 	public BufferedImage getSprite() {
+		if (this == CABO_FORJADO) return graficos.ArteForja.caboForjado(1);
+		if (ehPecaForjada()) return graficos.ArteForja.pontaForjada(ferramentaDaPonta(), 1);
 		return sprite;
 	}
 
 	public BufferedImage getSpriteColetavel() {
-		return spriteColetavel;
+		BufferedImage lingote = graficos.ArteForja.iconeLingoteInventario(this);
+		return lingote != null ? lingote : spriteColetavel;
 	}
 
 }

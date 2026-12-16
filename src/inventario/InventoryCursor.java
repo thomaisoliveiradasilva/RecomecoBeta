@@ -680,6 +680,25 @@ public class InventoryCursor {
 		return catalogo;
 	}
 
+	record Posicao(InventoryArea area, int coluna, int linha) {}
+
+	Posicao posicao() {
+		return switch (area) {
+			case MOCHILA -> new Posicao(area, mochila.getColuna(), mochila.getLinha());
+			case LATERAL -> new Posicao(area, gradeL.getColuna(), gradeL.getLinha());
+			case EQUIPAMENTOS -> new Posicao(area, equipamentos.getColuna(), equipamentos.getLinhas());
+			case HOTBAR -> new Posicao(area, hotbar.getIndice(), 0);
+			default -> new Posicao(area, 0, 0);
+		};
+	}
+
+	void restaurarPosicao(Posicao posicao) {
+		switch (posicao.area()) {
+			case MOCHILA, LATERAL, EQUIPAMENTOS, HOTBAR -> selecionarSlot(posicao.area(), posicao.coluna(), posicao.linha());
+			default -> area = posicao.area();
+		}
+	}
+
 	void focarCatalogo() {
 		area = InventoryArea.CATALOGO;
 	}

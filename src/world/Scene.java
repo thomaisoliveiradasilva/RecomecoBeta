@@ -64,9 +64,10 @@ public abstract class Scene {
 	}
 
 	public java.awt.Point destinoItemNoTriturador(Player jogador, inventario.ItemStack item) {
+		if (!construcao.Triturador.aceitaItem(item.getTipo())) return null;
 		var sprite = item.getSpriteColetavel();
-		int largura = (int) (sprite.getWidth() * Game.WORLD_SCALE);
-		int altura = (int) (sprite.getHeight() * Game.WORLD_SCALE);
+		int largura = graficos.ArteForja.larguraItemNoCenario(item.getTipo(), sprite);
+		int altura = graficos.ArteForja.alturaItemNoCenario(item.getTipo(), sprite);
 		boolean direita = jogador.direcaoAtual == jogador.direita;
 		int x = jogador.getX() + (direita ? (int) (16 * Game.WORLD_SCALE) : -largura) + 8;
 		return destinoEntradaTriturador(new Rectangle(x, 0, largura, altura),
@@ -425,7 +426,9 @@ public abstract class Scene {
 
 	public boolean abrirForjaEmContato(Player jogador, inventario.InventoryMenu menu) {
 		if (!jogador.podeSentarParaEstudar()) return false;
+		if (getHotbarSave().getIndice() != 0 && getHotbarSave().getItemSelecionado() != null) return false;
 		for (var bloco : plataformasTiles) {
+			if (bloco instanceof ForjaRustica forja && forja.recolherLingoteFrio(this, jogador)) return true;
 			if (bloco instanceof ForjaRustica forja && forja.areaDeTrabalho().intersects(jogador.getHitbox())
 					&& menu.abrirForja(forja)) return true;
 		}
@@ -495,6 +498,10 @@ public abstract class Scene {
         Integer melhor = null;
         int distanciaMenor = Integer.MAX_VALUE;
         for (var bloco : plataformasTiles) {
+            if (bloco instanceof ForjaRustica forja) {
+                Integer alturaForja = forja.alturaDeEntrega(tipo, destinoX, larguraItem, pesJogador);
+                if (alturaForja != null) return alturaForja;
+            }
             if (bloco.estaPronta() || bloco.getQuantidadeFaltante(tipo) <= 0) continue;
             Rectangle area = bloco.getHitbox();
             int altura = (int)area.getMaxY() - 1;
@@ -657,8 +664,15 @@ public abstract class Scene {
 				int recebido = material.quantidade() - triturador.getQuantidadeFaltante(material.tipo());
 				if (material.tipo() == items.TipoItem.BARRA_FERRO_REFORCADO)
 					recebido -= triturador.getFerroComumInvestido();
+				if (material.tipo() == items.TipoItem.BARRA_FERRO
+						&& triturador.getFerroComumLegado() + triturador.getFerroReforcadoLegado() > 0)
+					recebido = triturador.getFerroComumLegado();
 				if (recebido > 0) materiais.add(new inventario.ItemStack(material.tipo(), recebido));
 			}
+			if (triturador.getGravetosLegados() > 0)
+				materiais.add(new inventario.ItemStack(items.TipoItem.MADEIRA_FINA, triturador.getGravetosLegados()));
+			if (triturador.getFerroReforcadoLegado() > 0)
+				materiais.add(new inventario.ItemStack(items.TipoItem.BARRA_FERRO_REFORCADO, triturador.getFerroReforcadoLegado()));
 			if (triturador.getFerroComumInvestido() > 0)
 				materiais.add(new inventario.ItemStack(items.TipoItem.BARRA_FERRO, triturador.getFerroComumInvestido()));
 			return materiais;
@@ -1593,6 +1607,12 @@ public abstract class Scene {
 	}
 
 	public String impedimentoDesmontagem(MoverConstrucao objeto, Player jogador) {
+		if (objeto instanceof construcao.Triturador triturador && triturador.temProdutoTriturando())
+			return "Espere o triturador terminar.";
+		if (objeto instanceof ForjaRustica forja && forja.lingoteNaForja())
+			return "Recolha ou termine o lingote antes de desmontar a forja.";
+		if (objeto instanceof ForjaRustica forja && forja.temPecasForjadas())
+			return "Termine as ferramentas pendentes antes de desmontar a forja.";
         if (objeto instanceof construcao.PortaInterior porta) {
             if (porta.ehSaida()) return "A saída pode ser movida, mas não removida.";
             if (porta.getInteriorExistente() != null && porta.getInteriorExistente().temConteudoParaDesmontagem())
@@ -3242,6 +3262,19 @@ public abstract class Scene {
 
 	}
 
+	public void atualizarSomTrituradores(Player jogador) {
+		float volume = 0;
+		boolean ativo = false;
+		Rectangle tela = areaVisivelParaSom();
+		for (var triturador : trituradores) {
+			if (triturador.estaDestruido() || triturador.estaQuebrando() || !triturador.temProdutoTriturando())
+				continue;
+			ativo = true;
+			volume = Math.max(volume, volumeMaquina(jogador, triturador, tela));
+		}
+		audios.Audio.atualizarSomTriturador(ativo, volume * 1.25f);
+	}
+
 	private void atualizarTrituradores() {
 		for (var triturador : trituradores) {
 			if (Game.player != null && Game.player.transportaObjeto(triturador)) continue;
@@ -3264,30 +3297,32 @@ public abstract class Scene {
 				}
 				if (triturador.estaCaindo()) continue;
 			}
-			for (var produto : coletorItens.triturarDescartes(triturador)) soltarProdutoTriturado(triturador, produto);
+			var pronto = triturador.retirarProdutoTriturado();
+			if (pronto != null) soltarProdutoTriturado(triturador, pronto);
+			coletorItens.triturarDescarte(triturador);
 			var objetos = getObjetosConstrucao().iterator();
 			while (objetos.hasNext()) {
 				var objeto = objetos.next();
 				if (objeto.estaDestruido() || objeto.estaQuebrando() || Game.player != null && Game.player.transportaObjeto(objeto)
 						|| !triturador.aceitaObjeto(objeto) || !triturador.naEntrada(objeto.getHitbox())) continue;
-				soltarProdutoTriturado(triturador, triturador.triturar(objeto));
+				triturador.triturar(objeto);
 				objetos.remove();
+				break;
 			}
 		}
 	}
 
 	private void soltarProdutoTriturado(construcao.Triturador triturador, inventario.ItemStack produto) {
+		audios.Audio.tocarDescartar();
 		var item = new items.ItemColetavel(triturador.getX(), triturador.getY(), produto);
-		int direita = triturador.getX() + triturador.getWidth() + 6;
-		boolean saiPelaDireita = direita + item.getWidth() <= getParedeDireitaVeiculos();
-		int x = limitarXConstrucao(saiPelaDireita ? direita : triturador.getX() - item.getWidth() - 6, item.getWidth());
+		var boca = triturador.bocaDeSaida();
+		int x = limitarXConstrucao(triturador.getX() + triturador.getWidth() + 6, item.getWidth());
 		int base = (int) triturador.getHitbox().getMaxY();
-		int bocal = base - triturador.getHeight() / 3;
 		int y = getPlataformasConstrucao().stream()
-				.filter(piso -> x < piso.getX() + piso.getWidth() && x + item.getWidth() > piso.getX() && piso.getY() >= bocal)
+				.filter(piso -> x < piso.getX() + piso.getWidth() && x + item.getWidth() > piso.getX() && piso.getY() >= boca.y)
 				.mapToInt(plataformas.Plataforma::getY).min().orElse(base);
-		int inicio = saiPelaDireita ? direita - 12 : triturador.getX();
-		item.iniciarLancamento(inicio, bocal - item.getHeight(), x, y - item.getHeight(), 18, 8);
+		item.iniciarLancamento(boca.x - item.getWidth() / 2, boca.y - item.getHeight() / 2,
+				x, y - item.getHeight(), 18, 8);
 		coletorItens.adicionar(item);
 	}
 
@@ -3334,7 +3369,7 @@ public abstract class Scene {
 		if (coletorItens.temItemSolto(tipo)) return true;
 		for (var bau : baus) {
 			if (bau.estaDestruido()) continue;
-			for (int i = 0; i < inventario.BauGrid.TOTAL_SLOTS; i++) {
+			for (int i = 0; i < bau.getInventarioBau().capacidade(); i++) {
 				var item = bau.getInventarioBau().getItem(i);
 				if (item != null && item.getTipo() == tipo) return true;
 			}
@@ -3370,6 +3405,10 @@ public abstract class Scene {
 			java.awt.Point origem = jogador.getOrigemFagulha();
 			fagulhas.add(new objetos.Fagulha(origem.x, origem.y, jogador.getDirecaoFagulha()));
 			return true;
+		}
+		if (ferramenta.getTipo() == items.TipoItem.MARRETA) {
+			for (var bloco : plataformasTiles)
+				if (bloco instanceof ForjaRustica forja && forja.martelarBigorna(jogador)) return true;
 		}
 		List<MoverConstrucao> construcoes = construcoesDesmontagem();
 
@@ -3425,34 +3464,33 @@ public abstract class Scene {
 	public boolean abrirBauEmContato(Player jogador, inventario.InventoryMenu menu) {
 
 		if (jogador.estaUsandoFerramenta() || jogador.pegando || jogador.colocando || jogador.pegandoItem
-				|| jogador.segurando || jogador.temTransporteTroncos() || jogador.estaPuxandoCarroca()) {
+				|| jogador.segurando || jogador.temTransporteTroncos() || jogador.estaCarregandoEscada() || jogador.estaPuxandoCarroca()) {
 
 			return false;
 		}
 
 		Rectangle corpo = jogador.getHitbox();
 
-		int alturaPes = corpo.y + corpo.height;
-
-		// Inclui o contato com a tampa quando o jogador está apoiado nela.
-		// Um pixel extra nas laterais permite contato pela borda.
-		Rectangle contatoPes = new Rectangle(corpo.x - 1, alturaPes - 1, corpo.width + 2, 2);
+		// Contato lateral pelo corpo e contato pela tampa quando o jogador está apoiado nela.
+		Rectangle alcance = new Rectangle(corpo);
+		alcance.grow(8, 2);
 
 		construcao.Bau escolhido = null;
 		double menorDistancia = Double.MAX_VALUE;
 
 		for (construcao.Bau bau : baus) {
-			if (!bau.estaPronta() || bau.estaDestruido()) {
+			if (!bau.estaPronta() || bau.estaDestruido() || bau.estaQuebrando()
+					|| bau.estaMarcadoParaDesmontar()) {
 				continue;
 			}
 
 			Rectangle area = bau.getHitbox();
 
-			if (!contatoPes.intersects(area)) {
+			if (!alcance.intersects(area)) {
 				continue;
 			}
 
-			double distancia = Math.abs(contatoPes.getCenterX() - area.getCenterX());
+			double distancia = Math.abs(corpo.getCenterX() - area.getCenterX());
 
 			if (distancia < menorDistancia) {
 				escolhido = bau;
@@ -3829,16 +3867,7 @@ public abstract class Scene {
 		float maiorVolume = 0f;
 		boolean algumaSerraAtiva = false;
 
-		double distanciaVolumeCheio = 100;
-		double distanciaSilencio = 350;
-
-		java.awt.Rectangle tela = new java.awt.Rectangle((int) Math.floor(cameraRenderX),
-				(int) Math.floor(cameraRenderY), (int) Math.ceil(main.Game.CANVASWIDTH / getZoom()) + 1,
-				(int) Math.ceil(main.Game.CANVASHEIGHT / getZoom()) + 1);
-
-		double jogadorX = player.getX() + player.getWidth() / 2.0;
-
-		double jogadorY = player.getY() + player.getHeight() / 2.0;
+		Rectangle tela = areaVisivelParaSom();
 
 		for (construcao.SerraCircular serra : serras) {
 			float desligamento = serra.getFatorSom();
@@ -3849,21 +3878,7 @@ public abstract class Scene {
 
 			algumaSerraAtiva = true;
 
-			java.awt.Rectangle corpo = new java.awt.Rectangle(serra.getX(), serra.getY(), serra.getWidth(),
-					serra.getHeight());
-
-			if (!tela.intersects(corpo)) {
-				continue;
-			}
-
-			double distancia = Math.hypot(jogadorX - corpo.getCenterX(), jogadorY - corpo.getCenterY());
-
-			double proximidade = Math.max(0.0,
-					Math.min(1.0, (distanciaSilencio - distancia) / (distanciaSilencio - distanciaVolumeCheio)));
-
-			proximidade = proximidade * proximidade * (3.0 - 2.0 * proximidade);
-
-			float volume = 0.07f * (float) proximidade * desligamento;
+			float volume = volumeMaquina(player, serra, tela) * desligamento;
 
 			maiorVolume = Math.max(maiorVolume, volume);
 		}
@@ -3873,6 +3888,21 @@ public abstract class Scene {
 		if (!algumaSerraAtiva) {
 			audios.Audio.pararSerraCircular();
 		}
+	}
+
+	private Rectangle areaVisivelParaSom() {
+		return new Rectangle((int) Math.floor(cameraRenderX), (int) Math.floor(cameraRenderY),
+				(int) Math.ceil(Game.CANVASWIDTH / getZoom()) + 1, (int) Math.ceil(Game.CANVASHEIGHT / getZoom()) + 1);
+	}
+
+	private static float volumeMaquina(Player jogador, objetos.Objeto maquina, Rectangle tela) {
+		Rectangle corpo = new Rectangle(maquina.getX(), maquina.getY(), maquina.getWidth(), maquina.getHeight());
+		if (!tela.intersects(corpo)) return 0f;
+		double x = jogador.getX() + jogador.getWidth() / 2.0;
+		double y = jogador.getY() + jogador.getHeight() / 2.0;
+		double distancia = Math.hypot(x - corpo.getCenterX(), y - corpo.getCenterY());
+		double proximidade = Math.clamp((350 - distancia) / (350 - 100), 0.0, 1.0);
+		return 0.07f * (float) (proximidade * proximidade * (3 - 2 * proximidade));
 	}
 
 	public void atualizarSomFornalhas(Player player) {

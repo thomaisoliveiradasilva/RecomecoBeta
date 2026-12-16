@@ -694,6 +694,7 @@ public class Game extends Canvas {
 
 		cenaDepois.atualizarSomSerras(player);
 		cenaDepois.atualizarSomFornalhas(player);
+		cenaDepois.atualizarSomTrituradores(player);
 		atualizarChuva(cenaDepois, true);
 		Audio.atualizarSomPederneira(player.estaUsandoPederneira());
 

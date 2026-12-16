@@ -7,7 +7,8 @@ public class Pedra extends Objeto{
 	public enum Veio {
 		COMUM(448, 432, null),
 		FERRO(480, 464, items.TipoItem.MINERIO_FERRO),
-		COBRE(512, 496, items.TipoItem.MINERIO_COBRE);
+		COBRE(512, 496, items.TipoItem.MINERIO_COBRE),
+		SAL_GEMA(544, 528, items.TipoItem.SAL_GEMA);
 		final int spriteY, animacaoY;
 		final items.TipoItem minerio;
 		Veio(int spriteY, int animacaoY, items.TipoItem minerio) {

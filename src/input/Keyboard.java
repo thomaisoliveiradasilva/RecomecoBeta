@@ -678,6 +678,10 @@ public class Keyboard implements KeyListener, FocusListener {
 					return;
 				jPressionado = true;
 			}
+			if (tecla == KeyEvent.VK_U) {
+				if (uPressionado) return;
+				uPressionado = true;
+			}
 			if (tecla == KeyEvent.VK_K || tecla == KeyEvent.VK_ESCAPE) {
 				voltarEdicaoPressionado = true;
 			}
@@ -891,9 +895,8 @@ public class Keyboard implements KeyListener, FocusListener {
 
 			repeticaoItemParar();
 			pararComandosDoPlayer();
-			inventoryMenu.alternar();
-			if (inventoryMenu.estaAberto())
-				Audio.tocarDirecional();
+			if (inventoryMenu.estaAberto()) inventoryMenu.alternar();
+			else inventoryMenu.alternarMochila();
 
 			return;
 		}
@@ -912,6 +915,12 @@ public class Keyboard implements KeyListener, FocusListener {
 				inventoryMenu.voltarNaSerra();
 
 				// IMPEDE QUE K SEJA PROCESSADO COMO COMANDO DO JOGADOR.
+				return;
+			}
+
+			if (inventoryMenu.estaComBauAberto()
+					&& (tecla == KeyEvent.VK_PAGE_UP || tecla == KeyEvent.VK_PAGE_DOWN)) {
+				if (inventoryMenu.trocarPaginaBau(tecla == KeyEvent.VK_PAGE_UP ? -1 : 1)) audios.Audio.tocarDirecional();
 				return;
 			}
 
@@ -1010,6 +1019,16 @@ public class Keyboard implements KeyListener, FocusListener {
 
 			// IMPORTANTE:
 			// NÃO DEIXA O PLAYER RECEBER AS TECLAS
+			return;
+		}
+
+		if (novoPressionamentoJ && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
+				&& Game.sceneManager.getCurrentScene().abrirBauEmContato(player, inventoryMenu)) {
+			pararColetaContinua();
+			pararDescarteContinuo();
+			repeticaoItemParar();
+			pararComandosDoPlayer();
+			player.iniciarIdleAoEntrar();
 			return;
 		}
 
@@ -1283,15 +1302,6 @@ public class Keyboard implements KeyListener, FocusListener {
 				repeticaoItemParar();
 
 				player.setAction(true);
-				return;
-			}
-
-			if (Game.sceneManager.getCurrentScene().abrirBauEmContato(player, inventoryMenu)) {
-				pararColetaContinua();
-				pararDescarteContinuo();
-				repeticaoItemParar();
-				pararComandosDoPlayer();
-				player.iniciarIdleAoEntrar();
 				return;
 			}
 

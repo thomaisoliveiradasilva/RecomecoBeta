@@ -35,15 +35,20 @@ public final class MenuConstrucao {
 
 
 	private final InventoryMenu inventario;
-	private final ConstructionGrid receitas = new ConstructionGrid();
+	private static final int LINHAS_RECEITAS = 5;
+	private static final int SLOTS_POR_PAGINA = LINHAS_RECEITAS * ConstructionGrid.COLUNAS;
+	private static final int PAGINAS_RECEITAS = 2;
+	private final ConstructionGrid receitas = new ConstructionGrid(PAGINAS_RECEITAS * SLOTS_POR_PAGINA);
 	private final BufferedImage imagem =
 			new Spritsheet("/res/menus/inventario.png").getSprite(560, 0, LARGURA, ALTURA);
 	private final Font fonte = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
 	private final int x = (Game.CANVASWIDTH - LARGURA) / 2;
 	private final int y = (Game.CANVASHEIGHT - ALTURA) / 2;
-	private enum Foco { MOCHILA, HOTBAR, RECEITAS }
+	private enum Foco { MOCHILA, HOTBAR, RECEITAS, PAGINAS }
 	private Foco foco = Foco.MOCHILA;
 	private int receita;
+	private int paginaReceitas;
+	private int setaPagina = 1;
 	private int indiceHotbar;
 	private String aviso = "";
 	private record CometaFabricacao(int receita, Inventory.DestinoFabricacao destino, long inicio) {}
@@ -62,6 +67,7 @@ public final class MenuConstrucao {
 	public synchronized void reiniciar() {
 		foco = Foco.MOCHILA;
 		receita = TOCHA_ARTESANAL;
+		paginaReceitas = 0;
 		indiceHotbar = inventario.getHotbar().getIndice();
 		aviso = "";
 		cometaFabricacao = null;
@@ -70,12 +76,63 @@ public final class MenuConstrucao {
 		soltarBotoesFabricacao();
 	}
 
+	record Posicao(Foco foco, int receita, int pagina, int hotbar, int seta) {}
+
+	Posicao posicao() { return new Posicao(foco, receita, paginaReceitas, indiceHotbar, setaPagina); }
+
+	void restaurarPosicao(Posicao posicao) {
+		foco = posicao.foco();
+		receita = posicao.receita();
+		paginaReceitas = posicao.pagina();
+		indiceHotbar = posicao.hotbar();
+		setaPagina = posicao.seta();
+	}
+
 	private Rectangle slotReceita(int indice) {
 		return new Rectangle(x + 204 + (indice % ConstructionGrid.COLUNAS) * PASSO,
-				y + 40 + (indice / ConstructionGrid.COLUNAS) * PASSO, 26, 26);
+				y + 40 + linhaDaReceita(indice) * PASSO, 26, 26);
+	}
+
+	private static int linhaDaReceita(int indice) {
+		return indice % SLOTS_POR_PAGINA / ConstructionGrid.COLUNAS;
+	}
+
+	private int inicioDaPagina() { return paginaReceitas * SLOTS_POR_PAGINA; }
+
+	synchronized boolean mudarPagina(int direcao) {
+		int destino = paginaReceitas + direcao;
+		if (destino < 0 || destino >= PAGINAS_RECEITAS || inventario.temItemNoCursor()) return false;
+		int inicio = destino * SLOTS_POR_PAGINA;
+		for (int i = inicio; i < inicio + SLOTS_POR_PAGINA; i++) {
+			if (receitas.getIcone(i) == null) continue;
+			paginaReceitas = destino;
+			receita = i;
+			foco = Foco.RECEITAS;
+			soltarBotoesFabricacao();
+			aviso = "";
+			Audio.tocarDirecional();
+			return true;
+		}
+		return false;
+	}
+
+	private Rectangle areaSetaPagina(int direcao) {
+		return new Rectangle(x + (direcao < 0 ? 200 : 322), y + 205, 24, 17);
+	}
+
+	private void acionarSetaPagina() {
+		if (mudarPagina(setaPagina)) {
+			if (paginaReceitas == 0) setaPagina = 1;
+			if (paginaReceitas == PAGINAS_RECEITAS - 1) setaPagina = -1;
+		}
+		foco = Foco.PAGINAS;
 	}
 
 	private void confirmar() {
+		if (foco == Foco.PAGINAS) {
+			acionarSetaPagina();
+			return;
+		}
 		if (foco == Foco.MOCHILA) {
 			aviso = "";
 			inventario.confirmarSlotMochila(mochila().getIndice());
@@ -212,10 +269,8 @@ public final class MenuConstrucao {
 				inventario.devolverItemNaMao();
 				return false;
 			}
-			if (foco == Foco.MOCHILA) return true;
-			foco = Foco.MOCHILA;
-			aviso = "";
-			Audio.tocarColocarNoSlot();
+			Audio.tocarDirecional();
+			return true;
 		}
 		case KeyEvent.VK_J, KeyEvent.VK_ENTER -> {
 			if (foco == Foco.RECEITAS && produtoFabricado(receita) != null) {
@@ -227,14 +282,20 @@ public final class MenuConstrucao {
 		case KeyEvent.VK_W, KeyEvent.VK_UP -> {
 			boolean topo = foco == Foco.MOCHILA && mochila().getLinha() == 0
 					|| foco == Foco.RECEITAS
-					&& encontrarReceitaNaColuna(receita % ConstructionGrid.COLUNAS, receita / ConstructionGrid.COLUNAS - 1, -1) < 0;
-			if (topo && !inventario.temItemNoCursor()) {
+					&& encontrarReceitaNaColuna(receita % ConstructionGrid.COLUNAS, linhaDaReceita(receita) - 1, -1) < 0;
+			if (topo) {
 				soltarBotoesFabricacao();
+				double centro = foco == Foco.RECEITAS ? slotReceita(receita).getCenterX()
+						: slotMochila(mochila().getIndice()).getCenterX();
+				indiceHotbar = hotbarAlinhada(centro);
+				foco = Foco.HOTBAR;
 				Audio.tocarDirecional();
-				return true;
+				return false;
 			}
 			mover(0, -1);
 		}
+		case KeyEvent.VK_PAGE_UP -> mudarPagina(-1);
+		case KeyEvent.VK_PAGE_DOWN -> mudarPagina(1);
 		case KeyEvent.VK_S, KeyEvent.VK_DOWN -> mover(0, 1);
 		case KeyEvent.VK_A, KeyEvent.VK_LEFT -> mover(-1, 0);
 		case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> mover(1, 0);
@@ -245,6 +306,16 @@ public final class MenuConstrucao {
 
 	private void mover(int dx, int dy) {
 		soltarBotoesFabricacao();
+		if (foco == Foco.PAGINAS) {
+			if (dy < 0) foco = Foco.RECEITAS;
+			else if (dy > 0) {
+				indiceHotbar = hotbarAlinhada(areaSetaPagina(setaPagina).getCenterX());
+				foco = Foco.HOTBAR;
+			} else setaPagina = dx;
+			aviso = "";
+			Audio.tocarDirecional();
+			return;
+		}
 		if (foco == Foco.HOTBAR) {
 			if (dx != 0) {
 				indiceHotbar = Math.floorMod(indiceHotbar + dx, Hotbar.TOTAL_SLOTS);
@@ -273,7 +344,8 @@ public final class MenuConstrucao {
 				indiceHotbar = mochila.getColuna();
 				foco = Foco.HOTBAR;
 			} else if (coluna == BackpackGrid.COLUNAS && !inventario.temItemNoCursor()) {
-				receita = Math.max(0, encontrarReceitaNaColuna(0, mochila.getLinha(), -1));
+				int destino = encontrarReceitaNaColuna(0, Math.min(mochila.getLinha(), LINHAS_RECEITAS - 1), -1);
+				if (destino >= 0) receita = destino;
 				foco = Foco.RECEITAS;
 			} else if (coluna >= 0 && coluna < BackpackGrid.COLUNAS && linha >= 0 && linha < BackpackGrid.LINHAS) {
 				mochila.setColuna(coluna);
@@ -288,22 +360,27 @@ public final class MenuConstrucao {
 		int coluna = receita % ConstructionGrid.COLUNAS + dx;
 		if (coluna < 0) {
 			mochila().setColuna(BackpackGrid.COLUNAS - 1);
-			mochila().setLinha(receita / ConstructionGrid.COLUNAS);
+			mochila().setLinha(linhaDaReceita(receita));
 			foco = Foco.MOCHILA;
 		} else if (dy != 0) {
-			int linha = receita / ConstructionGrid.COLUNAS + dy;
+			int linha = linhaDaReceita(receita) + dy;
 			int destino = encontrarReceitaNaColuna(coluna, linha, dy);
 			if (destino >= 0) {
 				receita = destino;
 			} else if (dy > 0) {
-				indiceHotbar = hotbarAlinhadaComReceita(receita);
-				foco = Foco.HOTBAR;
+				if (inventario.temItemNoCursor()) {
+					indiceHotbar = hotbarAlinhadaComReceita(receita);
+					foco = Foco.HOTBAR;
+				} else {
+					setaPagina = paginaReceitas + 1 < PAGINAS_RECEITAS ? 1 : -1;
+					foco = Foco.PAGINAS;
+				}
 			} else {
 				return;
 			}
 		} else {
 			if (coluna >= ConstructionGrid.COLUNAS) return;
-			int destino = receita / ConstructionGrid.COLUNAS * ConstructionGrid.COLUNAS + coluna;
+			int destino = inicioDaPagina() + linhaDaReceita(receita) * ConstructionGrid.COLUNAS + coluna;
 			if (receitas.getIcone(destino) == null) return;
 			receita = destino;
 		}
@@ -312,15 +389,18 @@ public final class MenuConstrucao {
 	}
 
 	private int encontrarReceitaNaColuna(int coluna, int linha, int direcao) {
-		for (; linha >= 0 && linha < ConstructionGrid.LINHAS; linha += direcao) {
-			int destino = linha * ConstructionGrid.COLUNAS + coluna;
+		for (; linha >= 0 && linha < LINHAS_RECEITAS; linha += direcao) {
+			int destino = inicioDaPagina() + linha * ConstructionGrid.COLUNAS + coluna;
 			if (receitas.getIcone(destino) != null) return destino;
 		}
 		return -1;
 	}
 
 	private int hotbarAlinhadaComReceita(int indiceReceita) {
-		double centro = slotReceita(indiceReceita).getCenterX();
+		return hotbarAlinhada(slotReceita(indiceReceita).getCenterX());
+	}
+
+	private int hotbarAlinhada(double centro) {
 		int melhorSlot = 0;
 		double menorDistancia = Double.POSITIVE_INFINITY;
 		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
@@ -338,7 +418,7 @@ public final class MenuConstrucao {
 		int melhorReceita = -1;
 		double menorDistancia = Double.POSITIVE_INFINITY;
 		for (int coluna = 0; coluna < ConstructionGrid.COLUNAS; coluna++) {
-			int destino = encontrarReceitaNaColuna(coluna, ConstructionGrid.LINHAS - 1, -1);
+			int destino = encontrarReceitaNaColuna(coluna, LINHAS_RECEITAS - 1, -1);
 			if (destino < 0) continue;
 			Rectangle slot = slotReceita(destino);
 			if (slot.x >= origem.getMaxX() || slot.getMaxX() <= origem.x) continue;
@@ -353,6 +433,15 @@ public final class MenuConstrucao {
 	}
 
 	public synchronized void clicar(int mouseX, int mouseY) {
+		if (!inventario.temItemNoCursor()) {
+			int direcao = areaSetaPagina(-1).contains(mouseX, mouseY) ? -1
+					: areaSetaPagina(1).contains(mouseX, mouseY) ? 1 : 0;
+			if (direcao != 0) {
+				setaPagina = direcao;
+				acionarSetaPagina();
+				return;
+			}
+		}
 		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
 			if (slotHotbar(i).contains(mouseX, mouseY)) {
 				indiceHotbar = i;
@@ -371,7 +460,7 @@ public final class MenuConstrucao {
 			}
 		}
 		if (inventario.temItemNoCursor()) return;
-		for (int i = 0; i < ConstructionGrid.TOTAL_SLOTS; i++) {
+		for (int i = inicioDaPagina(); i < inicioDaPagina() + SLOTS_POR_PAGINA; i++) {
 			if (receitas.getIcone(i) != null && slotReceita(i).contains(mouseX, mouseY)) {
 				receita = i;
 				foco = Foco.RECEITAS;
@@ -417,7 +506,8 @@ public final class MenuConstrucao {
 		var slot = cometa.destino();
 		Rectangle destino = slot.area() == InventoryArea.HOTBAR ? slotHotbar(slot.indice()) : slotMochila(slot.indice());
 		if (ms >= VOO_COMETA_MS) tocarChegada(cometa);
-		desenharCometa(g, slotReceita(cometa.receita()), destino, ms, null, new Color(0xffb237));
+		if (cometa.receita() / SLOTS_POR_PAGINA == paginaReceitas)
+			desenharCometa(g, slotReceita(cometa.receita()), destino, ms, null, new Color(0xffb237));
 	}
 
 	static void desenharCometa(Graphics g, Rectangle origem, Rectangle destino, long ms, BufferedImage item, Color brilho) {
@@ -549,6 +639,8 @@ public final class MenuConstrucao {
 			case HOTBAR -> descricaoDoItem(inventario.getHotbar().getItem(indiceHotbar),
 					"Cima: receitas ou mochila | J / A: colocar | K / B: voltar");
 
+			case PAGINAS -> new DescricaoSelecao(
+					setaPagina < 0 ? "Página anterior" : "Próxima página", "J ou clique para trocar de página.");
 			case RECEITAS -> {
 				var materiais = new java.util.StringJoiner(", ");
 				for (ItemStack material : receitas.getMateriais(receita))
@@ -615,17 +707,21 @@ public final class MenuConstrucao {
 			renderHotbar(desenho, cometa, tempoCometa);
 			renderMochila(desenho, cometa, tempoCometa);
 
-			for (int i = 0; i < ConstructionGrid.TOTAL_SLOTS; i++) {
+			for (int i = inicioDaPagina(); i < inicioDaPagina() + SLOTS_POR_PAGINA; i++) {
 				BufferedImage icone = receitas.getIcone(i);
 				if (icone == null) continue;
 				Rectangle slot = slotReceita(i);
 				desenho.drawImage(icone, slot.x + 5, slot.y + 5, 16, 16, null);
 			}
+			desenho.setColor(InventoryMenu.TINTA_DETALHES_ITEM);
+			String pagina = (paginaReceitas + 1) + " / " + PAGINAS_RECEITAS;
+			desenho.drawString(pagina, x + 273 - desenho.getFontMetrics().stringWidth(pagina) / 2, y + 218);
 			Rectangle seletor = switch (foco) {
 				case MOCHILA -> slotMochila(mochila().getIndice());
 				case HOTBAR -> slotHotbar(indiceHotbar);
 
 				case RECEITAS -> slotReceita(receita);
+				case PAGINAS -> areaSetaPagina(setaPagina);
 			};
 			if (focado) graficos.SeletorAnimado.desenhar(desenho, seletor, Color.YELLOW);
 			renderDetalhes(desenho);

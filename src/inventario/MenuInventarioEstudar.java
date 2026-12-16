@@ -114,6 +114,25 @@ public final class MenuInventarioEstudar {
 		return true;
 	}
 
+	record PosicaoLeitura(int aba, int abaApontada, int mochila, int hotbar,
+			boolean focoAbas, boolean focoSlot, boolean focoHotbar) {}
+
+	synchronized PosicaoLeitura posicaoLeitura() {
+		return estaNaAbaInventario() ? new PosicaoLeitura(aba, abaApontada, slotMochila, slotHotbar,
+				focoAbas, focoSlotEstudo, focoHotbar) : null;
+	}
+
+	synchronized void retomarLeituraPortatil(Scene cena, PosicaoLeitura posicao) {
+		if (!solicitarLeituraPortatil(cena)) return;
+		aba = posicao.aba();
+		abaApontada = posicao.abaApontada();
+		slotMochila = posicao.mochila();
+		slotHotbar = posicao.hotbar();
+		focoAbas = posicao.focoAbas();
+		focoSlotEstudo = posicao.focoSlot();
+		focoHotbar = posicao.focoHotbar();
+	}
+
 	public synchronized boolean solicitarLeituraPortatil(Scene cena) {
 		if (ativo || cena == null) return false;
 		Hotbar hotbar = inventario().getHotbar();
@@ -407,22 +426,24 @@ public final class MenuInventarioEstudar {
 			if (dx < 0 && abaApontada == 0 && aba != 2) focarMochilaPelaDireita(0);
 			else if (dx != 0) abaApontada = Math.clamp(abaApontada + dx, 0, totalAbasVisiveis() - 1);
 			else if (confirmar) selecionarAba(abaApontada);
-			else if (dy < 0 && estaNaAbaInventario()) sairDaAbaInventario();
-			else if (dy > 0) {
+			else if (dy < 0 && estaNaAbaInventario()) focarHotbarDaLeitura(areaAba(abaApontada).getCenterX());
+			else if (dy > 0 && !estaNaAbaInventario()) {
 				focoAbas = false;
 				focoSlotEstudo = aba != 2;
 			}
 		} else if (tecla == KeyEvent.VK_U) {
 			if (aba == 2) abrirEnigma();
 			else estudar();
-		} else if (aba == 2) {
+		} else if (aba == 2 && !focoHotbar) {
 			if (confirmar) abrirEnigma();
+			else if (dy < 0 && estaNaAbaInventario()) focarHotbarDaLeitura(areaAba(aba).getCenterX());
 			else if (dy < 0) focoAbas = true;
 		} else if (focoSlotEstudo) {
 			if (confirmar) confirmarSlotEstudo();
 			else if (dy < 0) {
 				focoSlotEstudo = false;
-				focarSubmenu();
+				if (estaNaAbaInventario()) focarHotbarDaLeitura(SLOT_ESTUDO.getCenterX());
+				else focarSubmenu();
 			} else if (dx < 0) {
 				int linha = focoHotbar ? BackpackGrid.LINHAS - 1 : slotMochila / BackpackGrid.COLUNAS;
 				focarMochilaPelaDireita(linha);
@@ -457,12 +478,24 @@ public final class MenuInventarioEstudar {
 		}
 		linha += dy;
 		coluna = Math.clamp(coluna + dx, 0, BackpackGrid.COLUNAS - 1);
-		if (linha < 0 && estaNaAbaInventario()) sairDaAbaInventario();
+		if (linha < 0 && estaNaAbaInventario()) focarHotbarDaLeitura(slotMochila(slotMochila).getCenterX());
 		else if (linha < 0) focarSubmenu();
 		else if (linha >= BackpackGrid.LINHAS) {
 			focoHotbar = true;
 			slotHotbar = coluna;
 		} else slotMochila = linha * BackpackGrid.COLUNAS + coluna;
+	}
+
+	private void focarHotbarDaLeitura(double centro) {
+		double menor = Double.POSITIVE_INFINITY;
+		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+			double distancia = Math.abs(slotHotbar(i).getCenterX() - centro);
+			if (distancia >= menor) continue;
+			menor = distancia;
+			slotHotbar = i;
+		}
+		focoAbas = focoSlotEstudo = false;
+		focoHotbar = true;
 	}
 
 	private void focarMochilaPelaDireita(int linha) {

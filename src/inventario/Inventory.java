@@ -223,13 +223,6 @@ public class Inventory {
 
 	record DestinoFabricacao(InventoryArea area, int indice) {}
 
-	synchronized boolean forjarEquipamento(TipoItem tipo, int nivel, ItemStack[] custo) {
-		ItemStack resultado = new ItemStack(tipo, 1);
-		resultado.setNivelFerramenta(nivel);
-		if (!hotbar.podeReceberColeta(resultado) || !consumirMateriais(custo)) return false;
-		return hotbar.receberPilhaColetada(resultado) == 1;
-	}
-
 	synchronized DestinoFabricacao fabricar(TipoItem produto, ItemStack[] custo) {
 		if (!temMateriais(custo)) return null;
 		if (!hotbar.podeAdicionar(produto) && !mochila.podeAdicionar(produto)) {

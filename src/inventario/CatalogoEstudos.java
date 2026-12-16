@@ -23,8 +23,14 @@ final class CatalogoEstudos {
 
 	void atualizarFiltro(Experiencia experiencia, boolean somenteEstudados) {
 
+		TipoItem selecionado = itens.length == 0 ? null : itens[indice];
 		itens = somenteEstudados ? Arrays.stream(ITENS).filter(experiencia::estudoItemConcluido).toArray(TipoItem[]::new) : ITENS;
 		indice = 0;
+		for (int i = 0; i < itens.length; i++) {
+			if (itens[i] != selecionado) continue;
+			indice = i;
+			break;
+		}
 	}
 
 	boolean clicar(int x, int y) {
@@ -130,6 +136,36 @@ final class CatalogoEstudos {
 		if (itens.length == 0) return;
 		TipoItem tipo = itens[indice];
 		InventoryMenu.desenharDescricaoItem(g, tipo, tipo.getDescricao(), x, y, largura);
+		LigaForja liga = LigaForja.paraProduto(tipo);
+		if (liga == null || liga.naFornalhaComum()) return;
+		Graphics receita = g.create(397, 69, 220, 215);
+		try {
+			receita.setColor(InventoryMenu.TINTA_DETALHES_ITEM);
+			receita.setFont(InventoryMenu.FONTE_TITULO);
+			receita.drawString("Forja rústica", 0, 13);
+			receita.drawLine(0, 17, 199, 17);
+			receita.setFont(InventoryMenu.FONTE_DETALHES_ITEM);
+			receita.drawString("1. Jogue na fornalha e espere 2 s.", 0, 33);
+			receita.drawString("1 × " + nomeMaterial(liga.base()), 8, 46);
+			receita.drawString("2. Dê 5 marteladas na bigorna (↓ + U).", 0, 63);
+			if (liga.quantidadeDeAditivos() == 0) return;
+			receita.drawString("3. Jogue os aditivos na ordem abaixo.", 0, 79);
+			int ultimoY = 93;
+			for (int i = 0; i < liga.quantidadeDeAditivos(); i++) {
+				ItemStack aditivo = liga.aditivo(i);
+				ultimoY = Math.max(ultimoY, 93 + i % 6 * 13);
+				receita.drawString(aditivo.getQuantidade() + " × " + nomeMaterial(aditivo.getTipo()),
+						8 + i / 6 * 104, 93 + i % 6 * 13);
+			}
+			receita.drawString("4. Dê mais 5 marteladas (↓ + U).", 0, ultimoY + 17);
+		} finally {
+			receita.dispose();
+		}
+	}
+
+	private static String nomeMaterial(TipoItem tipo) {
+		String nome = tipo.getNome().replaceFirst("^LINGOTE (DE )?", "");
+		return nome.substring(0, 1) + nome.substring(1).toLowerCase(java.util.Locale.ROOT);
 	}
 }
 

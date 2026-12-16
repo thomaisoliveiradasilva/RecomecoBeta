@@ -547,7 +547,8 @@ public class Hotbar {
 			// PRESERVA TODOS OS ÍCONES NO TAMANHO ORIGINAL, INCLUSIVE BARROTES.
 			BufferedImage imagem = pilha.tochaApagada() ? graficos.ArteTocha.ICONE_APAGADO : pilha.getIcone();
 			int imagemX = slotX + (32 - imagem.getWidth()) / 2;
-			int imagemY = y + 2 + (24 - imagem.getHeight()) / 2;
+			boolean lingote = graficos.ArteForja.iconeLingoteInventario(pilha.getTipo()) != null;
+			int imagemY = y + (lingote ? Math.max(0, 26 - imagem.getHeight()) : 2 + (24 - imagem.getHeight()) / 2);
 			g.drawImage(imagem, imagemX, imagemY, null);
 
 			if (pilha.getMetaEstudo() > 0)

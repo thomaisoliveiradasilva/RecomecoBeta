@@ -39,17 +39,28 @@ public final class Fornalha extends MoverConstrucao {
 	}
 
 	private static final TipoItem[] ENTRADAS = { TipoItem.LENHA, TipoItem.CARVAO, TipoItem.MINERIO_FERRO,
-			TipoItem.MINERIO_COBRE, TipoItem.MINERIO_BRONZE };
+			TipoItem.MINERIO_COBRE, TipoItem.MINERIO_BRONZE, TipoItem.PEPITA_OURO,
+			TipoItem.MINERIO_VENENITA, TipoItem.MINERIO_DIAMANTITA, TipoItem.MINERIO_DRAGONICO };
 
-	private static final TipoItem[] PRODUTOS = { TipoItem.BARRA_FERRO, TipoItem.BARRA_COBRE, TipoItem.BRONZE };
+	private static final TipoItem[] PRODUTOS = { TipoItem.BARRA_FERRO, TipoItem.BARRA_COBRE, TipoItem.BRONZE, TipoItem.OURO,
+			TipoItem.VENENITA_BRUTA, TipoItem.DIAMANTITA_BRUTA, TipoItem.DRAGONITA_BRUTA };
 	public static final int TOTAL_ENTRADAS = ENTRADAS.length;
 	public static final int TOTAL_PRODUTOS = PRODUTOS.length;
 	public static final int TOTAL_COMBUSTIVEIS = 2;
+	public static final int SLOTS_COMBUSTIVEL = 3;
+	public static final int SLOTS_MINERIO = 4;
+	public static final int SLOTS_PRODUTO = 4;
+	public static final int SLOTS_ENTRADA = SLOTS_COMBUSTIVEL + SLOTS_MINERIO;
+	private final int[] ordemEntradas = new int[SLOTS_ENTRADA];
+	private final int[] ordemSaidas = new int[SLOTS_PRODUTO];
 	public static TipoItem tipoEntrada(int slot) { return ENTRADAS[slot]; }
 	public static TipoItem tipoProduto(int slot) { return PRODUTOS[slot]; }
 
 	private static final int CAPACIDADE = 999;
-	private static final int MINERIOS_POR_LINGOTE = 3;
+	public static final int MINERIOS_POR_LINGOTE = 3;
+	public static int custoProduto(int slot) {
+		return inventario.LigaForja.paraProduto(tipoProduto(slot)).custoBase();
+	}
 
 	// Aguarda três segundos acesa e executa uma única passagem para cada lingote.
 	private static final int TICKS_AQUECIMENTO = 3 * engine.GameLoop.FREQUENCIA;
@@ -129,6 +140,7 @@ public final class Fornalha extends MoverConstrucao {
 		// Depois de construída, recebe combustível e minérios.
 		boolean recebeuItens = false;
 		for (int i = 0; i < ENTRADAS.length; i++) {
+			if (!temEspacoNaEntrada(i)) continue;
 			int recebidos = coletor.entregarMateriais(getHitbox(), ENTRADAS[i], CAPACIDADE - entradas[i]);
 
 			entradas[i] += recebidos;
@@ -166,6 +178,52 @@ public final class Fornalha extends MoverConstrucao {
 		return entradas[slot];
 	}
 
+	public synchronized int entradaNoSlot(int slot) {
+		atualizarOrdem(ordemEntradas, entradas, 0, SLOTS_COMBUSTIVEL, 0, TOTAL_COMBUSTIVEIS);
+		atualizarOrdem(ordemEntradas, entradas, SLOTS_COMBUSTIVEL, SLOTS_ENTRADA, TOTAL_COMBUSTIVEIS, TOTAL_ENTRADAS);
+		return ordemEntradas[slot] - 1;
+	}
+
+	public synchronized int produtoNoSlot(int slot) {
+		atualizarOrdem(ordemSaidas, saidas, 0, SLOTS_PRODUTO, 0, TOTAL_PRODUTOS);
+		return ordemSaidas[slot] - 1;
+	}
+
+	public synchronized int entradaParaSlot(int slot, TipoItem tipo) {
+		int ocupante = entradaNoSlot(slot);
+		int inicio = slot < SLOTS_COMBUSTIVEL ? 0 : TOTAL_COMBUSTIVEIS;
+		int fim = slot < SLOTS_COMBUSTIVEL ? TOTAL_COMBUSTIVEIS : TOTAL_ENTRADAS;
+		for (int i = inicio; i < fim; i++)
+			if (ENTRADAS[i] == tipo && (ocupante < 0 || ocupante == i)) return i;
+		return -1;
+	}
+
+	public synchronized void posicionarEntrada(int slot, int entrada) {
+		for (int i = 0; i < ordemEntradas.length; i++)
+			if (ordemEntradas[i] == entrada + 1) ordemEntradas[i] = 0;
+		ordemEntradas[slot] = entrada + 1;
+	}
+
+	private static void atualizarOrdem(int[] ordem, int[] estoque, int inicioSlot, int fimSlot,
+			int inicioTipo, int fimTipo) {
+		for (int i = inicioSlot; i < fimSlot; i++) {
+			int tipo = ordem[i] - 1;
+			if (tipo < inicioTipo || tipo >= fimTipo || estoque[tipo] == 0) ordem[i] = 0;
+		}
+		for (int tipo = inicioTipo; tipo < fimTipo; tipo++) {
+			if (estoque[tipo] == 0) continue;
+			int vazio = -1;
+			for (int i = inicioSlot; i < fimSlot; i++) {
+				if (ordem[i] == tipo + 1) {
+					vazio = -1;
+					break;
+				}
+				if (ordem[i] == 0 && vazio == -1) vazio = i;
+			}
+			if (vazio >= 0) ordem[vazio] = tipo + 1;
+		}
+	}
+
 	public static boolean aceitaAbastecimento(TipoItem tipo) {
 		for (TipoItem entrada : ENTRADAS) if (entrada == tipo) return true;
 		return false;
@@ -195,11 +253,23 @@ public final class Fornalha extends MoverConstrucao {
 	private int abastecer(int entrada, boolean naChuva, java.util.function.IntUnaryOperator retirar) {
 		if (entrada < 0 || entrada >= ENTRADAS.length || naChuva || molhada() || !estaPronta()
 				|| estaDestruido() || estaQuebrando() || estaMarcadoParaDesmontar()) return 0;
+		if (!temEspacoNaEntrada(entrada)) return 0;
 		int limite = CAPACIDADE - entradas[entrada];
 		if (limite == 0) return 0;
 		int transferidos = retirar.applyAsInt(limite);
 		entradas[entrada] += transferidos;
 		return transferidos;
+	}
+
+	private boolean temEspacoNaEntrada(int entrada) {
+		return entrada < TOTAL_COMBUSTIVEIS || entradas[entrada] > 0
+				|| contarOcupados(entradas, TOTAL_COMBUSTIVEIS) < SLOTS_MINERIO;
+	}
+
+	private static int contarOcupados(int[] estoque, int inicio) {
+		int ocupados = 0;
+		for (int i = inicio; i < estoque.length; i++) if (estoque[i] > 0) ocupados++;
+		return ocupados;
 	}
 
 	public synchronized int getSaida(int produto) {
@@ -249,8 +319,9 @@ public final class Fornalha extends MoverConstrucao {
 
 	private boolean produtoDisponivel(int produto) {
 	    return produto >= 0 && produto < PRODUTOS.length
-	            && entradas[produto + 2] >= MINERIOS_POR_LINGOTE
-	            && saidas[produto] < CAPACIDADE;
+	            && entradas[produto + TOTAL_COMBUSTIVEIS] >= custoProduto(produto)
+	            && saidas[produto] < CAPACIDADE
+	            && (saidas[produto] > 0 || contarOcupados(saidas, 0) < SLOTS_PRODUTO);
 	}
 
 	private int encontrarProximoProduto() {
@@ -285,7 +356,7 @@ public final class Fornalha extends MoverConstrucao {
 		if (encontrarProximoProduto() == -1) {
 			// Estoque de saída cheio: o menu permite liberar espaço.
 			for (int i = 0; i < PRODUTOS.length; i++)
-				if (entradas[i + TOTAL_COMBUSTIVEIS] >= MINERIOS_POR_LINGOTE && saidas[i] >= CAPACIDADE)
+				if (entradas[i + TOTAL_COMBUSTIVEIS] >= custoProduto(i) && saidas[i] >= CAPACIDADE)
 					return new TipoItem[0];
 			return java.util.Arrays.copyOfRange(ENTRADAS, TOTAL_COMBUSTIVEIS, ENTRADAS.length);
 		}
@@ -375,9 +446,10 @@ public final class Fornalha extends MoverConstrucao {
 
 		usosCombustivelRestantes--;
 
-		// Cada lingote consome três minérios do mesmo tipo.
-		entradas[produtoEmProducao + 2] -= MINERIOS_POR_LINGOTE;
+		produtoNoSlot(0);
+		entradas[produtoEmProducao + TOTAL_COMBUSTIVEIS] -= custoProduto(produtoEmProducao);
 		saidas[produtoEmProducao]++;
+		produtoNoSlot(0);
 		inventario.Experiencia.conceder(4);
         receitasDescobertas[produtoEmProducao] = true;
         efeitos.produzir(PRODUTOS[produtoEmProducao], FRAMES[0]);
@@ -543,6 +615,10 @@ public final class Fornalha extends MoverConstrucao {
 			dados.inteiro(chave + ".saida." + i, saidas[i]);
             dados.logico(chave + ".receitaDescoberta." + i, receitasDescobertas[i]);
 		}
+		for (int i = 0; i < ordemEntradas.length; i++)
+			dados.inteiro(chave + ".posEntrada." + i, ordemEntradas[i]);
+		for (int i = 0; i < ordemSaidas.length; i++)
+			dados.inteiro(chave + ".posSaida." + i, ordemSaidas[i]);
 	}
 
 	@Override
@@ -578,17 +654,25 @@ public final class Fornalha extends MoverConstrucao {
 
 		for (int i = 0; i < entradas.length; i++) {
 			String estoque = chave + ".entrada." + i;
-			entradas[i] = i == ENTRADAS.length - 1 && !dados.contem(estoque) ? 0 : dados.intervalo(estoque, 0, CAPACIDADE);
+			entradas[i] = dados.contem(estoque) ? dados.intervalo(estoque, 0, CAPACIDADE) : 0;
 		}
 
 		for (int i = 0; i < saidas.length; i++) {
 			String estoque = chave + ".saida." + i;
-			saidas[i] = i == PRODUTOS.length - 1 && !dados.contem(estoque) ? 0 : dados.intervalo(estoque, 0, CAPACIDADE);
+			saidas[i] = dados.contem(estoque) ? dados.intervalo(estoque, 0, CAPACIDADE) : 0;
             receitasDescobertas[i] = dados.contem(chave + ".receitaDescoberta." + i)
                     ? dados.logico(chave + ".receitaDescoberta." + i)
                     : saidas[i] > 0 || produtoSelecionado == i;
 		}
 
+		for (int i = 0; i < ordemEntradas.length; i++) {
+			String posicao = chave + ".posEntrada." + i;
+			ordemEntradas[i] = dados.contem(posicao) ? dados.intervalo(posicao, 0, TOTAL_ENTRADAS) : 0;
+		}
+		for (int i = 0; i < ordemSaidas.length; i++) {
+			String posicao = chave + ".posSaida." + i;
+			ordemSaidas[i] = dados.contem(posicao) ? dados.intervalo(posicao, 0, TOTAL_PRODUTOS) : 0;
+		}
 		if (pedrasRecebidas < custoMaterial(MATERIAL, MATERIAL_NECESSARIO) && golpesRecebidos != 0) {
 			throw new IllegalArgumentException("Progresso da fornalha inconsistente.");
 		}

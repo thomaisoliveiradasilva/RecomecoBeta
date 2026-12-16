@@ -12,7 +12,7 @@ public class BauGrid {
 	public static final int LINHAS = 6;
 	public static final int TOTAL_SLOTS = COLUNAS * LINHAS;
 
-	private final ItemStack[] itens = new ItemStack[TOTAL_SLOTS];
+	private ItemStack[] itens = new ItemStack[TOTAL_SLOTS];
 	private final boolean somenteLeitura;
 
 	public BauGrid() {
@@ -25,6 +25,10 @@ public class BauGrid {
 
 	private boolean aceita(TipoItem tipo) {
 		return !somenteLeitura || tipo.getNivelLivroMarceneiro() > 0 || tipo == TipoItem.PERGAMINHO;
+	}
+
+	public int capacidade() {
+		return itens.length;
 	}
 
 	public ItemStack getItem(int indice) {
@@ -104,9 +108,9 @@ public class BauGrid {
 
 	public void salvarDados(save.DadosSave dados, String chave) {
 		// REGISTRA A CAPACIDADE PARA IDENTIFICAR O FORMATO DA GRADE.
-		dados.inteiro(chave + ".slots", TOTAL_SLOTS);
+		dados.inteiro(chave + ".slots", itens.length);
 
-		for (int i = 0; i < TOTAL_SLOTS; i++) {
+		for (int i = 0; i < itens.length; i++) {
 			dados.item(chave + ".slot." + i, itens[i]);
 		}
 	}
@@ -115,21 +119,22 @@ public class BauGrid {
 		// OS SAVES ANTERIORES NÃO REGISTRAVAM A CAPACIDADE.
 		int totalSalvo = dados.contem(chave + ".slots") ? dados.inteiro(chave + ".slots") : 36;
 
-		if (totalSalvo != 30 && totalSalvo != 36) {
+		boolean expandido = !somenteLeitura && (totalSalvo == 60 || totalSalvo == 90);
+		if (totalSalvo != TOTAL_SLOTS && totalSalvo != 36 && !expandido) {
 			throw new IllegalArgumentException("Capacidade de baú inválida: " + totalSalvo);
 		}
 
-		ItemStack[] carregados = new ItemStack[TOTAL_SLOTS];
+		ItemStack[] carregados = new ItemStack[expandido ? totalSalvo : TOTAL_SLOTS];
 
-		// PRESERVA AS TRINTA PRIMEIRAS POSIÇÕES.
-		for (int i = 0; i < TOTAL_SLOTS; i++) {
+		// PRESERVA A POSIÇÃO DE CADA ITEM NAS PÁGINAS SALVAS.
+		for (int i = 0; i < carregados.length; i++) {
 			carregados[i] = dados.item(chave + ".slot." + i);
 			validarItemSalvo(carregados[i]);
 		}
 
 		// REACOMODA OS ITENS DOS SEIS SLOTS ANTIGOS.
 		// ALTERA SOMENTE A CÓPIA TEMPORÁRIA DURANTE A VALIDAÇÃO.
-		for (int i = TOTAL_SLOTS; i < totalSalvo; i++) {
+		for (int i = carregados.length; i < totalSalvo; i++) {
 			ItemStack excedente = dados.item(chave + ".slot." + i);
 
 			if (excedente == null) {
@@ -147,7 +152,7 @@ public class BauGrid {
 		}
 
 		// APLICA SOMENTE SE TODOS OS ITENS COUBEREM.
-		System.arraycopy(carregados, 0, itens, 0, TOTAL_SLOTS);
+		itens = carregados;
 	}
 
 	private void validarItemSalvo(ItemStack item) {

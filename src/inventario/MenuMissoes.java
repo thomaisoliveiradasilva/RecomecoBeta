@@ -86,6 +86,8 @@ final class MenuMissoes {
         selecionar(coluna * 5 + linha);
     }
 
+    double centroDaSelecao() { return slot(selecionada).getCenterX(); }
+
     boolean estaNaPrimeiraLinha() {
         return selecionada % 5 == 0;
     }

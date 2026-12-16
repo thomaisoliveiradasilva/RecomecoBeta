@@ -39,9 +39,12 @@ public class Objeto extends Entity {
 
     protected final void carregarDominio(save.DadosSave dados, String chave) {
         materiaisEstudados.clear();
-        if (dados.contem(chave + ".materiaisEstudados"))
-            for (String tipo : dados.texto(chave + ".materiaisEstudados").split(","))
-                materiaisEstudados.add(TipoItem.valueOf(tipo));
+        if (dados.contem(chave + ".materiaisEstudados")) {
+            for (String nome : dados.texto(chave + ".materiaisEstudados").split(",")) {
+                TipoItem tipo = save.DadosSave.tipoItemSalvo(nome);
+                if (tipo != null) materiaisEstudados.add(tipo);
+            }
+        }
     }
 
     public void iniciarQuedaSolto() {

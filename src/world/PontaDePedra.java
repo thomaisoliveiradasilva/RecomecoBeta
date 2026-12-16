@@ -130,6 +130,7 @@ public class PontaDePedra extends SceneRecursos {
 		var sorteio = java.util.concurrent.ThreadLocalRandom.current();
 		List<Pedra.Veio> veios = new ArrayList<>();
 		for (Pedra.Veio veio : Pedra.Veio.values()) {
+			if (veio == Pedra.Veio.SAL_GEMA) continue;
 			int quantidade = sorteio.nextInt(4, 9);
 			for (int i = 0; i < quantidade; i++) veios.add(veio);
 		}
@@ -149,7 +150,7 @@ public class PontaDePedra extends SceneRecursos {
 			proximo++;
 		}
 		for (int x : new int[] {250, 805, 950}) {
-			var pedra = new Pedra(x, solo.alturaEm(x + 15) - 32, Pedra.Veio.COMUM);
+			var pedra = new Pedra(x, solo.alturaEm(x + 15) - 32, Pedra.Veio.SAL_GEMA);
 			Rectangle area = pedra.getHitbox();
 			if (!player.getHitbox().intersects(area) && !coletorItens.temItemNaArea(area)
 					&& objetos.stream().noneMatch(obj -> obj.getHitbox().intersects(area))) objetos.add(pedra);

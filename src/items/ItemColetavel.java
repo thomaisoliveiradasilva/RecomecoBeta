@@ -4,7 +4,6 @@ import java.awt.Graphics;
 import java.awt.image.BufferedImage;
 
 import entidades.Entity;
-import main.Game;
 
 public class ItemColetavel extends Entity {
 
@@ -37,8 +36,8 @@ public class ItemColetavel extends Entity {
 	}
 
 	private ItemColetavel(int x, int y, inventario.ItemStack conteudo, BufferedImage imagem) {
-		super(x, y, (int) (imagem.getWidth() * Game.WORLD_SCALE),
-				(int) (imagem.getHeight() * Game.WORLD_SCALE), imagem);
+		super(x, y, graficos.ArteForja.larguraItemNoCenario(conteudo.getTipo(), imagem),
+				graficos.ArteForja.alturaItemNoCenario(conteudo.getTipo(), imagem), imagem);
 
 		tipo = conteudo.getTipo();
 		pilha = conteudo.copiar(conteudo.getQuantidade());
@@ -365,12 +364,14 @@ public class ItemColetavel extends Entity {
 	}
 
 	public static ItemColetavel carregarEstado(save.DadosSave d, String c) {
-		inventario.ItemStack conteudo = d.contem(c + ".pilha.tipo") ? d.item(c + ".pilha")
-				: new inventario.ItemStack(TipoItem.valueOf(d.texto(c + ".tipo")), 1);
-
-		if (conteudo == null) {
-			throw new IllegalArgumentException("Item coletável sem conteúdo.");
+		inventario.ItemStack conteudo;
+		if (d.contem(c + ".pilha.tipo")) {
+			conteudo = d.item(c + ".pilha");
+		} else {
+			TipoItem tipoLegado = save.DadosSave.tipoItemSalvo(d.texto(c + ".tipo"));
+			conteudo = tipoLegado == null ? null : new inventario.ItemStack(tipoLegado, 1);
 		}
+		if (conteudo == null) return null;
 
 		ItemColetavel a = new ItemColetavel(0, 0, conteudo);
 		a.x = d.decimal(c + ".x");

@@ -17,6 +17,7 @@ import main.Game;
 import objetos.Barco;
 import objetos.Objeto;
 import objetos.Ponte;
+import objetos.Pedra;
 import plataformas.Plataforma;
 import plataformas.PlataformaAtravessavel;
 import plataformas.PlataformaInclinada;
@@ -118,6 +119,7 @@ public class Pier extends SceneRecursos {
 		
 		plataformas.add(new Plataforma(-MARGEM_CHAO, PISO_PONTE, INICIO_PONTE + MARGEM_CHAO, 16));
 		plataformas.add(fundoDoMar);
+		adicionarDepositosDeSal();
 		// Resolve o tablado por último para o fundo inclinado não retirar o apoio acima dele.
 		plataformas.add(new PlataformaAtravessavel(INICIO_PONTE, PISO_PONTE, FIM_PONTE - INICIO_PONTE));
 		ponte = new Ponte(INICIO_PONTE,252,112, 48,sprite.getSprite(256, 224, 112, 64)); // ADICIONANDO PONTE
@@ -167,6 +169,28 @@ public class Pier extends SceneRecursos {
 	    return sobreMadeira && pesNoTablado;
 	}
 	
+	private void adicionarDepositosDeSal() {
+		for (int x : new int[] {696, 886, 1054}) {
+			var pedra = new Pedra(x, fundoDoMar.alturaEm(x + 15) - 32, Pedra.Veio.SAL_GEMA);
+			if (objetos.stream().noneMatch(objeto -> objeto.getHitbox().intersects(pedra.getHitbox())))
+				objetos.add(pedra);
+		}
+	}
+
+	@Override public void salvarEstadoMundo(save.DadosSave dados, String chave) {
+		super.salvarEstadoMundo(dados, chave);
+		dados.logico(chave + ".depositosSalGema", true);
+	}
+
+	@Override public Runnable prepararEstadoMundo(save.DadosSave dados, String chave, save.ContextoMundo contexto) {
+		Runnable restaurar = super.prepararEstadoMundo(dados, chave, contexto);
+		if (dados.contem(chave + ".depositosSalGema")) return restaurar;
+		return () -> {
+			restaurar.run();
+			adicionarDepositosDeSal();
+		};
+	}
+
 	@Override
 	protected int getLimiteInferiorVisivel() { return PROFUNDIDADE + 55; }
 
