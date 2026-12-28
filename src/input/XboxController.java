@@ -12,11 +12,11 @@ import com.github.strikerx3.jxinput.XInputButtons;
 // CONSTRUTOR
 public final class XboxController {
 
-	private static final int[] ORDER = { 8, 10, 5, 0, 1, 2, 3, 7, 4, 6, 9, 11, 12 };
+	private static final int[] ORDER = { 8, 10, 5, 0, 1, 2, 3, 7, 4, 6, 9, 11, 12, 13 };
 	private final Canvas canvas;
 	private final Keyboard keyboard;
-	private final boolean[] held = new boolean[13];
-	private final int[] bindings = new int[13];
+	private final boolean[] held = new boolean[14];
+	private final int[] bindings = new int[14];
 	private final long[] repeatAt = new long[4];
 	private XInputDevice[] devices;
 	private XInputDevice active;
@@ -64,6 +64,7 @@ public final class XboxController {
 		}
 
 		if (!analogicoDireitoInclinado) {
+            Dicas.controle();
 			if (seletorDoAnalogico) {
 				// Retoma a escolha depois de passar pelo centro.
 				seletorDoAnalogico = keyboard.atualizarSeletorAnalogico(x, y, false);
@@ -112,8 +113,7 @@ public final class XboxController {
 						break;
 					}
 				}
-				if (active == null)
-					return;
+				if (active == null) { Dicas.teclado(); return; }
 			}
 			XInputAxes axes = active.getComponents().getAxes();
 			XInputButtons buttons = active.getComponents().getButtons();
@@ -123,7 +123,7 @@ public final class XboxController {
 					axisPressed(axes.lxRaw, held[3]) || buttons.right, buttons.a, buttons.b, buttons.x, buttons.y,
 					buttons.start, triggerPressed(axes.rtRaw, held[9]), triggerPressed(axes.ltRaw, held[10]),
 					buttons.lShoulder, // LB
-					buttons.rShoulder // RB
+					buttons.rShoulder, buttons.back // RB e Back
 			};
 			applyState(now, System.currentTimeMillis());
 			atualizarAnalogicoDireito(axes);
@@ -167,7 +167,9 @@ public final class XboxController {
 				keyboard.comandoControle(key, false);
 
 		for (int i : ORDER) {
-			if (now[i] && !held[i]) {
+			if (i>=now.length) continue;
+            if (now[i] && !held[i]) {
+                Dicas.controle();
 				int key = switch (i) {
 				case 0 -> KeyEvent.VK_UP;
 				case 1 -> KeyEvent.VK_DOWN;
@@ -179,8 +181,9 @@ public final class XboxController {
 				case 8 -> KeyEvent.VK_BACK_SPACE;
 				case 9 -> KeyEvent.VK_L;
 				case 10 -> KeyEvent.VK_TAB;
-				case 11 -> KeyEvent.VK_Q;
-				case 12 -> KeyEvent.VK_O;
+				case 11 -> keyboard.paginaOuHotbar(false);
+				case 12 -> keyboard.paginaOuHotbar(true);
+                case 13 -> KeyEvent.VK_M;
 				default -> KeyEvent.VK_UNDEFINED;
 				};
 				boolean alreadyHeld = keyStillHeld(key);

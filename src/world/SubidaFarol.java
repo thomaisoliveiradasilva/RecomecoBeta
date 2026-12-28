@@ -14,6 +14,7 @@ import items.TipoItem;
 import plataformas.PlataformaAtravessavel;
 
 final class SubidaFarol extends CenarioDoAbrigo {
+    @Override public boolean usaSomDePassoNaMadeira(){return true;}
     private static final int LARGURA = 356;
     private static final int BASE = 648;
     private static final int TOPO = 142;

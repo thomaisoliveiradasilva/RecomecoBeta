@@ -45,6 +45,10 @@ public class EfeitoSonoro {
 	}
 
 	EfeitoSonoro(String caminho, int duracaoMaximaMs, float velocidade, int limiarInicio, int totalCanais) {
+        this(caminho,duracaoMaximaMs,velocidade,limiarInicio,totalCanais,1f);
+    }
+
+    EfeitoSonoro(String caminho,int duracaoMaximaMs,float velocidade,int limiarInicio,int totalCanais,float ganhoPcm) {
 		canais = new Clip[totalCanais];
 		retomarCanal = new boolean[totalCanais];
 		posicaoPausa = new int[totalCanais];
@@ -62,6 +66,15 @@ public class EfeitoSonoro {
 		try (AudioInputStream entrada = AudioSystem.getAudioInputStream(arquivo)) {
 			AudioFormat formato = entrada.getFormat();
 			byte[] dados = entrada.readAllBytes();
+            if (ganhoPcm!=1f && AudioFormat.Encoding.PCM_SIGNED.equals(formato.getEncoding())
+                    && formato.getSampleSizeInBits()==16 && !formato.isBigEndian()) {
+                for (int p=0;p+1<dados.length;p+=2) {
+                    int amostra=(short)((dados[p]&255) | (dados[p+1]<<8));
+                    int valor=Math.clamp(Math.round(amostra*ganhoPcm),Short.MIN_VALUE,Short.MAX_VALUE);
+                    dados[p]=(byte)valor;
+                    dados[p+1]=(byte)(valor>>8);
+                }
+            }
 			int frameInicial = encontrarInicioAudivel(dados, formato, limiarInicio);
 			// CARREGA SOMENTE O TRECHO ÚTIL: NÃO PRECISA BUSCAR O ATAQUE AO TOCAR.
 			dados = Arrays.copyOfRange(dados, frameInicial * formato.getFrameSize(), dados.length);
@@ -118,14 +131,14 @@ public class EfeitoSonoro {
 	    for (int i = 0; i < canais.length; i++) {
 	        Clip canal = canais[i];
 
-	        if (canal == null) {
+			if (canal == null || ordemInicio[i] == 0) {
 	            continue;
 	        }
 
 	        if (pausar) {
 	            // INCLUI SONS RECEM-INICIADOS QUE O DRIVER AINDA VAI TOCAR.
-	            retomarCanal[i] = ordemInicio[i] > 0
-	                    && canal.getFramePosition() < canal.getFrameLength();
+	            retomarCanal[i] = canal.getFramePosition() < canal.getFrameLength();
+	            if (!retomarCanal[i]) continue;
 
 	            canal.stop();
 	            posicaoPausa[i] = canal.getFramePosition();

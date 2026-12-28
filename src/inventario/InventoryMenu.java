@@ -31,8 +31,10 @@ public class InventoryMenu {
 	private int indiceOrigemPilhaEmEstudo;
 	private int indiceOrigemLivroEstudo;
 	private static final int ESPACAMENTO_CATEGORIA = 33;
-	private static final int TAMANHO_ABA = 32;
-	private static final int[] POSICOES_ABAS = {38, 70, 102, 208, 241, 274, 306};
+	private static final int LARGURA_ABA = 30, ALTURA_ABA = 26;
+	private static final int TOPO_ABA = 7 - graficos.Spritsheet.ORIGEM_INVENTARIO;
+	private final BufferedImage abasOriginais;
+	private static final int[] POSICOES_ABAS = {28, 58, 89, 120, 258, 289, 320};
 	private static final Rectangle FILTRO_CATALOGO = new Rectangle(393, 39, 149, 18);
 	private boolean apenasItensEstudados;
 	private static final int HOTBAR_X = 33, HOTBAR_Y = 223, HOTBAR_PASSO = 31, HOTBAR_ALTURA = 30;
@@ -61,9 +63,9 @@ public class InventoryMenu {
 			new Rectangle(73, 81, 62, 12) };
 
 	// POSIÇÕES INTERNAS DOS SLOTS NO RECORTE DO MENU.
-	private static final int BAU_MOCHILA_X = 46;
-	private static final int BAU_GRADE_X = 227;
-	private static final int BAU_GRADE_Y = 39;
+	private static final int BAU_MOCHILA_X = 37;
+	private static final int BAU_GRADE_X = 218;
+	private static final int BAU_GRADE_Y = 40;
 
 	// AS DUAS GRADES CONTINUAM COM SLOTS DE 26 PIXELS.
 	private static final int BAU_PASSO = 27;
@@ -71,14 +73,14 @@ public class InventoryMenu {
 	private static final int BAU_TOTAL_ATALHOS = 5;
 
 	// Na arte atual, o primeiro atalho (setas) está alinhado à primeira linha das grades.
-	private static final int BAU_ATALHOS_X = 190;
+	private static final int BAU_ATALHOS_X = 180;
 	private static final int BAU_ATALHOS_Y = BAU_GRADE_Y;
 	private static final int BAU_ATALHOS_LARGURA = 29;
 	private static final int BAU_ATALHOS_ALTURA = 26;
 
 	// POSIÇÃO ATUALIZADA DA HOTBAR DENTRO DO MENU.
-	private static final int BAU_HOTBAR_X = 50;
-	private static final int BAU_HOTBAR_Y = 220;
+	private static final int BAU_HOTBAR_X = 35;
+	private static final int BAU_HOTBAR_Y = 221;
 	private static final int BAU_HOTBAR_PASSO = 31;
 	private static final int BAU_HOTBAR_LARGURA = 30;
 	private static final int BAU_HOTBAR_ALTURA = 30;
@@ -95,7 +97,6 @@ public class InventoryMenu {
 	private final BufferedImage iconeTroncoGrande = new graficos.Spritsheet("/res/arvores/arvores_anin.png")
 			.getSprite(32 + 20 * 160 + 66, 96, 43, 16); // POSIÇÃO DO INVENTARIO
 
-	private static final int ELEVACAO_ABA = 3;
 	// MESMA FONTE UTILIZADA NO MENU DA SERRA CIRCULAR.
 	private static final Font FONTE_MENU = new Font(Font.SANS_SERIF, Font.LAYOUT_LEFT_TO_RIGHT, 10);
 	static final Font FONTE_TITULO = FONTE_MENU.deriveFont(Font.BOLD, 12f);
@@ -137,11 +138,23 @@ public class InventoryMenu {
 
 	// CONTRUTOR
 	private final BufferedImage arteExperiencia;
-	private final BufferedImage arteExperienciaHud = new graficos.Spritsheet("/res/menus/hotbar.png")
-			.getSprite(247, 48, 73, 30);
+	private static final graficos.Spritsheet HUD = new graficos.Spritsheet("/res/menus/hotbar.png");
+	private static final BufferedImage arteExperienciaHud = HUD.getSprite(247, 64, 73, 13);
+	private static final BufferedImage arteSaldoHud = HUD.getSprite(208, 93, 128, 22);
+	private static final BufferedImage CORACAO = HUD.getSprite(192, 33, 17, 14);
+	private static final BufferedImage CORACAO_VAZIO = criarCoracaoVazio();
 
-	private final BufferedImage arteSaldoHud = new graficos.Spritsheet("/res/menus/hotbar.png")
-			.getSprite(240, 92, 80, 23);
+	private static BufferedImage criarCoracaoVazio() {
+		var vazio = new BufferedImage(CORACAO.getWidth(), CORACAO.getHeight(), BufferedImage.TYPE_INT_ARGB);
+		var g = vazio.createGraphics();
+		try {
+			g.drawImage(CORACAO, 0, 0, null);
+			g.setComposite(java.awt.AlphaComposite.SrcAtop.derive(0.8f));
+			g.setColor(new Color(0x201928));
+			g.fillRect(0, 0, vazio.getWidth(), vazio.getHeight());
+		} finally { g.dispose(); }
+		return vazio;
+	}
 
 	private MenuMissoes menuMissoes;
 	private MenuLojaVovo menuLojaVovo;
@@ -149,11 +162,6 @@ public class InventoryMenu {
 	private boolean lojaVovoAberta;
 	private boolean missoesAbertas;
 	private boolean focoMissoes;
-	private boolean atalhoConstrucao;
-	private record PosicaoInventario(InventoryCategory aba, InventoryCategory abaDestacada, InventoryCursor.Posicao cursor,
-			MenuConstrucao.Posicao construcao, boolean opcoes, int opcao, boolean missoes,
-			MenuInventarioEstudar.PosicaoLeitura estudo) {}
-	private PosicaoInventario ultimaPosicaoInventario;
 
 	public InventoryMenu() {
 
@@ -162,7 +170,9 @@ public class InventoryMenu {
 		painelConstrucao = new MenuConstrucao(this);
 		menuSerra = new MenuSerraCircular(this);
 		indiceHotbarCenario = inventory.getHotbar().getIndice();
-		BufferedImage imagemMenus = carregarArteMenu();
+		BufferedImage folha = carregarArteMenu();
+		abasOriginais = folha.getSubimage(0, 7, 350, ALTURA_ABA);
+		BufferedImage imagemMenus = graficos.Spritsheet.conteudoInventario(folha);
 
 		menuOpcoes = imagemMenus.getSubimage(3520, 0, LARGURA_MENU, ALTURA_MENU);
 
@@ -272,9 +282,7 @@ public class InventoryMenu {
 		else {
 			if (itemNaMao != null) devolverItemNaMao();
 			if (itemNaMao != null) return;
-			memorizarPosicaoInventario();
 		}
-		atalhoConstrucao = true;
 		selecionarAba(InventoryCategory.CONTRUIR);
 		painelConstrucao.reiniciar();
 		entrarNaAba();
@@ -290,37 +298,10 @@ public class InventoryMenu {
 		boolean abrir = !estaAberto();
 		alternar();
 		if (abrir) {
-			restaurarPosicaoInventario();
-			Audio.tocarDirecional();
-		}
-	}
-
-	private void memorizarPosicaoInventario() {
-		if (atalhoConstrucao || bauAberto != null || estaComSerraAberta() || estaComOficinaAberta()
-				|| lojaVovoAberta || missoesAbertas || estaComAmoladorAberto()) return;
-		ultimaPosicaoInventario = new PosicaoInventario(inventory.getCategoriaAtual(), abaDestacada(),
-				inventory.getCursor().posicao(), painelConstrucaoAberto ? painelConstrucao.posicao() : null,
-				focoOpcoes, opcaoSelecionada, focoMissoes,
-				main.Game.estudoMesa == null ? null : main.Game.estudoMesa.posicaoLeitura());
-	}
-
-	private void restaurarPosicaoInventario() {
-		var posicao = ultimaPosicaoInventario;
-		if (posicao == null || posicao.aba() == InventoryCategory.MOCHILA) {
 			selecionarAba(InventoryCategory.MOCHILA);
 			inventory.getCursor().selecionarSlot(InventoryArea.MOCHILA, 0, 0);
-			return;
+			Audio.tocarDirecional();
 		}
-		selecionarAba(posicao.aba());
-		inventory.getCursor().voltarParaCategorias(posicao.abaDestacada());
-		inventory.getCursor().restaurarPosicao(posicao.cursor());
-		painelConstrucaoAberto = posicao.construcao() != null;
-		if (painelConstrucaoAberto) painelConstrucao.restaurarPosicao(posicao.construcao());
-		focoOpcoes = posicao.opcoes();
-		opcaoSelecionada = posicao.opcao();
-		focoMissoes = posicao.missoes();
-		if (posicao.estudo() != null && main.Game.sceneManager != null && main.Game.estudoMesa != null)
-			main.Game.estudoMesa.retomarLeituraPortatil(main.Game.sceneManager.getCurrentScene(), posicao.estudo());
 	}
 
 	public void receberTeclaPainelConstrucao(int tecla) {
@@ -343,7 +324,22 @@ public class InventoryMenu {
 		return true;
 	}
 
-	public void atualizarFabricacao() {
+	BufferedImage iconeProjeto(Missao livro){ return painelConstrucao.iconeProjeto(livro); }
+
+    void abrirProjetoLido(Missao livro){
+        selecionarAba(InventoryCategory.CONTRUIR);
+        entrarNaAba();
+        painelConstrucao.mostrarProjeto(livro);
+    }
+
+    public void atualizarFabricacao() {
+        atualizarDestaque();
+        Missao lido=painelConstrucao.atualizarAbertura();
+        if (lido!=null && estaComPainelConstrucaoAberto()) {
+            selecionarAba(InventoryCategory.ESTUDOS);
+            entrarNaAba();
+            main.Game.estudoMesa.mostrarLivroAprendido(lido);
+        }
 		long agora = System.nanoTime();
 		menuForja.atualizarEntrega(agora);
 		if (estaComPainelConstrucaoAberto()) painelConstrucao.atualizarFabricacao(agora);
@@ -529,7 +525,6 @@ public class InventoryMenu {
 		painelConstrucaoAberto = focoBotoesEdicao = focoMissoes = focoOpcoes = false;
 		inventory.getCursor().voltarParaCategorias(categoria);
 		inventory.confirmarCategoria();
-		if (categoria != InventoryCategory.CONTRUIR) atalhoConstrucao = false;
 		if (abaCatalogo()) inventory.getCursor().getCatalogo().atualizarFiltro(inventory.getExperiencia(), apenasItensEstudados);
 	}
 
@@ -636,7 +631,7 @@ public class InventoryMenu {
 	}
 
 	private boolean podeSelecionarAba(InventoryCategory categoria) {
-		return itemNaMao == null || categoria == InventoryCategory.ESTUDOS && itemNaMao.getMetaEstudo() > 0;
+		return itemNaMao == null || categoria == InventoryCategory.ESTUDOS && itemNaMao.livroDeLeitura();
 	}
 
 	public boolean clicarItensDaMochila(int mouseX, int mouseY) {
@@ -657,7 +652,14 @@ public class InventoryMenu {
 			return true;
 		}
 
-		localX = mouseX - x - HOTBAR_X;
+        for(int i=0;i<cursor.getLateral().TOTAL_SLOT;i++) {
+            if(!slotLateral(i).contains(mouseX-x,mouseY-y))continue;
+            focoBotoesEdicao=false;
+            cursor.selecionarSlot(InventoryArea.LATERAL,i%5,i/5);
+            confirmarSlot(InventoryArea.LATERAL,i);
+            return true;
+        }
+        localX = mouseX - x - HOTBAR_X;
 		localY = mouseY - y - HOTBAR_Y;
 		if (localX >= 0 && localX < Hotbar.TOTAL_SLOTS * HOTBAR_PASSO && localY >= 0 && localY < HOTBAR_ALTURA) {
 			int indice = localX / HOTBAR_PASSO;
@@ -759,7 +761,7 @@ public class InventoryMenu {
 			texto.setColor(new Color(92, 51, 37));
 			texto.setFont(FONTE_MENU);
 			texto.drawString(titulo, px, py + 10);
-			texto.drawString(ajuda, px, py + 24);
+			TeclasMenu.linha(texto,ajuda, px, py + 24);
 		} finally {
 			texto.dispose();
 		}
@@ -787,7 +789,7 @@ public class InventoryMenu {
 			};
 
 			texto.drawString("OPÇÕES", px, py + 10);
-			texto.drawString(ajuda, px, py + 23);
+			TeclasMenu.linha(texto,ajuda, px, py + 23);
 		} finally {
 			texto.dispose();
 		}
@@ -810,10 +812,12 @@ public class InventoryMenu {
 		return lojaVovoAberta;
 	}
 
-	public boolean abrirLojaVovo() {
+	public boolean abrirLojaVovo() { return abrirLoja(false); }
+    public boolean abrirFerroVelho() { return abrirLoja(true); }
+    private boolean abrirLoja(boolean ferroVelho) {
 		if (estaAberto() || itemNaMao != null) return false;
 		alternar();
-		menuLojaVovo = new MenuLojaVovo(this);
+		menuLojaVovo = new MenuLojaVovo(this,ferroVelho);
 		lojaVovoAberta = true;
 		Audio.tocarConfirmar();
 		return true;
@@ -892,37 +896,47 @@ public class InventoryMenu {
 			desenho.drawImage(arteSaldoHud, xSaldo, ySaldo, null);
 
 			String saldo = Integer.toString(economia.saldo());
-			desenho.setFont(new Font(Font.MONOSPACED, Font.BOLD, 9));
-			int xValor = xSaldo + 58 - desenho.getFontMetrics().stringWidth(saldo);
-			int yValor = ySaldo + 15;
+			// As notas ocupam os 40 pixels da direita.
+			desenho.setFont(new Font(Font.MONOSPACED, Font.BOLD, 12));
+			var fonteSaldo = desenho.getFontMetrics();
+			int xValor = xSaldo + arteSaldoHud.getWidth() - 44 - fonteSaldo.stringWidth(saldo);
+			int yValor = ySaldo + (arteSaldoHud.getHeight() + fonteSaldo.getAscent() - fonteSaldo.getDescent()) / 2;
 			desenho.setColor(Color.BLACK);
 			desenho.drawString(saldo, xValor + 1, yValor + 1);
 			desenho.setColor(Color.WHITE);
 			desenho.drawString(saldo, xValor, yValor);
 
 			desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 11));
-			int bordaDireita = xSaldo + arteSaldoHud.getWidth();
-			int yGanho = ySaldo + arteSaldoHud.getHeight() + 4;
-			int recompensa = economia.recompensaRecente();
-			if (recompensa > 0) {
-				String ganho = "+" + recompensa;
-				int largura = desenho.getFontMetrics().stringWidth(ganho) + 14;
-				int xGanho = bordaDireita - largura;
-				desenho.setColor(new Color(45, 26, 19, 215));
-				desenho.fillRoundRect(xGanho, yGanho, largura, 19, 5, 5);
-				desenho.setColor(MenuMissoes.OURO);
-				desenho.drawString(ganho, xGanho + 7, yGanho + 14);
-			}
+			renderAvisoMissao(desenho);
+        } finally { desenho.dispose(); }
+    }
 
-			if (economia.temRecompensaPendente()) {
-				int largura = 148;
+    public void renderAvisoMissao(Graphics g) {
+        Graphics desenho=g.create();
+        try {
+            int bordaDireita = main.Game.CANVASWIDTH - world.CicloDiaNoite.MARGEM_RELOGIO;
+			boolean abrirMenu = avisoPresente || proximaFerramenta()!=null;
+            if (inventory.jornada().falando()) return;
+            boolean pronta=inventory.jornada().pronta(main.Game.player);
+            boolean mapa=main.Game.sceneManager!=null && (main.Game.sceneManager.getCurrentScene() instanceof world.WorldMap
+                    || main.Game.sceneManager.getCurrentScene() instanceof world.NavegacaoBarco);
+            var jornada=inventory.jornada();
+            boolean extra=jornada.agenda() || jornada.fogoAtivo() || jornada.servico()!=null;
+            if (abrirMenu || pronta || extra || mapa && jornada.temPedido()) {
+                String titulo = abrirMenu ? "Ver inventário - Pressione Backspace" : inventory.jornada().premioPendente()
+                        ? "Pegue o prêmio [M]" : pronta ? "Volte ao lenhador [M]" : (jornada.atual()==null?"":jornada.atual().titulo)+" [M]";
+                if(!abrirMenu && !pronta && extra){
+                    titulo=jornada.agenda()?"Ferreiro · Domingo 10h [M]":jornada.fogoAtivo()?
+                        (jornada.lareira()==1?"Lareira do lenhador [M]":"Lareira da vovó [M]"):"Serviço pago [M]";
+                }
+                titulo=input.Dicas.texto(titulo);
+                desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
+                int largura = desenho.getFontMetrics().stringWidth(titulo)+44;
 				int altura = 26;
 				int xAviso = bordaDireita - largura;
 				int yAviso = main.Game.CANVASHEIGHT - altura - world.CicloDiaNoite.MARGEM_RELOGIO;
 				Hotbar.desenharFundoPainel(desenho, xAviso, yAviso, largura, altura);
 				desenho.setColor(MenuMissoes.TINTA);
-				desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 13));
-				String titulo = "Missão cumprida";
 				var medidas = desenho.getFontMetrics();
 				int espacoComIcone = 20;
 				int xIcone = xAviso + (largura - espacoComIcone - medidas.stringWidth(titulo)) / 2;
@@ -943,11 +957,11 @@ public class InventoryMenu {
 		if (estaAberto() || itemNaMao != null) return;
 		alternar();
 		missoesAbertas = true;
-		Audio.tocarConfirmar();
+        menuMissoes.abrir();
+        Audio.tocarConfirmar();
 	}
 
 	private void sairDasMissoes() {
-		menuMissoes.cancelarResgate();
 		if (missoesAbertas) {
 			alternar();
 		} else {
@@ -960,7 +974,7 @@ public class InventoryMenu {
 	public void receberTeclaMissoes(int tecla) {
 		switch (tecla) {
 			case java.awt.event.KeyEvent.VK_W, java.awt.event.KeyEvent.VK_UP -> {
-				if (focoMissoes && menuMissoes.estaNaPrimeiraLinha() && !menuMissoes.estaConfirmandoResgate())
+				if (focoMissoes && menuMissoes.estaNaPrimeiraLinha())
 				{
 					alinharHotbar(menuMissoes.centroDaSelecao());
 					focoMissoes = false;
@@ -968,8 +982,7 @@ public class InventoryMenu {
 			}
 			case java.awt.event.KeyEvent.VK_K, java.awt.event.KeyEvent.VK_ESCAPE,
 					java.awt.event.KeyEvent.VK_BACK_SPACE -> {
-				if (menuMissoes.estaConfirmandoResgate()) menuMissoes.cancelarResgate();
-				else sairDasMissoes();
+				sairDasMissoes();
 			}
 			default -> menuMissoes.receberTecla(tecla);
 		}
@@ -979,14 +992,12 @@ public class InventoryMenu {
 		if (!missoesAbertas && (!estaAberto() || inventory.getCategoriaAtual() != InventoryCategory.MISSOES
 				|| bauAberto != null || estaComSerraAberta() || estaComOficinaAberta()
 				|| estaComPainelConstrucaoAberto())) return false;
-		if (!missoesAbertas && !menuMissoes.estaConfirmandoResgate() && clicarAbas(mouseX, mouseY)) return true;
+		if (!missoesAbertas && clicarAbas(mouseX, mouseY)) return true;
 		if (menuMissoes.clicar(mouseX, mouseY) && !missoesAbertas) focoMissoes = true;
 		return estaComMissoesAbertas();
 	}
 
 	public synchronized void alternar() {
-		if (inventory.estaAberto()) memorizarPosicaoInventario();
-		atalhoConstrucao = false;
 		missoesAbertas = focoMissoes = false;
 		lojaVovoAberta = false;
 		entradaMenu.reiniciar();
@@ -1586,8 +1597,8 @@ public class InventoryMenu {
 			desenho.setFont(FONTE_MENU);
 			if (bauAtual instanceof construcao.ArmarioLivros) {
 				desenho.setColor(new Color(0xd1a16a));
-				desenho.fillRect(x + 224, y + 11, 23, 26);
-				desenho.drawImage(construcao.ArmarioLivros.getIcone(), x + 228, y + 17, null);
+				desenho.fillRect(x + 214, y + 11, 23, 26);
+				desenho.drawImage(construcao.ArmarioLivros.getIcone(), x + 218, y + 17, null);
 				desenho.setColor(new Color(0xffe5b6));
 				desenho.drawString("Armário de livros", x + 258, y + 27);
 			}
@@ -1597,14 +1608,14 @@ public class InventoryMenu {
 			// MOCHILA À ESQUERDA.
 			for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
 
-				desenharPilhaNoBau(desenho, mochila.getItem(i), getSlotGradeBau(false, i));
+				desenharPilhaNoSlot(desenho, mochila.getItem(i), getSlotGradeBau(false, i));
 			}
 
 			// BAÚ NO CENTRO.
 			BauGrid grade = bauAtual.getInventarioBau();
 
 			for (int i = 0; i < BauGrid.TOTAL_SLOTS; i++) {
-				desenharPilhaNoBau(desenho, grade.getItem(indiceNaPaginaBau(i)), getSlotGradeBau(true, i));
+				desenharPilhaNoSlot(desenho, grade.getItem(indiceNaPaginaBau(i)), getSlotGradeBau(true, i));
 			}
 
 			// HOTBAR ABAIXO DAS DUAS GRADES.
@@ -1612,13 +1623,13 @@ public class InventoryMenu {
 				// O ITEM E O SELETOR UTILIZAM EXATAMENTE A MESMA ÁREA.
 				Rectangle area = getSlotHotbarBau(i);
 
-				desenharPilhaNoBau(desenho, inventory.getHotbar().getItem(i), area);
+				desenharPilhaNoSlot(desenho, inventory.getHotbar().getItem(i), area);
 			}
 
 			String[] nomes = { "Guardar tipos existentes", "Organizar por tipo", "Retirar metade", "Retirar tudo",
 					"Reservado" };
 
-			String instrucao = focoBau == 1 ? nomes[atalhoBau] : "J: transferir pilha";
+			String instrucao = input.Dicas.texto(focoBau == 1 ? nomes[atalhoBau] : "J: transferir pilha");
 			if (focoBau != 1 && bauAtual instanceof construcao.ArmarioLivros)
 				instrucao += "   |   Livros e pergaminhos";
 
@@ -1632,14 +1643,14 @@ public class InventoryMenu {
 			};
 			int paginas = grade.capacidade() / BauGrid.TOTAL_SLOTS;
 			if (paginas > 1) {
-				String textoPagina = (paginaBau + 1) + "/" + paginas + "  PgUp / PgDn";
+				String textoPagina = (paginaBau + 1) + "/" + paginas + (input.Dicas.xbox()?"  LB / RB":"  PgUp / PgDn");
 				int larguraTexto = desenho.getFontMetrics().stringWidth(textoPagina);
 				desenho.setColor(new Color(0xffe5b6));
 				desenho.drawString(textoPagina, x + BAU_GRADE_X + BauGrid.COLUNAS * BAU_PASSO - larguraTexto - 3, y + 34);
 				desenho.setColor(new Color(92, 51, 37));
 			}
-			if (destacado == null) desenho.drawString(instrucao, x + 12, y + 314);
-			else desenharDescricaoItem(desenho, destacado.getNome(), destacado.getTipo().getDescricao(), x + 12, y + 292, 344);
+			if (destacado == null) TeclasMenu.linha(desenho,instrucao, x + 12, y + 314);
+			else desenharDescricaoItem(desenho, destacado.getNome(), descricaoConhecida(destacado.getTipo()), x + 12, y + 292, 344);
 
 			Rectangle cursor = getCursorBau();
 
@@ -1651,7 +1662,7 @@ public class InventoryMenu {
 	}
 
 	// DESENHA ÍCONE E QUANTIDADE DENTRO DOS LIMITES DO SLOT.
-	private void desenharPilhaNoBau(Graphics g, ItemStack pilha, Rectangle area) {
+	void desenharPilhaNoSlot(Graphics g, ItemStack pilha, Rectangle area) {
 
 		if (pilha == null) {
 			return;
@@ -1662,8 +1673,9 @@ public class InventoryMenu {
 
 		// Deixa uma margem dentro da grade e reserva a parte de baixo para a quantidade.
 		boolean po = material && graficos.ArteForja.iconeLingoteInventario(pilha.getTipo()) == null;
-		int larguraMaxima = po ? area.width : Math.min(area.width - 4, material || pilha.getMetaEstudo() > 0 ? 24 : 16);
-		int alturaMaxima = Math.min(area.height - 4, material || pilha.getMetaEstudo() > 0 ? 23 : 16);
+		int larguraMaxima = po ? area.width - 2 : Math.min(area.width - 4, material || pilha.getMetaEstudo() > 0 ? 24 : 16);
+		int alturaDisponivel = area.height - graficos.NumerosPixel.ALTURA - 3;
+		int alturaMaxima = Math.min(alturaDisponivel, material || pilha.getMetaEstudo() > 0 ? 23 : 16);
 		double escala = Math.min(1.0, Math.min((double) larguraMaxima / imagem.getWidth(),
 				(double) alturaMaxima / imagem.getHeight()));
 
@@ -1671,7 +1683,7 @@ public class InventoryMenu {
 		int altura = Math.max(1, (int) Math.round(imagem.getHeight() * escala));
 
 		int iconeX = area.x + (area.width - largura) / 2;
-		int iconeY = area.y + 1 + (alturaMaxima - altura) / 2;
+		int iconeY = area.y + 1 + (alturaDisponivel - altura) / 2;
 
 		graficos.SpritePixel.desenhar(g, imagem, iconeX, iconeY, largura, altura, null);
 		if (pilha.getMetaEstudo() > 0) {
@@ -1686,7 +1698,7 @@ public class InventoryMenu {
 	}
 
 	private Rectangle getRetanguloAba(int indice) {
-		return new Rectangle(x + POSICOES_ABAS[indice], y + 1, TAMANHO_ABA, 27);
+		return new Rectangle(x + POSICOES_ABAS[indice], y + TOPO_ABA, LARGURA_ABA, ALTURA_ABA);
 	}
 	// RETORNA O SLOT SELECIONADO NA ÁREA ATUAL.
 	private int getIndiceDeArea(InventoryArea area) {
@@ -1894,7 +1906,6 @@ public class InventoryMenu {
 		}
 
 		ItemStack destino = lerItem(area, indice);
-		if (area == InventoryArea.MOCHILA && destino != null && montarPecasForjadas(destino, indice)) return;
 		// SÓ JUNTA AS PILHAS SE AINDA HOUVER ESPAÇO NO DESTINO.
 		if (area != InventoryArea.AMOLADOR && destino != null && destino.mesmoEquipamento(itemNaMao)
 				&& destino.getQuantidade() < destino.getTipo().getLimitePilha()) {
@@ -1925,24 +1936,6 @@ public class InventoryMenu {
 
 	ItemStack itemNoCursor() {
 		return itemNaMao;
-	}
-
-	private boolean montarPecasForjadas(ItemStack destino, int indice) {
-		ItemStack ponta = itemNaMao.getTipo() == items.TipoItem.CABO_FORJADO ? destino : itemNaMao;
-		ItemStack cabo = ponta == destino ? itemNaMao : destino;
-		items.TipoItem ferramenta = ponta.getTipo().ferramentaDaPonta();
-		if (ferramenta == null || cabo.getTipo() != items.TipoItem.CABO_FORJADO) return false;
-		if (ponta.getNivelFerramenta() != cabo.getNivelFerramenta()) {
-			mostrarMensagemSave("Use uma ponta e um cabo do mesmo metal.");
-			return true;
-		}
-		ItemStack montada = new ItemStack(ferramenta, 1);
-		montada.setNivelFerramenta(ponta.getNivelFerramenta());
-		escreverItem(InventoryArea.MOCHILA, indice, montada);
-		itemNaMao = null;
-		areaOrigem = null;
-		Audio.tocarConfirmar();
-		return true;
 	}
 
 	synchronized int abastecerFornalhaComCursor(construcao.Fornalha fornalha, int entrada, boolean naChuva) {
@@ -1990,8 +1983,9 @@ public class InventoryMenu {
 		return switch (area) {
 			case HOTBAR -> inventory.getHotbar().aceita(indice, item);
 			case LATERAL -> inventory.getCursor().getLateral().aceita(item);
-			case MOCHILA, ESTUDO_ITEM -> true;
-			case ESTUDO -> item == null || item.getMetaEstudo() > 0;
+			case MOCHILA -> true;
+            case ESTUDO_ITEM -> item==null || item.projeto()==null;
+			case ESTUDO -> item == null || item.livroDeLeitura();
 			case AMOLADOR -> objetos.Amolador.aceita(item);
 			default -> false;
 		};
@@ -2340,6 +2334,7 @@ public class InventoryMenu {
 			renderMochila(g);
 			renderHotbar(g);
 			renderItensLateral(g);
+            desenharDestaque(g);
 		}
 		// O ICON EM MOVIMENTO FICA SOBRE OS ITENS NO MENU.
 		desenharItemEmMovimento(g);
@@ -2361,13 +2356,6 @@ public class InventoryMenu {
 		} finally {
 			texto.dispose();
 		}
-		Rectangle aba = getRetanguloAba(abaDestacada().ordinal());
-		if (abaDestacada() == inventory.getCategoriaAtual()) {
-			aba.y -= ELEVACAO_ABA;
-			aba.height += ELEVACAO_ABA;
-		}
-		graficos.SeletorAnimado.desenhar(g, aba);
-
 	}
 
 	private void renderCatalogo(Graphics g) {
@@ -2382,7 +2370,7 @@ public class InventoryMenu {
 			pagina.drawString(apenasItensEstudados ? "Itens estudados" : "Todos os itens", 398, 32);
 			pagina.setFont(FONTE_MENU);
 			pagina.drawRect(FILTRO_CATALOGO.x, FILTRO_CATALOGO.y, FILTRO_CATALOGO.width, FILTRO_CATALOGO.height);
-			pagina.drawString(apenasItensEstudados ? "U  Mostrar todos" : "U  Mostrar estudados", 399, 52);
+			TeclasMenu.linha(pagina,apenasItensEstudados ? "U  Mostrar todos" : "U  Mostrar estudados", 399, 52);
 			if (catalogo.linhas() == 0) {
 				pagina.setFont(FONTE_MENU);
 				pagina.drawString("Estude um item na aba Livros.", 398, 72);
@@ -2434,21 +2422,18 @@ public class InventoryMenu {
 	private void desenharAbasInventario(Graphics g) {
 		Graphics abas = g.create();
 		try {
-			int selecionada = inventory.getCategoriaAtual().ordinal();
-			for (int i = 0; i < POSICOES_ABAS.length; i++) {
-				int elevacao = i == selecionada ? ELEVACAO_ABA : 0;
-				int destino = x + POSICOES_ABAS[i];
-				int origem = POSICOES_ABAS[i];
-				BufferedImage arte = i == InventoryCategory.MAPA.ordinal() ? menuMapa : menu;
-				abas.drawImage(arte, destino, y - elevacao, destino + TAMANHO_ABA, y + 28,
-						origem, 0, origem + TAMANHO_ABA, 28, null);
-			}
-
-			int elevacaoMissoes = selecionada == InventoryCategory.MISSOES.ordinal() ? ELEVACAO_ABA : 0;
-			abas.drawImage(items.TipoItem.PERGAMINHO.getSprite(), x + 282, y + 6 - elevacaoMissoes, 16, 16, null);
-			if (inventory.getEconomia().temRecompensaPendente()) {
-				Rectangle missoes = getRetanguloAba(InventoryCategory.MISSOES.ordinal());
-				MenuMissoes.desenharExclamacao(abas, missoes.x + missoes.width - 13, missoes.y + 1 - elevacaoMissoes);
+			// A faixa inclui a aba amarela reservada e todos os ícones originais.
+			abas.drawImage(abasOriginais, x, y + TOPO_ABA, null);
+			InventoryCategory selecionada = inventory.getCursor().getArea() == InventoryArea.CATEGORIAS
+					? abaDestacada() : inventory.getCategoriaAtual();
+			graficos.SeletorAnimado.desenhar(abas, getRetanguloAba(selecionada.ordinal()), Color.YELLOW);
+			if(inventory.jornada().livroPendente()!=null){
+                Rectangle livros=getRetanguloAba(InventoryCategory.ESTUDOS.ordinal());
+                MenuMissoes.desenharExclamacao(abas,livros.x+livros.width-13,livros.y+1);
+            }
+            if (inventory.jornada().pronta(main.Game.player)) {
+                Rectangle missoes = getRetanguloAba(InventoryCategory.MISSOES.ordinal());
+				MenuMissoes.desenharExclamacao(abas, missoes.x + missoes.width - 13, missoes.y + 1);
 			}
 		} finally {
 			abas.dispose();
@@ -2488,7 +2473,7 @@ public class InventoryMenu {
 						imagem.setComposite(
 								AlphaComposite.getInstance(AlphaComposite.SRC_OVER, disponivel ? 1.0f : 0.30f));
 
-						imagem.drawImage(icone, px + 6, py + 4, 16, 16, null);
+						MenuMissoes.desenharImagem(imagem,icone,px+2,py+2,24,19);
 
 					} finally {
 						imagem.dispose();
@@ -2626,11 +2611,17 @@ public class InventoryMenu {
 			return;
 
 		items.TipoItem tipo = item.getTipo();
-		descricao.definir(item.getNome(), tipo.getDescricao());
+		descricao.definir(item.getNome(), descricaoConhecida(tipo));
 		desenharDescricaoItem(g, item.getNome(), descricao.getDescricao(), x + 12, y + 292, 344);
 	}
 
-	static void desenharDescricaoItem(Graphics g, items.TipoItem tipo, String descricao, int px, int py) {
+	static String descricaoConhecida(items.TipoItem tipo) {
+        var menu=main.Game.inventoryMenuAtivo;
+        return menu!=null && menu.getInventory().getExperiencia().estudoItemConcluido(tipo)
+                ? tipo.getDescricao() : "Item precisa ser estudado. ???????";
+    }
+
+    static void desenharDescricaoItem(Graphics g, items.TipoItem tipo, String descricao, int px, int py) {
 		desenharDescricaoItem(g, tipo, descricao, px, py, 344);
 	}
 
@@ -2639,7 +2630,7 @@ public class InventoryMenu {
 		desenharDescricaoItem(g, tipo.getNome(), descricao, px, py, largura);
 	}
 
-	private static void desenharDescricaoItem(Graphics g, String nome, String descricao,
+	static void desenharDescricaoItem(Graphics g, String nome, String descricao,
 			int px, int py, int largura) {
 		Graphics texto = g.create();
 
@@ -2709,7 +2700,7 @@ public class InventoryMenu {
 			graficos.SpritePixel.desenhar(g, imagem, imagemX, imagemY, null);
 		} else {
 			// PRESERVA O TAMANHO ATUAL DOS OUTROS ÍCONES.
-			g.drawImage(pilha.getIcone(), px, py, tamanho, tamanho, null);
+			MenuMissoes.desenharImagem(g,pilha.getIcone(),px,py,tamanho,tamanho);
 		}
 
 		if (pilha.getMetaEstudo() > 0)
@@ -2720,8 +2711,6 @@ public class InventoryMenu {
 	}
 
 	public void reiniciarPartida() {
-		ultimaPosicaoInventario = null;
-		atalhoConstrucao = false;
 		menuAmolador.fechar();
 
 		menuMarceneiro.fechar();
@@ -2838,13 +2827,83 @@ public class InventoryMenu {
 			int altura = Math.max(1, (int) Math.round(imagem.getHeight() * escala));
 			graficos.SpritePixel.desenhar(g, imagem, px + (ESPACAMENTO_MOCHILA - largura) / 2,
 					py + (lingote ? Math.max(0, ESPACAMENTO_MOCHILA - 1 - altura) : (ESPACAMENTO_MOCHILA - altura) / 2 - 1) - salto, largura, altura, null);
-			if (pilha.getTipo().temDurabilidade()) pilha.desenharDurabilidade(g, px + 5, py + 22, 18);
-			else graficos.NumerosPixel.desenharQuantidade(g, quantidade, px + 26, py + 25);
+			if (!pilha.getTipo().ehEquipamentoForjavel()) graficos.NumerosPixel.desenharQuantidade(g, quantidade, px + 26, py + 25);
 		}
 	}
 
 	// DESENHA SOMENTE OS ITENS; OS SLOTS JÁ FAZEM PARTE DA ARTE DO MENU.
-	private void renderItensLateral(Graphics g) {
+	private record Destaque(ItemStack item, Rectangle slot) {}
+    private volatile boolean avisoPresente;
+    public void avisarPresente() { avisoPresente=true; }
+    private Destaque destaque;
+    private int tempoLuz;
+
+    private Rectangle slotLateral(int i) {
+        return new Rectangle(i < 5 ? 312 : 205+(i-5)*ESPACAMENTO_MOCHILA,
+                i < 5 ? 39+i*ESPACAMENTO_MOCHILA : 174, ESPACAMENTO_MOCHILA, ESPACAMENTO_MOCHILA);
+    }
+
+    private Destaque proximaFerramenta() {
+        var cursor = inventory.getCursor();
+        for (int i=0; i<cursor.getLateral().TOTAL_SLOT; i++) {
+            var item = cursor.getLateral().getItem(i);
+            if (item!=null && item.ferramentaNova()) return new Destaque(item,slotLateral(i));
+        }
+        for (int i=1; i<Hotbar.TOTAL_SLOTS; i++) {
+            var item = getHotbar().getItem(i);
+            if (item!=null && item.ferramentaNova()) return new Destaque(item,slotHotbarInventario(i));
+        }
+        for (int i=0; i<BackpackGrid.COLUNAS*BackpackGrid.LINHAS; i++) {
+            var item = cursor.getMochila().getItem(i);
+            if (item!=null && item.ferramentaNova()) return new Destaque(item,slotMochilaInventario(i));
+        }
+        return null;
+    }
+
+    private void atualizarDestaque() {
+        if (podeMostrarBotoesEdicao()) avisoPresente=false;
+        var novo = podeMostrarBotoesEdicao() && !lojaVovoAberta && !missoesAbertas && !estaComAmoladorAberto()
+                ? proximaFerramenta() : null;
+        if (!java.util.Objects.equals(novo,destaque)) tempoLuz=0;
+        destaque=novo;
+        if (novo==null) return;
+        if (++tempoLuz==38) Audio.tocarConcluirFabricacao();
+        if (tempoLuz>=88) {
+            novo.item().definirFerramentaNova(false);
+            destaque=null;
+        }
+    }
+
+    private void desenharDestaque(Graphics g) {
+        var alvo=destaque;
+        if (alvo==null) return;
+        Rectangle origem=slotHotbarInventario(0);
+        int dx=x+(int)alvo.slot().getCenterX(), dy=y+(int)alvo.slot().getCenterY();
+        if (tempoLuz<38) {
+            for (int i=12; i>=0; i--) {
+                double t=Math.max(0,tempoLuz-i)/38.0;
+                int px=(int)Math.round(dx+(1-t)*(x+origem.getCenterX()-dx));
+                int py=(int)Math.round(dy+(1-t)*(y+origem.getCenterY()-dy)-58*Math.sin(Math.PI*t));
+                int r=4-i/4;
+                g.setColor(new java.awt.Color(255,196,48,218-16*i));
+                g.fillOval(px-r,py-r,2*r,2*r);
+                if(i==0) {
+                    graficos.BrilhoPremio.desenhar(g,px,py,11);
+                    g.setColor(java.awt.Color.WHITE);
+                    g.fillRect(px-6,py-1,13,3);
+                    g.fillRect(px-1,py-6,3,13);
+                }
+            }
+        } else {
+            int raio=16+(int)(4*Math.cos((tempoLuz-38)*.27));
+            graficos.BrilhoPremio.desenhar(g,dx,dy,raio);
+            g.setColor(new java.awt.Color(255,242,121));
+            g.drawRect(dx-13,dy-13,26,26);
+            g.drawImage(alvo.item().getIcone(),dx-8,dy-9,16,16,null);
+        }
+    }
+
+    private void renderItensLateral(Graphics g) {
 		LGrid lateral = inventory.getCursor().getLateral();
 		Graphics desenho = g.create();
 		try {
@@ -2853,12 +2912,10 @@ public class InventoryMenu {
 				ItemStack pilha = lateral.getItem(i);
 				if (pilha == null)
 					continue;
-				int px = i < 5 ? x + 312 : x + 205 + (i - 5) * ESPACAMENTO_MOCHILA;
-				int py = i < 5 ? y + 39 + i * ESPACAMENTO_MOCHILA : y + 174;
+				Rectangle slot = slotLateral(i);
+                int px = x+slot.x, py = y+slot.y;
 				desenho.drawImage(pilha.getIcone(), px + 6, py + 4, 16, 16, null);
-				if (pilha.getTipo().temDurabilidade()) {
-					pilha.desenharDurabilidade(desenho, px + 5, py + 21, 18);
-				} else if (pilha.getQuantidade() > 1) {
+				if (pilha.getQuantidade() > 1) {
 					graficos.NumerosPixel.desenharQuantidade(desenho, pilha.getQuantidade(), px + 25, py + 24);
 				}
 			}
@@ -2874,7 +2931,19 @@ public class InventoryMenu {
 
 	public void renderIndicadores(Graphics g) {
 		int vida = main.Game.player == null ? entidades.Player.VIDA_MAXIMA : main.Game.player.getVida();
-		inventory.getExperiencia().renderHud(g, arteExperienciaHud, 8, Hotbar.Y_CENARIO, vida);
+		int x = 8, y = Hotbar.Y_CENARIO;
+		int passo = CORACAO.getWidth() + 2;
+		int pontos = entidades.Player.VIDA_POR_CORACAO;
+		for (int i = 0; i < entidades.Player.CORACOES; i++) {
+			int px = x + i * passo;
+			int restante = Math.clamp(vida - i * pontos, 0, pontos);
+			if (restante < pontos) g.drawImage(CORACAO_VAZIO, px, y, null);
+			int largura = Math.round(CORACAO.getWidth() * restante / (float) pontos);
+			int altura = CORACAO.getHeight();
+			if (largura > 0) g.drawImage(CORACAO, px, y, px + largura, y + altura, 0, 0, largura, altura, null);
+		}
+		inventory.getExperiencia().renderHud(g, arteExperienciaHud, x, y + CORACAO.getHeight() + 3,
+				passo * entidades.Player.CORACOES - 2);
 	}
 
 	public void renderHotbar(Graphics g) {
@@ -2912,9 +2981,7 @@ public class InventoryMenu {
 		graficos.SpritePixel.desenhar(g, imagem, imagemX, imagemY, null);
 		if (pilha.getMetaEstudo() > 0)
 			Experiencia.desenharProgressoLivro(g, pilha, imagemX, imagemY + imagem.getHeight() + 1, imagem.getWidth());
-		else if (pilha.getTipo().temDurabilidade())
-			pilha.desenharDurabilidade(g, px + 5, py + 24, 22);
-		else
+		else if (!pilha.getTipo().ehEquipamentoForjavel())
 			graficos.NumerosPixel.desenharQuantidade(g, quantidade, px + 28, py + 28);
 	}
 

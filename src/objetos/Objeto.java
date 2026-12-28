@@ -96,7 +96,13 @@ public class Objeto extends Entity {
 
 	
 	
-	public boolean estaQuebrando() {
+	protected int duracaoQuebra() {
+        return quebra == null ? 0 : quebra.length * TICKS_POR_FRAME_QUEBRA;
+    }
+
+    protected final int tempoQuebra() { return tempoQuebra; }
+
+    public boolean estaQuebrando() {
 		return quebrando;
 	}
 
@@ -140,7 +146,7 @@ public class Objeto extends Entity {
 	}
 
 	private int calcularDano(inventario.ItemStack ferramenta) {
-		if (quebrando || destruido || ferramenta == null || ferramenta.estaSemDurabilidade()
+		if (quebrando || destruido || ferramenta == null
 				|| ferramenta.getNivelFerramenta() < nivelMinimo)
 			return 0;
 		items.TipoItem tipo = ferramenta.getTipo();
@@ -156,32 +162,25 @@ public class Objeto extends Entity {
 	}
 
 	public boolean podeReceberGolpe(inventario.ItemStack ferramenta) {
-		return machadoContraPedra(ferramenta) || calcularDano(ferramenta) > 0;
+		return calcularDano(ferramenta) > 0;
 	}
 
-	private boolean machadoContraPedra(inventario.ItemStack ferramenta) {
-		return !quebrando && !destruido && ferramenta != null && !ferramenta.estaSemDurabilidade()
-				&& ferramenta.getTipo() == items.TipoItem.MACHADO
-				&& (material == Material.PEDRA || material == Material.MINERIO_DURO);
-	}
+
 
 	public boolean receberGolpe(inventario.ItemStack ferramenta) {
 		return receberGolpe(ferramenta, 1);
 	}
 
 	public boolean receberGolpe(inventario.ItemStack ferramenta, int multiplicador) {
-		if (machadoContraPedra(ferramenta)) {
-			audios.Audio.tocarImpactoFerramenta(items.TipoItem.PICARRETA);
-			ferramenta.baterMachadoNaPedra();
-			iniciarTremor();
-			return true;
-		}
+
 		int dano = calcularDano(ferramenta);
 		if (dano == 0)
 			return false;
 		audios.Audio.tocarImpactoFerramenta(ferramenta.getTipo());
 		tempoTremor = 10;
-		resistencia = Math.max(0, resistencia - dano * multiplicador);
+		int impacto = this instanceof Pedra && ferramenta.getTipo() == items.TipoItem.MARRETA
+                ? 3 : dano * multiplicador;
+        resistencia = Math.max(0, resistencia - impacto);
 
 		if (resistencia == 0) {
 			quebrando = true;
@@ -197,7 +196,7 @@ public class Objeto extends Entity {
 				}
 			}
 
-			if (quebra == null) {
+			if (duracaoQuebra() == 0) {
 				destruido = true;
 			}
 		}
@@ -226,7 +225,7 @@ public class Objeto extends Entity {
 	public void tick() {
 		if (tempoTremor > 0)
 			tempoTremor--;
-		if (quebrando && !destruido && ++tempoQuebra >= quebra.length * TICKS_POR_FRAME_QUEBRA)
+		if (quebrando && !destruido && ++tempoQuebra >= duracaoQuebra())
 			destruido = true;
 	}
 
@@ -362,7 +361,7 @@ public class Objeto extends Entity {
         java.util.UUID.fromString(idSave);
         if (Math.abs(x) > 1000000 || Math.abs(y) > 1000000 || Math.abs(vy) > 10000)
             throw new IllegalArgumentException("Posição ou velocidade inválida.");
-        if (quebrando && !destruido && quebra == null)
+        if (quebrando && !destruido && tempoQuebra >= duracaoQuebra())
             throw new IllegalArgumentException("Animação de quebra ausente.");
         sendoCarregado = false;
     }

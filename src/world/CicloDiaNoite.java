@@ -15,6 +15,7 @@ import inventario.Hotbar;
 import main.Game;
 
 public class CicloDiaNoite {
+	private static final boolean SOMENTE_DIA_TESTES = true;
 	private static final int RAIO_LAMPIAO = 260;
 	private static final int RAIO_LAMPIAO_SUBSOLO = 375;
 	private static final int OPACIDADE_NOITE_AO_AR_LIVRE = 215;
@@ -154,7 +155,7 @@ public class CicloDiaNoite {
 	}
 
 	public double getHora() {
-		return tempo * 24.0 / TICKS_POR_DIA;
+		return SOMENTE_DIA_TESTES ? 7 + tempo * 10.0 / TICKS_POR_DIA : tempo * 24.0 / TICKS_POR_DIA;
 	}
 
 	// TRANSIÇÃO SUAVE ENTRE DOIS VALORES.

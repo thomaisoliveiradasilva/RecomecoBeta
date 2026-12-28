@@ -5,7 +5,7 @@ import java.awt.Rectangle;
 
 final class PassagemDaMontanha {
     static final int SAIDA_VALE_X = 302;
-    static final int SAIDA_VALE_Y = 164;
+    static final int SAIDA_VALE_Y = 174;
     static final int SAIDA_MONTANHAS_X = 305;
     static final int SAIDA_MONTANHAS_Y = 134;
 

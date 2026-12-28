@@ -13,8 +13,11 @@ public class Audio {
 
 	// SOM DA NAVEGAÇÃO DO CURSOR NO INVENTÁRIO.
 	private static final EfeitoSonoro DIRECIONAL = new EfeitoSonoro("/audios/efeitos/direcional.wav", 90);
-	private static final EfeitoSonoro XP_ESTUDO = new EfeitoSonoro("/audios/efeitos/xp.wav", 38, 1f, 2_500);
-	private static final EfeitoSonoro CONCLUIR_ESTUDO = new EfeitoSonoro("/audios/efeitos/concluiestudo.wav");
+	private static final EfeitoSonoro VOZ_LENHADOR = new EfeitoSonoro("/audios/efeitos/xp.wav", 44, 0.82f, 1250, 2, 1.5f);
+    public static void tocarPalavraLenhador() { if (!pausado) VOZ_LENHADOR.tocar(); }
+    private static final EfeitoSonoro XP_ESTUDO = new EfeitoSonoro("/audios/efeitos/xp.wav", 38, 1f, 2_500);
+	private static final EfeitoSonoro RECOMPENSA = new EfeitoSonoro("/audios/efeitos/recompensa.wav");
+    private static final EfeitoSonoro CONCLUIR_ESTUDO = new EfeitoSonoro("/audios/efeitos/concluiestudo.wav");
 	private static final EfeitoSonoro CONCLUIR_FABRICACAO = new EfeitoSonoro("/audios/efeitos/concluiestudo.wav");
 
 	// EFEITO TOCADO QUANDO COMEÇA A COLETA DO ITEM.
@@ -43,6 +46,8 @@ public class Audio {
 	private static final String SOM_ATERRISSAGEM = "/audios/efeitos/tronconochao.wav";
 	private static final EfeitoSonoro COLOCAR_OBJETO = new EfeitoSonoro(SOM_ATERRISSAGEM);
 	private static final EfeitoSonoro COLOCAR_BLOCO_ESTUDO = new EfeitoSonoro(SOM_ATERRISSAGEM);
+
+	private static final EfeitoSonoro ANDANDO_NA_GRAMA = new EfeitoSonoro("/audios/efeitos/andandoNaGrama.wav", 240, 1f, 459, 4, 1.4f);
 
 	// EFEITO ANDANDO NA AREIA
 	private static final EfeitoSonoro ANDANDO_NA_AREIA = new EfeitoSonoro("/audios/efeitos/andandoNaAreia.wav", 180,
@@ -94,7 +99,7 @@ public class Audio {
 	private static final EfeitoSonoro SENTAR_CADEIRA = new EfeitoSonoro("/audios/efeitos/tronconochao.wav");
 	private static final EfeitoSonoro MANOBRA_BARCO = new EfeitoSonoro("/audios/efeitos/boutsompartida.wav", 2900, 1f, 328, 1);
 	private static final EfeitoSonoro SERROTE_SERRANDO = new EfeitoSonoro("/audios/efeitos/serrote (1).wav");
-	private static final EfeitoSonoro FOGO_FORNALHA = new EfeitoSonoro("/audios/efeitos/FornalhaFogo.wav");
+	private static final EfeitoSonoro FOGO_FORNALHA = new EfeitoSonoro("/audios/efeitos/FornalhaFogo.wav", 0, 1f, 328, 1);
 	private static final EfeitoSonoro PEDERNEIRA = new EfeitoSonoro("/audios/efeitos/pedraBatendo.wav");
 	private static final EfeitoSonoro CHUVA = new EfeitoSonoro("/audios/efeitos/chuva-na-rua.wav", 0, 1f, 0, 1);
 	private static final EfeitoSonoro CHUVA_INTERIOR = new EfeitoSonoro("/audios/efeitos/chuva-lugar-fechado.wav", 0, 1f, 0, 1);
@@ -285,6 +290,7 @@ public class Audio {
 			pararSonsDeNado();
 		}
 
+		ANDANDO_NA_GRAMA.definirPausado(pausar);
 		ANDANDO_NA_AREIA.definirPausado(pausar);
 		ANDANDO_NA_MADEIRA.definirPausado(pausar); // PAUSA OS PASSOS AO ABRIR O MENU OU TROCAR DE CENA.
 
@@ -325,6 +331,10 @@ public class Audio {
 
 	public static void tocarColocarBlocoEstudo() {
 		COLOCAR_BLOCO_ESTUDO.tocar();
+	}
+
+	public static void tocarPassoNaGrama() {
+		if (!pausado) ANDANDO_NA_GRAMA.tocar();
 	}
 
 	public static void tocarPassoNaAreia() {
@@ -380,7 +390,9 @@ public class Audio {
 		COLETAR.fechar();
 		DIRECIONAL.fechar();
 		XP_ESTUDO.fechar();
-		CONCLUIR_ESTUDO.fechar();
+        VOZ_LENHADOR.fechar();
+		RECOMPENSA.fechar();
+        CONCLUIR_ESTUDO.fechar();
 		CONCLUIR_FABRICACAO.fechar();
 		COLOCAR_NO_SLOT.fechar();
 		JOGAR.fechar();
@@ -394,6 +406,7 @@ public class Audio {
 		ARVORE_CAINDO.fechar();
 		MARRETA_NO_CHAO.fechar();
 		PICARETA_NO_CHAO.fechar();
+		ANDANDO_NA_GRAMA.fechar();
 		ANDANDO_NA_AREIA.fechar();
 		PEDRA_DESTRUINDO.fechar();
 		MADEIRA_QUEBRANDO.fechar();
@@ -463,7 +476,9 @@ public class Audio {
 		XP_ESTUDO.tocar();
 	}
 
-	public static void tocarConcluirEstudo() {
+	public static void tocarRecompensa() { if (!pausado) RECOMPENSA.tocar(); }
+
+    public static void tocarConcluirEstudo() {
 		CONCLUIR_ESTUDO.tocar();
 	}
 

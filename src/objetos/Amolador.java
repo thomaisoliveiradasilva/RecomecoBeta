@@ -46,7 +46,7 @@ public final class Amolador extends MoverConstrucao {
     public void definirGiro(int quadro) { giro = quadro; }
 
     public static boolean aceita(ItemStack item) {
-        return item == null || item.getQuantidade() == 1 && item.getTipo().temDurabilidade();
+        return item == null || item.getQuantidade() == 1 && item.getTipo().ehEquipamentoForjavel();
     }
 
     public void definirFerramenta(ItemStack item) {

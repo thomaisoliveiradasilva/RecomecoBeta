@@ -9,6 +9,7 @@ import inventario.Hotbar;
 import main.Game;
 
 public class BarracaInterior extends CenarioDoAbrigo {
+    @Override public boolean usaSomDePassoNaMadeira(){return true;}
     private static final int ESQUERDA = 160;
     private static final int DIREITA = 480;
     private static final int TETO = 105;

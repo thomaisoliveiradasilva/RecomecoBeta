@@ -18,6 +18,7 @@ import plataformas.PlataformaAtravessavel;
 
 final class RegiaoExploravel extends CenarioDoAbrigo {
     private static final int PISO = 300;
+    private static final int LARGURA_VILA_ANTIGA = 1380;
     private static final int BASE = 392;
     private static final int ESCALA = 2;
 
@@ -42,9 +43,12 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         }
         adicionarPatamares();
         semearRecursos();
+        if(regiao==RegiaoMapa.VILAREJO) garantirLongarinaLenhador(LONGARINA_X,PISO);
         Paleta paleta = paleta(regiao.paisagem);
         ceu = new Color(paleta.ceu);
-        arte = criarPaisagem(paleta);
+        arte = regiao == RegiaoMapa.VILAREJO
+                ? ArteVilarejo.criar(regiao.largura / ESCALA, BASE / ESCALA, PISO / ESCALA)
+                : criarPaisagem(paleta);
     }
 
     private void adicionarPatamares() {
@@ -59,10 +63,51 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         }
     }
 
+    @Override public Runnable prepararEstadoMundo(save.DadosSave dados, String chave, save.ContextoMundo contexto) {
+        Runnable restaurar = super.prepararEstadoMundo(dados, chave, contexto);
+        if (regiao != RegiaoMapa.VILAREJO) return restaurar;
+        return () -> {
+            restaurar.run();
+            var sorteio = new SplittableRandom(7429L + regiao.ordinal());
+            garantirLongarinaLenhador(LONGARINA_X,PISO);
+            objetos.removeIf(o -> o instanceof objetos.arvores.Toco
+                    || o instanceof ArvoreQuadrada a && a.getEstado()==ArvoreQuadrada.Estado.EM_PE);
+            // Mantém a sequência usada para localizar as pedras das partidas antigas.
+            for(int i=0;i<regiao.arvores;i++) posicaoArvore(i,sorteio);
+            if (!dados.contem(chave + ".vilaAmpliada")) {
+                for (int i=0; i<regiao.pedras; i++) {
+                    int antigo=dados.contem(chave+".pracaLivre")
+                            ? pedraNaEntrada(i,LARGURA_VILA_ANTIGA)
+                            : 80+(LARGURA_VILA_ANTIGA-170)*i/regiao.pedras+sorteio.nextInt(30);
+                    for (var obj : objetos)
+                        if (obj instanceof Pedra && obj.getX()==antigo && obj.getY()==PISO-32)
+                            obj.setX(pedraNaEntrada(i,regiao.largura));
+                }
+            }
+        };
+    }
+
+    @Override public void salvarEstadoMundo(save.DadosSave dados, String chave) {
+        super.salvarEstadoMundo(dados,chave);
+        if (regiao == RegiaoMapa.VILAREJO) {
+            dados.logico(chave + ".pracaLivre", true);
+            dados.logico(chave + ".vilaAmpliada", true);
+        }
+    }
+
+    private int pedraNaEntrada(int i,int largura) {
+        return i < 3 ? 52 + i * 112 : largura - 84 - (i - 3) * 180;
+    }
+
+    private int posicaoArvore(int i, SplittableRandom sorteio) {
+        return 100 + (regiao.largura - 240) * i / Math.max(1, regiao.arvores) + sorteio.nextInt(55);
+    }
+
     private void semearRecursos() {
         var sorteio = new SplittableRandom(7429L + regiao.ordinal());
         for (int i = 0; i < regiao.arvores; i++) {
-            int x = 100 + (regiao.largura - 240) * i / Math.max(1, regiao.arvores) + sorteio.nextInt(55);
+            if(regiao==RegiaoMapa.VILAREJO) break;
+            int x = posicaoArvore(i, sorteio);
             if (regiao.paisagem == RegiaoMapa.Paisagem.PONTE && x > regiao.largura / 4 && x < regiao.largura * 3 / 4)
                 x = i % 2 == 0 ? 100 + i * 27 : regiao.largura - 140 - i * 27;
             if (rio != null && x > 130 && x < regiao.largura - 130) continue;
@@ -70,6 +115,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         }
         for (int i = 0; i < regiao.pedras; i++) {
             int x = 80 + (regiao.largura - 170) * i / Math.max(1, regiao.pedras) + sorteio.nextInt(30);
+            if (regiao == RegiaoMapa.VILAREJO) x = pedraNaEntrada(i,regiao.largura);
             if (rio != null && x > 135 && x < regiao.largura - 135) continue;
             int y = PISO;
             if (!patamares.isEmpty() && i % 3 == 0) {
@@ -87,9 +133,17 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     }
 
     void entrarPeloMapa(Player jogador) {
-        posicionarNaEntrada(jogador, 42, PISO);
+        posicionarNaEntrada(jogador, regiao == RegiaoMapa.VILAREJO ? 64 : 42, PISO);
         jogador.direcaoAtual = jogador.direita;
         if (rio != null) rio.entrar(jogador, Game.sceneManager != null && Game.sceneManager.getWorldMap().estaNaJangada());
+    }
+
+    @Override public boolean usaSomDePassoNaMadeira(){
+        var pes=player.getHitbox();
+        if(Math.abs(pes.getMaxY()-PISO)>3)return false;
+        int margem=rio!=null && rio.tablado!=null?140:regiao.largura/5;
+        return (rio!=null && rio.tablado!=null || regiao.paisagem==RegiaoMapa.Paisagem.PONTE)
+            && pes.getCenterX()>=margem && pes.getCenterX()<=regiao.largura-margem;
     }
 
     @Override public boolean jogadorEstaNaAgua() { return rio != null && rio.nadando(); }
@@ -150,6 +204,93 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         if (rio != null) rio.renderHud(g, player);
     }
 
+    private static final int LENHADOR_X = 608;
+    private static final int LONGARINA_X = LENHADOR_X + 72;
+    private boolean aulaNaFloresta() {
+        return regiao==RegiaoMapa.FLORESTA_DA_MONTANHA && Game.inventoryMenuAtivo!=null
+                && Game.inventoryMenuAtivo.getInventory().jornada().aulaDisponivel();
+    }
+    private int posicaoLenhador() { return aulaNaFloresta() ? 152 : LENHADOR_X; }
+    private static final Rectangle CORPO_LENHADOR=new Rectangle(LENHADOR_X-26,PISO-82,52,82);
+
+    private boolean podeFalar(Player p){
+        return (aulaNaFloresta() ? p.getHitbox().intersects(posicaoLenhador()-26,PISO-82,52,82)
+                : regiao==RegiaoMapa.VILAREJO && CORPO_LENHADOR.intersects(p.getHitbox()))
+                && podeInteragir(p) && !p.celebrandoPremio() && !p.segurando && !p.temTransporteTroncos()
+                && !temItemColetavel(p) && !temObjetoSoltoParaPegar(p);
+    }
+
+    private void lancarPremio(inventario.JornadaLenhador jornada){
+        if(!jornada.premioPendente() || coletorItens.temPremio())return;
+        var premio=new items.ItemColetavel(0,0,jornada.premio());
+        premio.marcarPremio();
+        int destinoY=PISO-(int)premio.getCorpoParaApoio().getMaxY();
+        premio.iniciarLancamento(LENHADOR_X-premio.getWidth()/2,PISO-54,
+                LENHADOR_X-44-premio.getWidth()/2,destinoY,32,46);
+        premio.configurarQuiques(2,9);
+        coletorItens.adicionar(premio);
+        audios.Audio.tocarSim();
+    }
+    private boolean naPortaLenhador(Player p) {
+        return regiao == RegiaoMapa.VILAREJO && p.getHitbox().intersects(426, PISO-84, 40, 84);
+    }
+
+    @Override public boolean interagirPorta(Player p) {
+        boolean loja=regiao==RegiaoMapa.VILAREJO && p.getHitbox().intersects(FerroVelho.PORTA-42,PISO-84,84,84);
+        if (!loja && !naPortaLenhador(p)) return super.interagirPorta(p);
+        if (p.estaPuxandoCarroca() || p.estaUsandoFerramenta() || p.pegando || p.colocando || p.pegandoItem) return false;
+        return loja ? Game.sceneManager.entrarFerroVelho() : Game.sceneManager.entrarCasaLenhador();
+    }
+
+    private volatile boolean conversaSolicitada;
+
+    @Override public boolean falarComLenhador(Player jogador) {
+        if (Game.inventoryMenuAtivo == null || (regiao!=RegiaoMapa.VILAREJO && !aulaNaFloresta())) return false;
+        if (!Game.inventoryMenuAtivo.getInventory().jornada().falando() && !podeFalar(jogador)) return false;
+        conversaSolicitada = true;
+        return true;
+    }
+
+    @Override public void tick() {
+        if ((regiao==RegiaoMapa.VILAREJO || aulaNaFloresta()) && Game.inventoryMenuAtivo!=null) {
+            var jornada=Game.inventoryMenuAtivo.getInventory().jornada();
+            if(player.celebrandoPremio()){player.avancarPremio();return;}
+            jornada.orientarAposPremio();
+            jornada.atualizarFala();
+            if (jornada.falando()) {
+                if (conversaSolicitada) {
+                    conversaSolicitada=false;
+                    jornada.avancarFala();
+                }
+                return;
+            }
+            lancarPremio(jornada);
+            if (jornada.menu()!=null && !CORPO_LENHADOR.intersects(player.getHitbox())) jornada.fechar();
+            var menu=jornada.menu();
+            if (menu!=null) { menu.tick(); return; }
+            
+        }
+        if (conversaSolicitada) {
+            conversaSolicitada = false;
+            if (podeFalar(player)) {
+                player.iniciarIdleAoEntrar();
+                var jornada=Game.inventoryMenuAtivo.getInventory().jornada();
+                if(aulaNaFloresta()) jornada.ensinarCorte();
+                else jornada.conversar();
+                return;
+            }
+        }
+        super.tick();
+    }
+
+    @Override public void render(Graphics g) {
+        super.render(g);
+        if ((regiao == RegiaoMapa.VILAREJO || aulaNaFloresta()) && Game.inventoryMenuAtivo != null)
+            inventario.DialogoLenhador.desenhar(g, (int)Math.round((posicaoLenhador()-getCameraRenderX())*getZoom()),
+                    (int)Math.round((PISO-82-getCameraRenderY())*getZoom()), podeFalar(player),
+                    player, Game.inventoryMenuAtivo.getInventory().jornada());
+    }
+
     @Override protected void desenharJogadorNoCenario(Graphics g) {
         if (rio != null) rio.renderJogador(g, player);
         else super.desenharJogadorNoCenario(g);
@@ -175,10 +316,20 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     }
     @Override public int getLimiteInferiorConstrucao() { return PISO; }
 
+    @Override public double getZoom() {
+        return regiao == RegiaoMapa.VILAREJO ? engine.EscalaPixel.zoomCompativel(0.75,Game.WORLD_SCALE,Game.getEscalaApresentacao()) : super.getZoom();
+    }
+
     @Override protected void renderizarCenario(Graphics g) {
         preencherFundoDaCamera(g, ceu);
+        if (regiao == RegiaoMapa.VILAREJO) renderizarAstros(g, PISO - 114);
         SpritePixel.desenhar(g, arte, 0, 0, regiao.largura, BASE, null);
-        renderizarAstros(g, PISO - 114);
+        if (regiao == RegiaoMapa.VILAREJO) {
+            FerroVelho.fachada(g,PISO);
+            if (naPortaLenhador(player)) inventario.DialogoLenhador.desenharInterrogacao(g,446,PISO-100);
+            inventario.DialogoLenhador.personagem(g, LENHADOR_X, PISO);
+        }
+        else renderizarAstros(g, PISO - 114);
         if (rio != null) {
             rio.desenharAgua(g);
             rio.desenharVeiculo(g, player);
@@ -186,6 +337,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
                 placa(g, "S + K  Descer da ponte", regiao.largura / 2, PISO - 82);
         }
         if (regiao == RegiaoMapa.FLORESTA_DA_MONTANHA) {
+            if (aulaNaFloresta()) inventario.DialogoLenhador.personagem(g,posicaoLenhador(),PISO);
             placa(g, "←  Vale", 86, PISO - 78);
             placa(g, "Montanhas  →", regiao.largura - 100, PISO - 78);
         } else {
@@ -202,7 +354,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
             case RIO -> new Paleta(0x93d1da, 0x72a9b5, 0x448392, 0x504e3a, 0x8c9a55);
             case ROCHA -> new Paleta(0xc4ccd0, 0x9b9d9c, 0x757b82, 0x51505a, 0x90877d);
             case RUINAS -> new Paleta(0xb3c8bb, 0x8da294, 0x627f6c, 0x514a41, 0x96936e);
-            case VILA -> new Paleta(0xb5d5be, 0x88ac8c, 0x5e876b, 0x69533e, 0xc59d68);
+            case VILA -> new Paleta(0x2ec6ff, 0x88ac8c, 0x5e876b, 0x69533e, 0xc59d68);
         };
     }
 
@@ -294,18 +446,6 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
                     g.fillRect(x + 4, piso - altura + 6, 2, 6);
                 }
             }
-            case VILA -> {
-                for (int i = -2; i <= 2; i++) {
-                    int x = meio + i * 72;
-                    int telhado = piso - sorteio.nextInt(26, 39);
-                    g.setColor(new Color(0x916748));
-                    g.fillRect(x - 20, telhado, 42, piso - telhado);
-                    g.setColor(new Color(0x593d3b));
-                    g.fillPolygon(new int[] {x - 26, x, x + 28}, new int[] {telhado, telhado - 18, telhado}, 3);
-                    g.setColor(new Color(0xead095));
-                    g.fillRect(x - 13, telhado + 7, 8, 7);
-                }
-            }
             case ROCHA -> {
                 for (int i = 0; i < 6; i++) {
                     g.setColor(new Color(i % 2 == 0 ? 0x535763 : 0x626875));
@@ -317,7 +457,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
                 g.fillPolygon(new int[] {meio - 34, meio, meio + 29, meio + 15, meio + 3, meio - 10},
                         new int[] {piso - 66, piso - 102, piso - 65, piso - 72, piso - 64, piso - 73}, 6);
             }
-            case PONTE -> { }
+            case PONTE, VILA -> { }
         }
     }
 

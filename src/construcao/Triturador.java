@@ -141,7 +141,6 @@ public final class Triturador extends MoverConstrucao {
                 || estaMarcadoParaDesmontar() || estaDestruido() || estaQuebrando()
                 || !getHitbox().intersects(peca.getHitbox()) || getQuantidadeFaltante(TipoItem.LINHA) <= 0) return false;
         registrarMaterial(0, 1);
-        inventario.Experiencia.conceder(1);
         return true;
     }
 
@@ -193,37 +192,44 @@ public final class Triturador extends MoverConstrucao {
 
     private static TipoItem produtoDe(TipoItem tipo) {
         return switch (tipo) {
-            case PEDRA, PO_DE_PEDRA -> TipoItem.PO_DE_PEDRA;
-            case CARVAO, PO_DE_CARVAO -> TipoItem.PO_DE_CARVAO;
-            case MINERIO_COBRE, PO_DE_COBRE -> TipoItem.PO_DE_COBRE;
-            case RUBI, PO_DE_RUBI -> TipoItem.PO_DE_RUBI;
-            case MADEIRA, SERRAGEM, MADEIRA_FINA, LENHA, BARROTE_PEQUENO, BARROTE, BARROTE_GRANDE,
+            case GARRAFA_VIDRO, LATINHA, GARRAFA_PLASTICA, CAIXA_PAPELAO, PROJETO_LENHADOR -> null;
+            case PEDRA -> TipoItem.PO_DE_PEDRA;
+            case CARVAO -> TipoItem.PO_DE_CARVAO;
+            case MINERIO_COBRE -> TipoItem.PO_DE_COBRE;
+            case RUBI -> TipoItem.PO_DE_RUBI;
+            case MADEIRA, MADEIRA_FINA, LENHA, BARROTE_PEQUENO, BARROTE, BARROTE_GRANDE,
                     TABUA, LINHA, COLUNA, BAMBU -> TipoItem.SERRAGEM;
-            case SAL_GEMA, SAL -> TipoItem.SAL;
-            case TERRA, PO_DE_TERRA -> TipoItem.PO_DE_TERRA;
-            case MINERIO_FERRO, PO_DE_FERRO -> TipoItem.PO_DE_FERRO;
-            case BARRA_FERRO, PO_DE_FERRO_PURO -> TipoItem.PO_DE_FERRO_PURO;
-            case BARRA_FERRO_REFORCADO, PO_DE_FERRO_REFORCADO -> TipoItem.PO_DE_FERRO_REFORCADO;
-            case BARRA_COBRE, PO_DE_COBRE_PURO -> TipoItem.PO_DE_COBRE_PURO;
-            case ACO, PO_DE_ACO -> TipoItem.PO_DE_ACO;
-            case ACO_MELHORADO, PO_DE_ACO_MELHORADO -> TipoItem.PO_DE_ACO_MELHORADO;
-            case MINERIO_VENENITA, PO_DE_MINERIO_VENENITA -> TipoItem.PO_DE_MINERIO_VENENITA;
-            case ACO_MAGICO, PO_DE_ACO_MAGICO -> TipoItem.PO_DE_ACO_MAGICO;
-            case MINERIO_DIAMANTITA, PO_DE_MINERIO_DIAMANTITA -> TipoItem.PO_DE_MINERIO_DIAMANTITA;
-            case ACO_MALIGNO, PO_DE_ACO_MALIGNO -> TipoItem.PO_DE_ACO_MALIGNO;
-            case ACO_LENDARIO, PO_DE_ACO_LENDARIO -> TipoItem.PO_DE_ACO_LENDARIO;
-            case MINERIO_BRONZE, PO_DE_MINERIO_BRONZE -> TipoItem.PO_DE_MINERIO_BRONZE;
-            case BRONZE, PO_DE_BRONZE -> TipoItem.PO_DE_BRONZE;
-            case PEPITA_OURO, PO_DE_MINERIO_OURO -> TipoItem.PO_DE_MINERIO_OURO;
-            case OURO, PO_DE_OURO -> TipoItem.PO_DE_OURO;
-            case ADAMANTITA, PO_DE_ADAMANTITA -> TipoItem.PO_DE_ADAMANTITA;
-            case MINERIO_DRAGONICO, PO_DE_MINERIO_DRAGONICO -> TipoItem.PO_DE_MINERIO_DRAGONICO;
-            case DRAGONITA, PO_DE_DRAGONITA -> TipoItem.PO_DE_DRAGONITA;
+            case SAL_GEMA -> TipoItem.SAL;
+            case TERRA -> TipoItem.PO_DE_TERRA;
+            case MINERIO_FERRO -> TipoItem.PO_DE_FERRO;
+            case BARRA_FERRO -> TipoItem.PO_DE_FERRO_PURO;
+            case BARRA_FERRO_REFORCADO -> TipoItem.PO_DE_FERRO_REFORCADO;
+            case BARRA_COBRE -> TipoItem.PO_DE_COBRE_PURO;
+            case ACO -> TipoItem.PO_DE_ACO;
+            case ACO_MELHORADO -> TipoItem.PO_DE_ACO_MELHORADO;
+            case MINERIO_VENENITA -> TipoItem.PO_DE_MINERIO_VENENITA;
+            case ACO_MAGICO -> TipoItem.PO_DE_ACO_MAGICO;
+            case MINERIO_DIAMANTITA -> TipoItem.PO_DE_MINERIO_DIAMANTITA;
+            case ACO_MALIGNO -> TipoItem.PO_DE_ACO_MALIGNO;
+            case ACO_LENDARIO -> TipoItem.PO_DE_ACO_LENDARIO;
+            case MINERIO_BRONZE -> TipoItem.PO_DE_MINERIO_BRONZE;
+            case BRONZE -> TipoItem.PO_DE_BRONZE;
+            case PEPITA_OURO -> TipoItem.PO_DE_MINERIO_OURO;
+            case OURO -> TipoItem.PO_DE_OURO;
+            case ADAMANTITA -> TipoItem.PO_DE_ADAMANTITA;
+            case MINERIO_DRAGONICO -> TipoItem.PO_DE_MINERIO_DRAGONICO;
+            case DRAGONITA -> TipoItem.PO_DE_DRAGONITA;
             case VENENITA_BRUTA -> TipoItem.PO_DE_MINERIO_VENENITA;
             case DIAMANTITA_BRUTA -> TipoItem.PO_DE_MINERIO_DIAMANTITA;
             case DRAGONITA_BRUTA -> TipoItem.PO_DE_MINERIO_DRAGONICO;
-            case SUPREMO, PO_DE_SUPREMO -> TipoItem.PO_DE_SUPREMO;
-            case LENDARIO_DOS_DEUSES, PO_DOS_DEUSES -> TipoItem.PO_DOS_DEUSES;
+            case SUPREMO -> TipoItem.PO_DE_SUPREMO;
+            case LENDARIO_DOS_DEUSES -> TipoItem.PO_DOS_DEUSES;
+            case PO_DE_ACO, PO_DE_ACO_LENDARIO, PO_DE_ACO_MAGICO, PO_DE_ACO_MALIGNO, PO_DE_ACO_MELHORADO,
+                    PO_DE_ADAMANTITA, PO_DE_BRONZE, PO_DE_CARVAO, PO_DE_COBRE, PO_DE_COBRE_PURO,
+                    PO_DE_DRAGONITA, PO_DE_FERRO, PO_DE_FERRO_PURO, PO_DE_FERRO_REFORCADO, PO_DE_MINERIO_BRONZE,
+                    PO_DE_MINERIO_DIAMANTITA, PO_DE_MINERIO_DRAGONICO, PO_DE_MINERIO_OURO, PO_DE_MINERIO_VENENITA, PO_DE_OURO,
+                    PO_DE_PEDRA, PO_DE_RUBI, PO_DE_SUPREMO, PO_DE_TERRA, PO_DOS_DEUSES,
+                    SAL, SERRAGEM -> null;
             case PICARRETA, MACHADO, MARRETA, ENXADA, SERROTE, PEDERNEIRA,
                     ESPADA, MACA_DE_GUERRA, AMOLADOR, ESCADA, BALDE_MADEIRA, BALDE_METAL, BALDE_DAGUA,
                     JANGADA, TOCHA, LAMPIAO, MOTOR_BARCO, MOTOR_SERRA, MOTOR_SERRA_REFORCADO, MOTOR_SERRA_INDUSTRIAL,

@@ -35,8 +35,8 @@ public final class MenuSerraCircular {
 
     private final InventoryMenu dono;
     private final int[] quantidades = new int[PRODUTOS.length];
-    private final BufferedImage fundo = new Spritsheet("/res/menus/inventario.png").getSprite(560, 704, LARGURA, ALTURA);
-    private final BufferedImage troncoGrande = new Spritsheet("/res/arvores/arvores_anin.png")
+    private final BufferedImage fundo = Spritsheet.inventario().getSprite(560, 704, LARGURA, ALTURA);
+    static final BufferedImage TRONCO_GRANDE = new Spritsheet("/res/arvores/arvores_anin.png")
             .getSprite(32 + 20 * 160 + 66, 96, 43, 16);
     private Scene cena;
     private volatile SerraCircular serra;
@@ -311,7 +311,7 @@ public final class MenuSerraCircular {
     }
 
     private static final class ArteConfirmacao {
-        private static final BufferedImage FOLHA = new Spritsheet("/res/menus/inventario.png").spritsheet;
+        private static final BufferedImage FOLHA = Spritsheet.inventario().spritsheet;
     }
 
     private void desenharIcone(Graphics g, BufferedImage imagem, Rectangle slot) {
@@ -363,7 +363,7 @@ public final class MenuSerraCircular {
             desenho.setColor(TINTA);
             desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 14));
             centralizar(desenho, "Serra circular", 188, 24);
-            desenharIcone(desenho, troncoGrande, ENTRADA);
+            desenharIcone(desenho, TRONCO_GRANDE, ENTRADA);
             TipoItem motor = serra.getMotorInstalado();
             if (motor != null) desenharIcone(desenho, motor.getSprite(), MOTOR);
             desenharIcone(desenho, TipoItem.MADEIRA.getSprite(), ENTRADA_PEQUENA);
@@ -424,16 +424,16 @@ public final class MenuSerraCircular {
             if (!aviso.isEmpty()) {
                 desenho.drawString(aviso, 16, 313);
             } else if (destacado != null) {
-                InventoryMenu.desenharDescricaoItem(desenho, destacado.getTipo(), destacado.getTipo().getDescricao(), 16, 292);
+                InventoryMenu.desenharDescricaoItem(desenho, destacado.getTipo(), InventoryMenu.descricaoConhecida(destacado.getTipo()), 16, 292);
             } else if (area == Area.MOTOR && motor != null) {
-                InventoryMenu.desenharDescricaoItem(desenho, motor, motor.getDescricao(), 16, 292);
+                InventoryMenu.desenharDescricaoItem(desenho, motor, InventoryMenu.descricaoConhecida(motor), 16, 292);
             } else if (area == Area.CORTES) {
                 desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
                 desenho.drawString(nomeCorte(CORTES[tipoSelecionado][corteSelecionado]), 16, 305);
                 desenho.setFont(new Font(Font.SANS_SERIF, Font.PLAIN, 11));
-                desenho.drawString(instrucao, 16, 320);
+                TeclasMenu.linha(desenho,instrucao, 16, 320);
             } else {
-                desenho.drawString(instrucao, 16, 313);
+                TeclasMenu.linha(desenho,instrucao, 16, 313);
             }
             if (carregada != null) {
                 Point mouse = ponteiro;

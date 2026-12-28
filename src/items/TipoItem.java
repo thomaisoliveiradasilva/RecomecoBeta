@@ -10,45 +10,45 @@ import graficos.ArteForja.Lingote;
 public enum TipoItem {
 
 	// EDITE AQUI: NOME, DESCRIÇÃO, LIMITE POR PILHA, X E Y DO ÍCONE.
-	TERRA("TERRA", "Solo escavado, usado para preparar canteiros.", 999, tiles.ArteEscavacao.queda(tiles.ArteEscavacao.TERRA, 0)),
-	PEDRA("PEDRA", "Material resistente para construções e fabricação de objetos.", 999, 16, 80),
-	CARVAO("CARVÃO", "Combustível mineral usado para alimentar fornalhas.", 999, 0, 80),
-	MADEIRA("TRONCO CORTADO", "Obtido com o serrote. Use o golpe vertical do machado para fazer madeira para fogo.", 999, 32, 80),
-	BAMBU("BAMBU", "Bambu coletado para construir e fabricar objetos.", 999, 80, 80),
-	MADEIRA_FINA("GRAVETOS", "Obtidos ao separar a copa de uma árvore caída ou quebrar caixas.", 999, 96, 80),
-	LENHA("MADEIRA PARA FOGO", "Madeira cortada com o machado, usada como combustível.", 999, 48, 80),
+	TERRA("TERRA", "Escave o solo para obter terra. Use-a na construção de canteiros.", 999, tiles.ArteEscavacao.queda(tiles.ArteEscavacao.TERRA, 0)),
+	PEDRA("PEDRA", "Quebre rochas com a marreta ou a picareta. Use as pedras na fornalha, na forja ou no triturador.", 999, 16, 80),
+	CARVAO("CARVÃO", "Quebre rochas com veios de carvão na mina. Use-o como combustível ou triture para obter grafite.", 999, 0, 80),
+	MADEIRA("TRONCO CORTADO", "Serre um tronco grande caído. Use a madeira na serra circular ou corte com o machado para obter lenha.", 999, 32, 80),
+	BAMBU("BAMBU", "Corte bambus no bambuzal. Combine dois bambus com serragem para fabricar a correia do motor.", 999, 80, 80),
+	MADEIRA_FINA("GRAVETOS", "Derrube uma árvore ou quebre caixas. Use os gravetos para construir baús e escadas.", 999, 96, 80),
+	LENHA("MADEIRA PARA FOGO", "Corte troncos serrados com o machado. A lenha alimenta a fornalha.", 999, 48, 80),
 
 	// PRODUTOS OBTIDOS NOS CORTES DA SERRA CIRCULAR.
 	BARROTE_PEQUENO("BARROTE PEQUENO", "Cortado na serra circular. Use na construção do armário de livros.", 999, 112, 80, 16, 16),
-	BARROTE("BARROTE", "Peça de madeira serrada.", 999, 128, 80, 16, 16),
+	BARROTE("BARROTE", "Corte madeira na serra circular. Passe o barrote no triturador para obter serragem.", 999, 128, 80, 16, 16),
 	BARROTE_GRANDE("BARROTE GRANDE", "Cortado na serra circular. Recolha no inventário e jogue no projeto para construir blocos de madeira.", 999, 144, 72, 21, 24),
-	TABUA("TÁBUA", "Tábua produzida na serra circular.", 999, 272, 91, 48, 5),
-	LINHA("LINHA", "Peça de madeira produzida na serra circular.", 999, 224, 87, 48, 9),
-	COLUNA("COLUNA", "Coluna de madeira produzida na serra circular.", 999, 176, 80, 48, 16),
+	TABUA("TÁBUA", "Corte troncos na serra circular. Use as tábuas para montar uma longarina ou jangada.", 999, 272, 91, 48, 5),
+	LINHA("LINHA", "Produza na serra circular. Serve de estrutura para a longarina, a coberta e o galpão.", 999, 224, 87, 48, 9),
+	COLUNA("COLUNA", "Produza na serra circular. Transporte a peça no ombro ou triture para obter serragem.", 999, 176, 80, 48, 16),
 
 	// MATERIAIS DE METAL
-	MINERIO_FERRO("MINÉRIO DE FERRO", "Derreta na fornalha para produzir lingotes de ferro.", 999, 16, 64, 16, 16),
-	MINERIO_COBRE("MINÉRIO DE COBRE", "Derreta na fornalha para produzir lingotes de cobre.", 999, 32, 64, 16, 16),
-	MINERIO_BRONZE("MINÉRIO DE BRONZE", "Derreta na fornalha para produzir bronze.", 999, graficos.ArteForja.iconeMineral("minerio-bronze")),
-	PEPITA_OURO("PEPITA DE OURO", "Funda na fornalha para produzir um lingote de ouro.", 999, graficos.ArteForja.iconeMineral("pepita-ouro")),
-	MINERIO_DIAMANTITA("MINÉRIO DE DIAMANTITA", "Derreta na fornalha para obter diamantita bruta.", 999, graficos.ArteForja.iconeMineral("minerio-diamantita")),
-	MINERIO_VENENITA("MINÉRIO DE VENENITA", "Derreta na fornalha para obter venenita bruta.", 999, graficos.ArteForja.iconeMineral("minerio-venenita")),
-	MINERIO_DRAGONICO("MINÉRIO DRAGÔNICO", "Derreta na fornalha para obter um lingote dragônico bruto.", 999, graficos.ArteForja.iconeMineral("minerio-dragonico")),
+	MINERIO_FERRO("MINÉRIO DE FERRO", "Extraia de rochas na mina. Derreta na fornalha para produzir lingotes de ferro.", 999, 16, 64, 16, 16),
+	MINERIO_COBRE("MINÉRIO DE COBRE", "Extraia de rochas na mina. Derreta na fornalha para produzir lingotes de cobre.", 999, 32, 64, 16, 16),
+	MINERIO_BRONZE("MINÉRIO DE BRONZE", "Extraia de rochas na mina. Derreta na fornalha para produzir bronze.", 999, graficos.ArteForja.iconeMineral("minerio-bronze")),
+	PEPITA_OURO("PEPITA DE OURO", "Extraia de rochas na mina. Funda a pepita na fornalha para produzir ouro.", 999, graficos.ArteForja.iconeMineral("pepita-ouro")),
+	MINERIO_DIAMANTITA("MINÉRIO DE DIAMANTITA", "Extraia de rochas na mina. Derreta na fornalha para obter diamantita bruta.", 999, graficos.ArteForja.iconeMineral("minerio-diamantita")),
+	MINERIO_VENENITA("MINÉRIO DE VENENITA", "Extraia de rochas na mina. Derreta na fornalha para obter venenita bruta.", 999, graficos.ArteForja.iconeMineral("minerio-venenita")),
+	MINERIO_DRAGONICO("MINÉRIO DRAGÔNICO", "Extraia de rochas na mina. Derreta na fornalha para obter um lingote dragônico bruto.", 999, graficos.ArteForja.iconeMineral("minerio-dragonico")),
 	RUBI("RUBI", "Gema encontrada no subsolo. Pode ser vendida na loja da Vovó.", 999,
 			tiles.ArteEscavacao.queda(tiles.ArteEscavacao.RUBI, 0)),
-	BARRA_FERRO("LINGOTE DE FERRO", "Produzido na fornalha.", 999, Lingote.FERRO.sprite()),
+	BARRA_FERRO("LINGOTE DE FERRO", "Funda minério de ferro na fornalha. Refine o lingote com grafite na forja rústica.", 999, Lingote.FERRO.sprite()),
 	BARRA_FERRO_REFORCADO("LINGOTE DE FERRO REFORÇADO", "Ferro refinado na forja com pó de carvão. É a base para produzir aço.", 999, Lingote.FERRO_REFORCADO.sprite()),
-	BARRA_COBRE("LINGOTE DE COBRE", "Produzido na fornalha. Pode ser usado na bigorna.", 999, Lingote.COBRE.sprite()),
+	BARRA_COBRE("LINGOTE DE COBRE", "Funda cobre na fornalha. Use o lingote para fabricar um filtro de óleo ou um motor de serra.", 999, Lingote.COBRE.sprite()),
 
 	// FERRAMENTAS
-	PICARRETA("PICARETA", "Ferramenta de mineração para trabalhar pedras e minérios.", 999, 496, 0),
-	MACHADO("MACHADO", "Ferramenta de corte para trabalhar árvores e madeira.", 999, 528, 0),
-	MARRETA("MARRETA", "Ferramenta pesada para golpear materiais resistentes.", 999, 512, 0),
-	ENXADA("ENXADA", "Ferramenta agrícola para preparar a terra para o plantio.", 999, 544, 0),
-	SERROTE("SERROTE", "Ferramenta para serrar madeira.", 999, 560, 0),
-	PEDERNEIRA("PEDERNEIRA", "Produz fagulhas para acender a fornalha.", 999, 112, 0),
-	TOCHA("TOCHA", "J coloca no chão. A chuva apaga a chama. Reacenda com a pederneira sob abrigo.", 999, graficos.ArteTocha.IMAGEM),
-	ESCADA("ESCADA", "J coloca no cenário ou entrega a escada ao projeto de um alçapão próximo.", 999,
+	PICARRETA("PICARETA", "Recompensa do lenhador. Quebre rochas na mina para extrair minérios.", 999, 496, 0),
+	MACHADO("MACHADO", "Recompensa do lenhador. Use o machado para derrubar árvores e cortar lenha.", 999, 528, 0),
+	MARRETA("MARRETA", "Recompensa do lenhador. Finalize construções ou quebre pedras com cinco golpes.", 999, 512, 0),
+	ENXADA("ENXADA", "Recompensa do lenhador. Prepare a terra dos canteiros para plantar.", 999, 544, 0),
+	SERROTE("SERROTE", "Recompensa do lenhador. Serre o toco ou o tronco caído para obter troncos cortados.", 999, 560, 0),
+	PEDERNEIRA("PEDERNEIRA", "Recompensa do lenhador. Acende lareiras, fornalhas e tochas.", 999, 112, 0),
+	TOCHA("TOCHA", "Fabrique na aba Construir. Ilumina o caminho. Se a chuva apagar a chama, use a pederneira.", 999, graficos.ArteTocha.IMAGEM),
+	ESCADA("ESCADA", "Monte com gravetos na aba Construir. Use para subir entre pisos ou completar um alçapão.", 999,
 			construcao.Escada.getIcone()),
 
 	LIVRO_MARCENEIRO_I(1, "I"), LIVRO_MARCENEIRO_II(2, "II"),
@@ -60,18 +60,18 @@ public enum TipoItem {
 			1, Imagens.ICONE_LIVRO, 6),
 	PERGAMINHO("PERGAMINHO", "Documento que pode ser guardado no armário de livros.", 1, Imagens.pergaminho()),
 	MOTOR_BARCO("MOTOR DO BARCO", "Motor avulso que pode ser vendido na loja da Vovó.", 1, 208, 48),
-	MOTOR_SERRA("MOTOR DA SERRA", "Motor padrão da serra circular, com 100% de potência.", 99, 208, 48),
-	MOTOR_SERRA_REFORCADO("MOTOR REFORÇADO", "A serra circular corta a 1,5× da velocidade padrão.", 99, 240, 48),
-	MOTOR_SERRA_INDUSTRIAL("MOTOR INDUSTRIAL", "A serra circular corta ao dobro da velocidade padrão.", 99, 224, 48),
-	LAMPIAO("LAMPIÃO", "Resiste à chuva. Use J para pendurar na altura do rosto. Pule para colocar mais alto.", 999, 192, 48),
-	PO_DE_PEDRA("PÓ DE PEDRA", "Resultado de triturar pedras.", 999, Imagens.poDaFolha(64, 48)),
-	PO_DE_CARVAO("GRAFITE", "Obtido ao triturar carvão.", 999, Imagens.poDaFolha(32, 0)),
-	SERRAGEM("SERRAGEM", "Resultado de triturar madeira. Usada na receita do filtro de óleo.", 999,
+	MOTOR_SERRA("MOTOR DA SERRA", "Combine ferro reforçado e cobre na aba Construir. Instale na serra circular para cortar troncos.", 99, 208, 48),
+	MOTOR_SERRA_REFORCADO("MOTOR REFORÇADO", "Fabrique com aço na aba Construir. Aumenta a velocidade da serra circular em 50%.", 99, 240, 48),
+	MOTOR_SERRA_INDUSTRIAL("MOTOR INDUSTRIAL", "Fabrique com aço reforçado na aba Construir. Dobra a velocidade da serra circular.", 99, 224, 48),
+	LAMPIAO("LAMPIÃO", "Faça com gravetos e minério de cobre. Pendure para iluminar o cenário mesmo na chuva.", 999, 192, 48),
+	PO_DE_PEDRA("PÓ DE PEDRA", "Triture pedras. Use o pó na forja rústica para produzir aço reforçado e adamantita.", 999, Imagens.poDaFolha(64, 48)),
+	PO_DE_CARVAO("GRAFITE", "Triture carvão para obter grafite. Use na forja para refinar ferro e produzir aço.", 999, Imagens.poDaFolha(32, 0)),
+	SERRAGEM("SERRAGEM", "Triture madeira ou bambu. Combine a serragem com dois bambus para criar a correia de comando.", 999,
 			Imagens.poDaFolha(96, 16)),
 	BALDE_DAGUA("BALDE D’ÁGUA", "Água coletada na bomba manual.", 99,
 			new Spritsheet("/res/balde-dagua.png").spritsheet),
-	BALDE_MADEIRA("BALDE DE MADEIRA", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIconeMadeira()),
-	BALDE_METAL("BALDE DE METAL", "Selecione na hotbar e pressione J para colocá-lo no chão.", 99, objetos.Balde.getIcone()),
+	BALDE_MADEIRA("BALDE DE MADEIRA", "Fabrique com barrotes pequenos. Coloque sob a bomba manual para coletar água.", 99, objetos.Balde.getIconeMadeira()),
+	BALDE_METAL("BALDE DE METAL", "Fabrique com ferro reforçado ou compre da Vovó. Use na bomba manual para coletar água.", 99, objetos.Balde.getIcone()),
 	ACO("LINGOTE DE AÇO", "Fundido com ferro reforçado e pó de carvão.", 999, Lingote.ACO.sprite()),
 	BRONZE("LINGOTE DE BRONZE", "Obtido na fornalha a partir de minério de bronze.", 999, Lingote.BRONZE.sprite()),
 	OURO("LINGOTE DE OURO", "Obtido na fornalha a partir de uma pepita de ouro.", 999, Lingote.OURO.sprite()),
@@ -90,17 +90,17 @@ public enum TipoItem {
 	MACA_DE_GUERRA("MAÇA DE GUERRA", "Arma de impacto que também quebra pedra.", 1, 480, 0),
 	PO_DE_COBRE("PÓ DE MINÉRIO DE COBRE", "Minério de cobre triturado. Usado para produzir aço reforçado.", 999, Imagens.poDaFolha(16, 96)),
 	PO_DE_RUBI("PÓ DE RUBI", "Rubi triturado. Usado na produção das ligas avançadas da forja.", 999, Imagens.po(0x902649, 0xf27798)),
-	ENGRENAGEM_PRINCIPAL("ENGRENAGEM PRINCIPAL", "Instale no primeiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.ENGRENAGEM),
-	CORREIA_DE_COMANDO("CORREIA DE COMANDO", "Instale no segundo encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.CORREIA),
-	FILTRO_DE_OLEO("FILTRO DE ÓLEO", "Instale no terceiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.FILTRO),
-	AMOLADOR("AMOLADOR", "Selecione na hotbar e pressione J para colocar no chão. Interaja com J para amolar uma ferramenta.", 1, graficos.ArteForja.amolador()),
-	ROUPA_MERGULHO("TRAJE ABISSAL", "Selecione na hotbar antes de entrar no mar aberto. Permite mergulhar na zona abissal.", 1, graficos.ArteMergulho.roupa()),
-	SUBMARINO("MINISSUBMARINO", "Selecione na hotbar antes de entrar no mar aberto. Permite alcançar 10 km de profundidade.", 1, graficos.ArteMergulho.submarino()),
-	JANGADA("JANGADA", "Selecione perto da água e pressione J para embarcar. A ou D com J rema, K desembarca.", 1, graficos.ArteJangada.iconeMenu()),
+	ENGRENAGEM_PRINCIPAL("ENGRENAGEM PRINCIPAL", "Use dois lingotes de ferro reforçado. Instale no primeiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.ENGRENAGEM),
+	CORREIA_DE_COMANDO("CORREIA DE COMANDO", "Combine dois bambus com serragem. Instale no segundo encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.CORREIA),
+	FILTRO_DE_OLEO("FILTRO DE ÓLEO", "Combine um lingote de cobre com carvão. Instale no terceiro encaixe do motor do barco.", 99, graficos.ArteInteriorBarco.FILTRO),
+	AMOLADOR("AMOLADOR", "Fabrique na aba Construir. Coloque no chão e use para afiar ferramentas.", 1, graficos.ArteForja.amolador()),
+	ROUPA_MERGULHO("TRAJE ABISSAL", "Compre da Vovó. Selecione na hotbar para mergulhar na zona abissal.", 1, graficos.ArteMergulho.roupa()),
+	SUBMARINO("MINISSUBMARINO", "Compre da Vovó. Selecione na hotbar antes de entrar no mar aberto para descer até 10 km.", 1, graficos.ArteMergulho.submarino()),
+	JANGADA("JANGADA", "Monte com tábuas e gravetos. Embarque perto da água e reme para atravessar o rio.", 1, graficos.ArteJangada.iconeMenu()),
 
 	PO_DE_TERRA("TERRA", 0x6a3a29, 0xba8260),
-	PO_DE_FERRO("PÓ DE MINÉRIO DE FERRO", "Obtido ao triturar minério de ferro bruto.", 999, Imagens.po(0x596180, 0xa3afcb)),
-	PO_DE_FERRO_PURO("PÓ DE FERRO", "Obtido ao triturar um lingote de ferro.", 999, Imagens.poDaFolha(32, 160)),
+	PO_DE_FERRO("PÓ DE MINÉRIO DE FERRO", "Obtido ao triturar minério de ferro bruto.", 999, Imagens.PO_FERRO),
+	PO_DE_FERRO_PURO("PÓ DE FERRO", "Triture um lingote de ferro. Use o pó para produzir adamantita e venenita na forja.", 999, Imagens.PO_FERRO),
 	PO_DE_FERRO_REFORCADO("PÓ DE FERRO REFORÇADO", Imagens.poDaFolha(32, 288)),
 	PO_DE_COBRE_PURO("PÓ DE COBRE", "Obtido ao triturar um lingote de cobre.", 999, Imagens.poDaFolha(32, 224)),
 	PO_DE_ACO("PÓ DE AÇO", Imagens.poDaFolha(32, 192)),
@@ -128,14 +128,15 @@ public enum TipoItem {
 	PONTA_SERROTE("LÂMINA DE SERROTE"),
 	PONTA_ESPADA("LÂMINA DE ESPADA"),
 	PONTA_MACA_DE_GUERRA("CABEÇA DE MAÇA"),
-	CABO_FORJADO("CABO FORJADO");
+	CABO_FORJADO("CABO FORJADO"),
+	GARRAFA_VIDRO("GARRAFA DE VIDRO", "Recolha na areia ou no mar. Entregue ao lenhador na missão Maré limpa.", 999, 128, 168, 16, 24),
+	LATINHA("LATINHA", "Recolha na areia ou no mar. Entregue ao lenhador na missão Maré limpa.", 999, 80, 160),
+	GARRAFA_PLASTICA("GARRAFA DE PLÁSTICO", "Recolha na areia ou no mar. Entregue ao lenhador na missão Maré limpa.", 999, 144, 176),
+	CAIXA_PAPELAO("CAIXA DE PAPELÃO", "Recolha na areia ou no mar. Entregue ao lenhador na missão Maré limpa.", 999, 96, 144, 32, 16),
+    PROJETO_LENHADOR("PROJETO DO LENHADOR", "Recompensa dos pedidos do lenhador. Leia na aba Ler para desbloquear receitas de construção.", 1, Imagens.ICONE_LIVRO, 0);
 
 	TipoItem(String nomePeca) {
-		this(nomePeca, "Junte uma ponta e um cabo do mesmo metal na mochila.", 1, Lingote.FERRO.sprite());
-	}
-
-	public static TipoItem pontaDe(TipoItem ferramenta) {
-		return valueOf("PONTA_" + ferramenta.name());
+		this(nomePeca, "Peça de uma versão anterior da forja.", 1, Lingote.FERRO.sprite());
 	}
 
 	public TipoItem ferramentaDaPonta() {
@@ -170,7 +171,7 @@ public enum TipoItem {
 			case SUPREMO -> 180;
 			case LENDARIO_DOS_DEUSES -> 320;
 			case ESPADA, MACA_DE_GUERRA -> 22;
-			case BALDE_DAGUA -> 0;
+			case BALDE_DAGUA, GARRAFA_VIDRO, LATINHA, GARRAFA_PLASTICA, CAIXA_PAPELAO, PROJETO_LENHADOR -> 0;
 			case BALDE_MADEIRA -> 6;
 			case BALDE_METAL -> 20;
 			case PEDRA, TERRA, MADEIRA_FINA, BAMBU, LENHA, PO_DE_PEDRA, PO_DE_CARVAO, SERRAGEM -> 1;
@@ -221,7 +222,7 @@ public enum TipoItem {
 
 	TipoItem(int nivel, String romano) {
 		this("LIVRO DO MARCENEIRO " + romano,
-				"Volume " + romano + ". Leia na aba Livros do inventário para aprender Marcenaria.",
+				"Volume " + romano + ". Compre da Vovó e leia na aba Ler para aprender marcenaria.",
 				1, Imagens.ICONE_LIVRO, nivel);
 	}
 
@@ -283,6 +284,7 @@ public enum TipoItem {
 		private static final BufferedImage ICONE_LIVRO = recortarLivroDaAbaEstudar();
 
 		private static final Spritsheet FOLHA_POS = new Spritsheet("/res/items/todos os pos..png");
+		private static final BufferedImage PO_FERRO = poDaFolha(32, 160);
 		private static final BufferedImage MODELO_PO = poDaFolha(32, 0);
 		private static final BufferedImage MODELO_PO_COLETAVEL = spritePo(32, 0);
 
@@ -329,7 +331,7 @@ public enum TipoItem {
 		}
 
 		private static BufferedImage recortarLivroDaAbaEstudar() {
-			BufferedImage aba = new Spritsheet("/res/menus/inventario.png").getSprite(107, 3, 24, 24);
+			BufferedImage aba = new Spritsheet("/res/menus/inventario.png").getSprite(92, 9, 24, 24);
 			BufferedImage icone = new BufferedImage(aba.getWidth(), aba.getHeight(), BufferedImage.TYPE_INT_ARGB);
 			for (int y = 0; y < aba.getHeight(); y++) {
 				for (int x = 0; x < aba.getWidth(); x++) {
@@ -383,7 +385,7 @@ public enum TipoItem {
 				|| this == PEDERNEIRA || this == ESPADA || this == MACA_DE_GUERRA;
 	}
 
-	public boolean temDurabilidade() {
+	public boolean ehEquipamentoForjavel() {
 		return podeEquiparNaLateral() && this != PEDERNEIRA;
 	}
 

@@ -96,8 +96,8 @@ public final class NavegacaoBarco extends Scene {
         var desenho = marcacoes.createGraphics();
         try {
             regioesOceanicas.desenhar(desenho, 0, 0);
-            for (Atracadouro local : atracadouros)
-                PontoDesembarque.desenharMarcador(desenho, local.x(), local.y());
+            for(var porto:atracadouros)PontoDesembarque.desenharMarcador(desenho,porto.x(),porto.y());
+            
         } finally {
             desenho.dispose();
         }
@@ -482,7 +482,7 @@ public final class NavegacaoBarco extends Scene {
                     case APROXIMANDO -> limiteRio < 0 ? "Aproximando da oficina náutica" : "Aproximando do píer";
                     case RE_MANUAL -> "A / ←  Dê ré até encostar no píer";
                     default -> limiteRio < 0
-                            ? podeAtracarNaOficina() ? "A  Rio  ·  J  Atracar  ·  D  Mar" : "A  Rio  ·  D  Mar"
+                            ? podeAtracarNaOficina() ? input.Dicas.texto("A  Rio  ·  J  Atracar  ·  D  Mar") : "A  Rio  ·  D  Mar"
                             : "D / →  Frente     A / ←  Ré";
                 };
                 CenarioDoAbrigo.placa(painel, ajuda, Game.CANVASWIDTH / 2, Game.CANVASHEIGHT - 24);
@@ -495,6 +495,13 @@ public final class NavegacaoBarco extends Scene {
         int xVisual = posicaoVisualX(), yVisual = posicaoVisualY();
         int cameraX = cameraX(xVisual), cameraY = cameraY(yVisual);
         g.drawImage(quadrosMapa[tiles.Mar.quadroReflexosNoMapa()], -cameraX, -cameraY, null);
+        if(Game.inventoryMenuAtivo!=null){
+            int destino=Game.inventoryMenuAtivo.getInventory().jornada().lareira();
+            if(destino==1 || destino==2){
+                var porto=atracadouros[destino==1?PontoDesembarque.VILAREJO.ordinal()+1:0];
+                CenarioDoAbrigo.placa(g,destino==1?"▼ Vilarejo":"▼ Farol da vovó",porto.x()-cameraX,porto.y()-cameraY-12);
+            }
+        }
         Point centro = new Point(xVisual - cameraX, yVisual - cameraY);
         BufferedImage sprite = imagemDoBarco(rumo);
         int largura = sprite.getWidth(), altura = sprite.getHeight();
@@ -516,7 +523,7 @@ public final class NavegacaoBarco extends Scene {
         }
         Game.cicloDiaNoite.renderEscuridao(g, centro, this, jogador);
         Atracadouro proximo = encontrarAtracadouro();
-        if (proximo != null) CenarioDoAbrigo.placa(g, "J  Atracar · " + proximo.nome(),
+        if (proximo != null) CenarioDoAbrigo.placa(g, input.Dicas.texto("J  Atracar · ") + proximo.nome(),
                 proximo.x() - cameraX, Math.max(18, proximo.y() - cameraY - 15));
         if (perguntaAberta) desenharPergunta(g);
     }
@@ -553,7 +560,7 @@ public final class NavegacaoBarco extends Scene {
             BarcoInterior.desenharOpcao(painel, 13, "Sim", new Color(38, 120, 66), explorarSelecionado);
             BarcoInterior.desenharOpcao(painel, 156, "Não", new Color(156, 49, 53), !explorarSelecionado);
             painel.setColor(Color.WHITE);
-            painel.drawString("Setas  ·  J confirmar  ·  K voltar", 46, 64);
+            painel.drawString(input.Dicas.texto("Setas  ·  J confirmar  ·  K voltar"), 46, 64);
         } finally {
             painel.dispose();
         }

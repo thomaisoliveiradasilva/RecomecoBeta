@@ -24,19 +24,12 @@ function Run-Native([string]$program, [string[]]$arguments) {
 }
 
 $src = Join-Path $project 'src'
-$resources = @{
-    'Spritesheetudo1.0.png' = 'res/Spritesheetudo1.0.png'
-    'backgroundPier.png' = 'res/backgroundPier.png'
-    'casa-farol.png' = 'res/COSTRUÇAO/CASAS/casa-farol.png'
-    'cabine-barco.png' = 'res/veiculos/cabine-barco.png'
-    'itens.png' = 'res/items/TODOS OS ITENS-.png'
-    'hotbar.png' = 'res/menus/hotbar.png'
-    'jump.wav' = 'audios/efeitos/jump.wav'
+foreach ($file in Get-ChildItem "$src/res","$src/audios/efeitos" -Recurse -File) {
+    if ($file.Extension -notin '.png','.wav') {continue}
+    $dest = Join-Path $assets ($file.FullName.Substring($src.Length+1).ToLowerInvariant().Replace('\','_') -creplace '[^\x00-\x7F]','_')
+    [void][IO.Directory]::CreateDirectory([IO.Path]::GetDirectoryName($dest))
+    Copy-Item -LiteralPath $file.FullName -Destination $dest
 }
-foreach ($name in $resources.Keys) {
-    Copy-Item -LiteralPath (Join-Path $src $resources[$name]) -Destination (Join-Path $assets $name)
-}
-
 Add-Type -AssemblyName System.Drawing
 $rosto = [Drawing.Bitmap]::new((Join-Path $src 'res/icone-heroi.png'))
 $icon = [Drawing.Bitmap]::new(96, 96)
@@ -52,17 +45,15 @@ try {
     $rosto.Dispose()
 }
 
-$sources = @(Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'src') -Recurse -Filter '*.java' |
-    ForEach-Object FullName)
-Run-Native javac (@('-encoding', 'UTF-8', '--release', '8', '-classpath', $platform, '-d', $classes) + $sources)
+& "$PSScriptRoot/prepare.ps1" -stage $stage -platform $platform
 $classesJar = Join-Path $stage 'classes.jar'
 Run-Native jar @('--create', '--file', $classesJar, '-C', $classes, '.')
-Run-Native (Join-Path $tools 'd8.bat') @('--release', '--min-api', '24', '--lib', $platform, '--output', $dex, $classesJar)
+Run-Native (Join-Path $tools 'd8.bat') @('--release', '--min-api', '26', '--lib', $platform, '--output', $dex, $classesJar)
 
 $resourcesZip = Join-Path $stage 'resources.zip'
 $unsigned = Join-Path $stage 'unsigned.apk'
 $aligned = Join-Path $stage 'aligned.apk'
-$apk = Join-Path $output 'RecomecoBeta-Android-Pier.apk'
+$apk = Join-Path $output 'RecomecoBeta-Android.apk'
 $aapt = Join-Path $tools 'aapt2.exe'
 Run-Native $aapt @('compile', '--dir', (Join-Path $stage 'res'), '-o', $resourcesZip)
 Run-Native $aapt @('link', '-I', $platform, '--manifest', (Join-Path $PSScriptRoot 'AndroidManifest.xml'),

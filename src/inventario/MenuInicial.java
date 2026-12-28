@@ -19,7 +19,7 @@ public final class MenuInicial {
         CONTINUAR, NOVO_JOGO, SAIR
     }
 
-    private final BufferedImage fundo = new Spritsheet("/res/menus/inventario.png").getSprite(576, 608, 64, 96); 
+    private final BufferedImage fundo = Spritsheet.inventario().getSprite(576, 608, 64, 96); 
 
     // COORDENADAS RELATIVAS AO RECORTE DO MENU.
     private final Rectangle[] botoes = {
@@ -162,6 +162,7 @@ public final class MenuInicial {
                     ? "W/S ou setas: selecionar | J / A: confirmar"
                     : aviso;
 
+            mensagem=input.Dicas.texto(mensagem);
             int textoX = (Game.CANVASWIDTH
                     - g.getFontMetrics().stringWidth(mensagem)) / 2;
 

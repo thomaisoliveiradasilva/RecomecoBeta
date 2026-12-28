@@ -137,6 +137,11 @@ public class WorldMap extends Scene {
 				new java.awt.Rectangle(entradaFlorestaX, entradaFlorestaY, entradaFlorestaWidth,
 						entradaFlorestaHeight), AREA_PONTE, AREA_FLORESTA };
 		var areas = java.util.Arrays.copyOf(existentes, existentes.length + REGIOES.length + CAIS.length);
+        for(int i=0;i<existentes.length;i++){
+            areas[i]=new java.awt.Rectangle(existentes[i]);
+            areas[i].grow(4,4);
+        }
+        areas[0].translate(2,-6);
 		for (int i = 0; i < REGIOES.length; i++) {
 			areas[existentes.length + i] = REGIOES[i] == RegiaoMapa.LAGOA_DO_RIO
 					? new java.awt.Rectangle(279 - margemDaArte, 208 - margemDaArte, 68, 14)
@@ -233,25 +238,29 @@ public class WorldMap extends Scene {
 		return false;
 	}
 
-	private boolean tocarPassagemDaMontanha(java.awt.Rectangle pesAntes, java.awt.Rectangle pesAgora) {
-		if (pesAntes.equals(pesAgora)) return false;
-		boolean nasMontanhas = PassagemDaMontanha.nasMontanhas(pesAntes, margemDaArte);
-		boolean chegouNasMontanhas = PassagemDaMontanha.nasMontanhas(pesAgora, margemDaArte);
-		boolean entrouNaFloresta = nasMontanhas ? !chegouNasMontanhas
-				: chegouNasMontanhas || PassagemDaMontanha.tocouConiferas(pesAgora, margemDaArte);
-		if (!entrouNaFloresta || !Game.sceneManager.changeScene(SceneType.FLORESTA_DA_MONTANHA, nasMontanhas))
-			return false;
-		passagemPeloLeste = pesAgora.getCenterX() + margemDaArte >= 343;
-		prepararRetornoDaFlorestaDaMontanha(nasMontanhas);
-		return true;
-	}
+	private boolean contatoConiferas;
+    private boolean ladoMontanha;
 
-	void prepararRetornoDaFlorestaDaMontanha(boolean ladoMontanhas) {
+    private void atualizarConiferas(java.awt.Rectangle antes,int x,int y) {
+        var agora=getPesNoMapa();
+        if(antes.equals(agora))return;
+        ladoMontanha=PassagemDaMontanha.nasMontanhas(antes,margemDaArte);
+        contatoConiferas=ladoMontanha!=PassagemDaMontanha.nasMontanhas(agora,margemDaArte)
+                || (!ladoMontanha && PassagemDaMontanha.tocouConiferas(agora,margemDaArte)
+                    && !PassagemDaMontanha.tocouConiferas(antes,margemDaArte));
+        if(contatoConiferas) {
+            passagemPeloLeste=agora.getCenterX()+margemDaArte>=343;
+            player.setX(x);
+            player.setY(y);
+        }
+    }
+
+    void prepararRetornoDaFlorestaDaMontanha(boolean ladoMontanhas) {
 		int x = ladoMontanhas ? PassagemDaMontanha.SAIDA_MONTANHAS_X : PassagemDaMontanha.SAIDA_VALE_X;
 		int y = ladoMontanhas ? PassagemDaMontanha.SAIDA_MONTANHAS_Y : PassagemDaMontanha.SAIDA_VALE_Y;
 		if (passagemPeloLeste) {
 			x = ladoMontanhas ? 380 : 377;
-			y = ladoMontanhas ? 137 : 172;
+			y = ladoMontanhas ? 137 : 179;
 		}
 		ultimaPosicaoX = x - margemDaArte - player.mapaIdle[0].getWidth() / 2;
 		ultimaPosicaoY = y - margemDaArte - player.mapaIdle[0].getHeight() + ALTURA_PES / 2;
@@ -372,6 +381,7 @@ public class WorldMap extends Scene {
 	}
 
 	public void voltarWorldMap() {
+        contatoConiferas=false;
 
 		player.restaurarPosicaoNoMapa(ultimaPosicaoX, ultimaPosicaoY);
 		entradaEmAproximacao = -1;
@@ -581,7 +591,15 @@ public class WorldMap extends Scene {
 			// TOCA A CONFIRMAÇÃO DA ENTRADA NO CENÁRIO.
 		}
 
-		if (tocarPassagemDaMontanha(pesAntes, getPesNoMapa())) return;
+		atualizarConiferas(pesAntes,antigaX,antigaY);
+        if(contatoConiferas && player.action) {
+            if(Game.sceneManager.changeScene(SceneType.FLORESTA_DA_MONTANHA,ladoMontanha)){
+                audios.Audio.tocarConfirmar();
+                prepararRetornoDaFlorestaDaMontanha(ladoMontanha);
+                contatoConiferas=false;
+            }
+            return;
+        }
 
 		// SOM SINCRONIZADO COM A CAMINHADA NO MAPA.
 		boolean mudouFramePasso = player.mapaIndex != framePassoAntes;
@@ -627,17 +645,16 @@ public class WorldMap extends Scene {
 	}
 
 	private void renderNomeEntrada(Graphics g) {
-		int escolhida = getEntradaEmContato();
-
-		if (escolhida < 0) {
+        int escolhida = getEntradaEmContato();
+        if (!contatoConiferas && escolhida < 0) {
 			return;
 		}
 
 		Graphics desenho = g.create();
 
 		try {
-			String nome = nomeDaEntrada(escolhida);
-			java.awt.Rectangle entrada = getAreasEntradas()[escolhida];
+			String nome = contatoConiferas ? RegiaoMapa.FLORESTA_DA_MONTANHA.nome : nomeDaEntrada(escolhida);
+			java.awt.Rectangle entrada = contatoConiferas ? getPesNoMapa() : getAreasEntradas()[escolhida];
 
 			desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
 			java.awt.FontMetrics fonte = desenho.getFontMetrics();
@@ -713,29 +730,26 @@ public class WorldMap extends Scene {
 	}
 
 	private void desenharNovosPontos(Graphics g) {
-		for (int i = DESTINOS_ENTRADAS.length; i < DESTINOS_ENTRADAS.length + REGIOES.length; i++) {
-			RegiaoMapa regiao = REGIOES[i - DESTINOS_ENTRADAS.length];
-			if (regiao.entradaNaCaverna() || regiao.exigeJangada() || regiao == RegiaoMapa.FLORESTA_DA_MONTANHA) continue;
-			var area = areasEntradas[i];
-			int x = regiao == RegiaoMapa.LAGOA_DO_RIO ? regiao.xNaArte - margemDaArte : (int) area.getCenterX();
-			int y = (int) area.getCenterY();
-			desenharMarcadorRegiao(g, x, y);
-			if (regiao == RegiaoMapa.LAGOA_DO_RIO) desenharMarcadorRegiao(g, 338 - margemDaArte, y);
-		}
-		PontoDesembarque.desenharMarcador(g, PontoDesembarque.PIER_PRINCIPAL_TERRA_X - margemDaArte,
-				PontoDesembarque.PIER_PRINCIPAL_TERRA_Y - margemDaArte);
-		for (var ponto : CAIS)
-			PontoDesembarque.desenharMarcador(g, ponto.terraX - margemDaArte, ponto.terraY - margemDaArte);
-	}
+        for(int i=0;i<areasEntradas.length;i++){
+            if(i!=0 && i<DESTINOS_ENTRADAS.length+REGIOES.length)continue;
+            var a=areasEntradas[i];
+            PontoDesembarque.desenharMarcador(g,(int)a.getCenterX(),(int)a.getCenterY());
+        }
+        if(Game.inventoryMenuAtivo==null)return;
+        var j=Game.inventoryMenuAtivo.getInventory().jornada();
+        if(j.aulaDisponivel()){
+            var floresta=RegiaoMapa.FLORESTA_DA_MONTANHA;
+            inventario.DialogoLenhador.marcador(g,floresta.xNaArte-margemDaArte,
+                    floresta.yNaArte-margemDaArte,player.mapaIdle[0].getHeight());
+        }
+        if(!j.fogoAtivo())return;
+        boolean vila=j.lareira()==1;
+        int x=(vila?RegiaoMapa.VILAREJO.xNaArte:PontoDesembarque.PIER_PRINCIPAL_TERRA_X)-margemDaArte;
+        int y=(vila?RegiaoMapa.VILAREJO.yNaArte:PontoDesembarque.PIER_PRINCIPAL_TERRA_Y)-margemDaArte;
+        CenarioDoAbrigo.placa(g,vila?"▼ Casa do lenhador":"▼ Farol da vovó",x,y-17);
+    }
 
-	private static void desenharMarcadorRegiao(Graphics g, int x, int y) {
-		g.setColor(new Color(0x282633));
-		g.fillPolygon(new int[]{x, x + 3, x, x - 3}, new int[]{y - 3, y, y + 3, y}, 4);
-		g.setColor(new Color(0xffdf96));
-		g.fillRect(x - 1, y - 1, 3, 3);
-	}
-
-	private void renderColisoes(Graphics g) {
+    private void renderColisoes(Graphics g) {
 		if (!MOSTRAR_COLISOES) {
 			return;
 		}

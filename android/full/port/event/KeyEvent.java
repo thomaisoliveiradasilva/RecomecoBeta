@@ -1,0 +1,5 @@
+package port.event;
+public class KeyEvent {
+ public static final int VK_A=65,VK_BACK_SPACE=101,VK_D=68,VK_DOWN=103,VK_ENTER=104,VK_ESCAPE=105,VK_F11=106,VK_F5=107,VK_I=73,VK_J=74,VK_K=75,VK_L=76,VK_LEFT=112,VK_O=79,VK_PAGE_DOWN=114,VK_PAGE_UP=115,VK_PAUSE=116,VK_Q=81,VK_R=82,VK_RIGHT=119,VK_S=83,VK_SPACE=121,VK_TAB=122,VK_U=85,VK_UNDEFINED=124,VK_UP=125,VK_W=87;
+ public int code; public int getKeyCode(){return code;}
+}

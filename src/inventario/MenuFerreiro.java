@@ -20,7 +20,7 @@ public final class MenuFerreiro {
     private static final int PASSO = 27;
     private final InventoryMenu dono;
     private final ConstructionGrid receitas = new ConstructionGrid();
-    private final BufferedImage fundo = new Spritsheet("/res/menus/inventario.png")
+    private final BufferedImage fundo = Spritsheet.inventario()
             .getSprite(560, 0, LARGURA, ALTURA);
     private MesaFerreiro bancada;
     private Scene cena;
@@ -185,7 +185,7 @@ public final class MenuFerreiro {
             }
             desenho.setColor(new Color(60, 40, 25));
             desenho.drawString(aviso.isEmpty()
-                    ? "WASD: receitas | J: posicionar projeto | K: fechar" : aviso, x() + 20, y() + 310);
+                    ? input.Dicas.texto("WASD: receitas | J: posicionar projeto | K: fechar") : aviso, x() + 20, y() + 310);
         } finally {
             desenho.dispose();
         }

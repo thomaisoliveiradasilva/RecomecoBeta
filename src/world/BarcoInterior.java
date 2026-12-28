@@ -38,7 +38,7 @@ public class BarcoInterior extends Scene {
 	private static final int MENU_Y = Game.CANVASHEIGHT - 99;
 	private static final Rectangle PILOTAR = new Rectangle(24, 29, 152, 32);
 	private static final Rectangle LEVANTAR = new Rectangle(196, 29, 152, 32);
-	private static final Spritsheet ARTE_MENU = new Spritsheet("/res/menus/inventario.png");
+	private static final Spritsheet ARTE_MENU = Spritsheet.inventario();
 	private static final BufferedImage PERGAMINHO = ARTE_MENU.getSprite(2308, 638, 372, 48);
 	private static final BufferedImage BOTAO_MENU = ARTE_MENU.getSprite(2497, 386, 152, 32);
 
@@ -228,7 +228,6 @@ public class BarcoInterior extends Scene {
 		prepararSaltoParede(jogador);
 		jogador.tick();
 		aplicarImpulsoParede(jogador);
-		limitarQuedaNaParede(jogador);
 		Gravity.apply(jogador);
 		Collision.plataforma(jogador, piso);
 
@@ -255,7 +254,6 @@ public class BarcoInterior extends Scene {
 			jogador.setX(jogador.getX() + getParedeEsquerdaVeiculos() - corpo.x);
 
 		jogador.atualizarQuedaSemPulo();
-		atualizarPoseDeParede(jogador);
 	}
 
 	private double getEscalaSala() {
@@ -344,6 +342,7 @@ public class BarcoInterior extends Scene {
 	}
 
 	static void escreverCentralizado(Graphics g, String texto, int centro, int y) {
+        texto=input.Dicas.texto(texto);
 		g.drawString(texto, centro - g.getFontMetrics().stringWidth(texto) / 2, y);
 	}
 

@@ -45,6 +45,34 @@ public class ItemColetavel extends Entity {
 
 	// 0 = ícone normal; 1 e 2 = metades do tronco cortado.
 	private int varianteLenha;
+    private int costaY, lata, onda;
+    private boolean boia;
+    private static class Latas {
+        static final graficos.Spritsheet ARTE=new graficos.Spritsheet("/res/items/TODOS OS ITENS-.png");
+        static final BufferedImage[] IMAGENS=new BufferedImage[6];
+        static {
+            for(int i=0;i<6;i++) IMAGENS[i]=ARTE.getSprite(48+i%3*16,160+i/3*16,16,16);
+        }
+    }
+    public void posicionarNaCosta(int piso, boolean flutua, int variante) {
+        lata=variante;
+        costaY=1;
+        boia=flutua;
+        costaY=piso-(int)getCorpoParaApoio().getMaxY()+getY();
+        setY(costaY);
+        bloquearEntregaAutomatica();
+    }
+    public boolean flutuando(){return boia && !emLancamento;}
+    boolean naCosta(){return costaY!=0;}
+    boolean atualizarCosta(){
+        if(!naCosta() || emLancamento)return false;
+        if(!boia && getY()<costaY){
+            setY(Math.min(costaY,getY()+2));
+            return true;
+        }
+        setY(costaY+(boia?(int)Math.round(3*Math.sin(++onda/17.0+getX())):0));
+        return true;
+    }
 	private BufferedImage imagemDoApoio;
 	private int apoioEsquerda;
 	private int apoioDireita;
@@ -115,7 +143,11 @@ public class ItemColetavel extends Entity {
 
     }
 
-	public void bloquearEntregaAutomatica() {
+	private boolean premio;
+    public void marcarPremio(){ premio=true; bloquearEntregaAutomatica(); }
+    public boolean premio(){return premio;}
+
+    public void bloquearEntregaAutomatica() {
 		entregaAutomaticaPermitida = false;
 	}
 
@@ -289,7 +321,8 @@ public class ItemColetavel extends Entity {
 
 	@Override
 	public void render(Graphics g) {
-		renderParaColeta(g);
+		if(premio)graficos.BrilhoPremio.desenhar(g,getX()+getWidth()/2,getY()+getHeight()/2,26);
+        renderParaColeta(g);
 
 		if (!emLancamento && pilha.getQuantidade() > 1) {
 			graficos.NumerosPixel.desenharQuantidade(g, pilha.getQuantidade(), getX() + getWidth(),
@@ -312,6 +345,7 @@ public class ItemColetavel extends Entity {
 	}
 
 	private BufferedImage imagemAtual() {
+        if(tipo==TipoItem.LATINHA && naCosta())return Latas.IMAGENS[lata];
 		if (tempoAnimacaoMineracao >= 0) {
 			return tiles.ArteEscavacao.queda(tiles.ArteEscavacao.linhaDoMinerio(tipo),
 					tempoAnimacaoMineracao / TICKS_POR_QUADRO_MINERACAO);
@@ -354,6 +388,12 @@ public class ItemColetavel extends Entity {
 		d.logico(c + ".entregaAutomaticaPermitida", entregaAutomaticaPermitida);
 		d.logico(c + ".descartadoPeloJogador", descartadoPeloJogador);
 		d.inteiro(c + ".varianteLenha", varianteLenha);
+        if(premio)d.logico(c+".premio",true);
+        if(naCosta()){
+            d.inteiro(c+".costaY",costaY);
+            d.logico(c+".boia",boia);
+            d.inteiro(c+".lata",lata);
+        }
 
 		// UMA COLETA INTERROMPIDA RETORNA AO CHÃO SOMENTE NA CÓPIA SALVA.
 		if (cancelarColeta) {
@@ -374,7 +414,13 @@ public class ItemColetavel extends Entity {
 		if (conteudo == null) return null;
 
 		ItemColetavel a = new ItemColetavel(0, 0, conteudo);
-		a.x = d.decimal(c + ".x");
+		if(d.contem(c+".costaY")){
+            a.costaY=d.intervalo(c+".costaY",1,1000);
+            a.boia=d.logico(c+".boia");
+            a.lata=d.intervalo(c+".lata",0,5);
+        }
+        a.premio=d.contem(c+".premio") && d.logico(c+".premio");
+        a.x = d.decimal(c + ".x");
 		a.y = d.decimal(c + ".y");
 		a.emLancamento = d.logico(c + ".emLancamento");
         a.quedaFisica = d.contem(c + ".quedaFisica") && d.logico(c + ".quedaFisica");

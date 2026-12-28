@@ -43,6 +43,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		atualizarBloqueioTransicao();
 		if (pressionado) {
 			boolean novo = teclasControle.add(tecla);
+            if (!novo && (player.celebrandoPremio() || tecla==KeyEvent.VK_M)) return;
 			if (!novo && inventoryMenu.estaComAmoladorAberto()) return;
 			if (ehDirecionalConstrucao(tecla)) atualizarBloqueioTransicao();
 
@@ -68,7 +69,12 @@ public class Keyboard implements KeyListener, FocusListener {
 		}
 	}
 
-	public int teclaYControle() {
+	int paginaOuHotbar(boolean proxima) {
+        if(inventoryMenu.estaComBauAberto()) return proxima?KeyEvent.VK_PAGE_DOWN:KeyEvent.VK_PAGE_UP;
+        return proxima?KeyEvent.VK_O:KeyEvent.VK_Q;
+    }
+
+    public int teclaYControle() {
 		if (Game.estudoMesa.estaAtivo() || inventoryMenu.estaComLojaVovoAberta()
 				|| inventoryMenu.estaComAmoladorAberto()) return KeyEvent.VK_U;
 		if (!inventoryMenu.estaAberto() && Game.sceneManager != null
@@ -78,6 +84,9 @@ public class Keyboard implements KeyListener, FocusListener {
 	}
 
 	public void cancelarControle() {
+        if(inventoryMenu.getInventory().jornada().falando()){inventoryMenu.getInventory().jornada().voltarPergunta();return;}
+        var entrega=inventoryMenu.getInventory().jornada().menu();
+        if(entrega!=null){ entrega.tecla(KeyEvent.VK_K); return; }
         // B segue as mesmas etapas de voltar/cancelar usadas por K nos menus.
         if (inventoryMenu.estaAberto() || inventoryMenu.estaAbrindoBau() || Game.estudoMesa.estaAtivo()) {
             processarPressionamento(KeyEvent.VK_K);
@@ -112,6 +121,7 @@ public class Keyboard implements KeyListener, FocusListener {
 
 	// A confirma menus/construções e pula no cenário lateral; X interage e pega.
 	public int teclaAControle() {
+        if(inventoryMenu.getInventory().jornada().falando() || inventoryMenu.getInventory().jornada().menu()!=null)return KeyEvent.VK_J;
 		if (Game.menuInicial.estaAberto()) {
 			return KeyEvent.VK_J;
 		}
@@ -187,7 +197,8 @@ public class Keyboard implements KeyListener, FocusListener {
 	public void sincronizarControle() {
 		atualizarBloqueioTransicao();
 
-		boolean livre = !Game.menuInicial.estaAberto() && Game.sceneManager != null
+		boolean livre = !player.celebrandoPremio() && !inventoryMenu.getInventory().jornada().falando() && inventoryMenu.getInventory().jornada().menu()==null
+                && !Game.menuInicial.estaAberto() && Game.sceneManager != null
 				&& !Game.sceneManager.estaEmTransicao() && !inventoryMenu.estaAberto() && !inventoryMenu.estaAbrindoBau()
 				&& !inventoryMenu.getHotbar().seletorEquipamentosAberto()
 				&& (Game.construtor == null || !Game.construtor.estaPosicionando())
@@ -453,6 +464,9 @@ public class Keyboard implements KeyListener, FocusListener {
 		int tecla = e.getKeyCode();
 
 		boolean novo = teclasTeclado.add(tecla);
+        if(novo)Dicas.teclado();
+        if (!novo && (player.celebrandoPremio() || tecla == KeyEvent.VK_M)) return;
+        if (player.celebrandoPremio() && tecla == KeyEvent.VK_F5) { player.iniciarIdleAoEntrar(); return; }
 		if (tecla == KeyEvent.VK_F5 && Game.sceneManager != null && !Game.menuInicial.estaAberto()) {
 			if (novo) Game.saves.solicitarSalvar();
 			return;
@@ -524,7 +538,7 @@ public class Keyboard implements KeyListener, FocusListener {
 				|| !Game.sceneManager.getCurrentScene().abrirSerraParaManutencao(player, inventoryMenu)) {
 			return false;
 		}
-		prepararEntradaMenuSerra();
+		prepararEntradaMenu();
 		return true;
 	}
 
@@ -533,11 +547,11 @@ public class Keyboard implements KeyListener, FocusListener {
 				|| !Game.sceneManager.getCurrentScene().abrirSerraSobCoberturaEmContato(player, inventoryMenu)) {
 			return false;
 		}
-		prepararEntradaMenuSerra();
+		prepararEntradaMenu();
 		return true;
 	}
 
-	private void prepararEntradaMenuSerra() {
+	private void prepararEntradaMenu() {
 		inventoryMenu.getHotbar().fecharSeletorEquipamentos(false);
 		pararColetaContinua();
 		pararDescarteContinuo();
@@ -547,10 +561,43 @@ public class Keyboard implements KeyListener, FocusListener {
 	}
 
 	private void processarPressionamento(int tecla) {
+        if (player.celebrandoPremio()) {
+            player.iniciarIdleAoEntrar();
+            if (tecla!=KeyEvent.VK_BACK_SPACE && tecla!=KeyEvent.VK_PAUSE && tecla!=KeyEvent.VK_M) return;
+        }
 		if (direcionaisBloqueadosRetorno.contains(tecla)) return;
 		if (Game.sceneManager != null && !Game.sceneManager.estaEmTransicao() && !Game.menuInicial.estaAberto()) {
 			Scene cena = Game.sceneManager.getCurrentScene();
-			if (cena instanceof world.CaisDeDesembarque cais && cais.oficinaAberta()) {
+			var jornada=inventoryMenu.getInventory().jornada();
+            if(jornada.falando()){
+                switch(tecla) {
+                    case KeyEvent.VK_K -> jornada.voltarPergunta();
+                    case KeyEvent.VK_W,KeyEvent.VK_UP -> jornada.moverVertical(-1);
+                    case KeyEvent.VK_S,KeyEvent.VK_DOWN -> jornada.moverVertical(1);
+                    case KeyEvent.VK_A,KeyEvent.VK_LEFT -> jornada.moverOpcao(-1);
+                    case KeyEvent.VK_D,KeyEvent.VK_RIGHT -> jornada.moverOpcao(1);
+                }
+                if(tecla==KeyEvent.VK_J && !jPressionado){
+                    jPressionado=true;
+                    cena.falarComLenhador(player);
+                }
+                return;
+            }
+            var entrega=jornada.menu();
+            if(entrega!=null){
+                if(tecla==KeyEvent.VK_J && jPressionado)return;
+                if(tecla==KeyEvent.VK_J)jPressionado=true;
+                entrega.tecla(tecla);
+                return;
+            }
+            if (tecla==KeyEvent.VK_M && !Game.estudoMesa.estaAtivo()
+                    && (!inventoryMenu.estaAberto() || inventoryMenu.estaComMissoesAbertas())
+                    && !Game.construtor.estaPosicionando() && !Game.editorBau.estaAtivo()) {
+                prepararEntradaMenu();
+                inventoryMenu.alternarMissoes();
+                return;
+            }
+            if (cena instanceof world.CaisDeDesembarque cais && cais.oficinaAberta()) {
 				boolean novoJ = tecla == KeyEvent.VK_J && !jPressionado;
 				if (tecla == KeyEvent.VK_J) jPressionado = true;
 				if (tecla == KeyEvent.VK_K || tecla == KeyEvent.VK_ESCAPE) voltarEdicaoPressionado = true;
@@ -610,6 +657,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		if (tecla == KeyEvent.VK_BACK_SPACE && !Game.menuInicial.estaAberto()) {
 			if (backspacePressionado) return;
 			backspacePressionado = true;
+            
 			if (inventoryMenu.estaAbrindoBau()) inventoryMenu.cancelarAberturaBau();
 			if (Game.estudoMesa.estaAtivo()) Game.estudoMesa.solicitarFechar();
 			inventoryMenu.getHotbar().fecharSeletorEquipamentos(false);
@@ -1022,7 +1070,15 @@ public class Keyboard implements KeyListener, FocusListener {
 			return;
 		}
 
-		if (novoPressionamentoJ && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
+		// A carga ao alcance tem prioridade sobre os menus do cenário.
+		boolean priorizarCarga = novoPressionamentoJ && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
+				&& Game.sceneManager.getCurrentScene() instanceof world.SceneRecursos recursosDaCena
+				&& !player.estaEmPosturaBaixa() && !player.estaCarregandoEscada()
+				&& recursosDaCena.temObjetoSoltoParaPegar(player);
+
+		if (novoPressionamentoJ && !priorizarCarga && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
+				&& (inventoryMenu.getHotbar().getIndice() == 0 || inventoryMenu.getHotbar().getItemSelecionado() == null)
+				&& !Game.sceneManager.getCurrentScene().temItemColetavel(player)
 				&& Game.sceneManager.getCurrentScene().abrirBauEmContato(player, inventoryMenu)) {
 			pararColetaContinua();
 			pararDescarteContinuo();
@@ -1046,6 +1102,15 @@ public class Keyboard implements KeyListener, FocusListener {
 				player.repetirBombeamento();
 				player.definirBombeamentoContinuo(true);
 			}
+			return;
+		}
+
+		if (novoPressionamentoJ && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
+				&& Game.sceneManager.getCurrentScene().falarComLenhador(player)) {
+			pararColetaContinua();
+			pararDescarteContinuo();
+			repeticaoItemParar();
+			player.setAction(false);
 			return;
 		}
 
@@ -1078,6 +1143,14 @@ public class Keyboard implements KeyListener, FocusListener {
 				cenaEmDescarte = cena;
 				cena.solicitarDescarte(barra.getIndice());
 				cena.setDescarteContinuo(true);
+				return;
+			}
+
+			if (priorizarCarga) {
+				pararColetaContinua();
+				pararDescarteContinuo();
+				repeticaoItemParar();
+				player.setAction(true);
 				return;
 			}
 
@@ -1136,7 +1209,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		// O contato com a serra precede as demais interações do cenário.
 		if (novoPressionamentoJ
 				&& Game.sceneManager.getCurrentScene().abrirSerraEmContato(player, inventoryMenu)) {
-			prepararEntradaMenuSerra();
+			prepararEntradaMenu();
 			return;
 		}
 
@@ -1323,8 +1396,10 @@ public class Keyboard implements KeyListener, FocusListener {
 
 				player.setAction(false);
 
-				cenaEmDescarte = Game.sceneManager.getCurrentScene();
-
+				cenaEmDescarte = cena;
+				var alcanceBau = player.getHitbox();
+				alcanceBau.grow(8, 2);
+				if (cena.colideComBau(alcanceBau)) cena.solicitarDescarte(inventoryMenu.getHotbar().getIndice());
 				cenaEmDescarte.setDescarteContinuo(true);
 				return;
 			}

@@ -68,8 +68,39 @@ public final class CaisDeDesembarque extends CenarioDoAbrigo {
         }
         fundoDoMar = new PlataformaInclinada(perfil);
         plataformas.addFirst(fundoDoMar);
+        espalharLixo();
+        adicionarLixoDoVilarejo();
         conves = Barco.criarPisoConves(BARCO_X, PISO + Barco.profundidadeDoConves(), espelhado ? LARGURA : 0);
     }
+
+    private void adicionarLixoDoVilarejo() {
+        if (ponto != PontoDesembarque.VILAREJO) return;
+        int x=48;
+        for (var tipo : inventario.JornadaLenhador.LIXO) {
+            var item=new items.ItemColetavel(0,0,new inventario.ItemStack(tipo,100));
+            item.setX(x-item.getWidth()/2);
+            item.posicionarNaCosta(PISO,false,0);
+            coletorItens.adicionar(item);
+            x+=80;
+        }
+    }
+
+    @Override public void salvarEstadoMundo(save.DadosSave d,String c) {
+        super.salvarEstadoMundo(d,c);
+        if (ponto==PontoDesembarque.VILAREJO) d.logico(c+".pilhasVilarejo",true);
+    }
+
+    @Override public Runnable prepararEstadoMundo(save.DadosSave d,String c,save.ContextoMundo contexto) {
+        var restaurar=super.prepararEstadoMundo(d,c,contexto);
+        return () -> {
+            restaurar.run();
+            if (!d.contem(c+".pilhasVilarejo")) adicionarLixoDoVilarejo();
+        };
+    }
+
+    @Override int fundoLixo(int x){return fundoDoMar.alturaEm(x);}
+    int margemLixo(int x){return xNoCais(x);}
+    int superficieLixo(){return superficie;}
 
     boolean entrarDaTerra(Player jogador) { return viajar(jogador, this, xNoCais(92), PISO, false); }
 
@@ -107,7 +138,7 @@ public final class CaisDeDesembarque extends CenarioDoAbrigo {
     }
 
     @Override public boolean permiteConstrucao() { return false; }
-    @Override public boolean usaSomDePassoNaMadeira() { return true; }
+    @Override public boolean usaSomDePassoNaMadeira() { return xNoCais((int)player.getHitbox().getCenterX())>=INICIO_TABLADO; }
     @Override public boolean jogadorEstaNaAgua() { return nado.ativo(); }
 
     @Override public boolean objetoNaAgua(Rectangle corpo) {
@@ -246,12 +277,12 @@ public final class CaisDeDesembarque extends CenarioDoAbrigo {
         renderizarConstrucoes(g);
         renderizarObjetos(g);
         renderizarCarrocasAtras(g);
-        renderizarItensNoChao(g);
         player.renderTroncos(g);
         if (nado.ativo()) nado.render(g, player);
         else player.render(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
+        renderizarItensNoChao(g);
         player.renderObjetoNasMaos(g);
         for (var efeito : efeitosImpacto) efeito.render(g);
         if (costaContinental != null) costaContinental.renderSuperficie(g);

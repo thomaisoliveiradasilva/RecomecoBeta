@@ -198,7 +198,7 @@ public class Game extends Canvas {
 	private void reiniciarPartida() {
 		saves.cancelarSolicitacao();
 
-		player = new Player(40, 100, 16, 32, sprite.getSprite(112, 64, 16, 32));
+		player = new Player(300, 170, 16, 32, sprite.getSprite(112, 64, 16, 32));
 
 		inventoryMenu.reiniciarPartida();
 		inventoryMenuAtivo = inventoryMenu;
@@ -236,10 +236,10 @@ public class Game extends Canvas {
 			frequenciaTela = hz > 0 ? hz : 60;
 		}
 		PixelViewport area = calcularAreaDeApresentacao();
-		int novaEscala = Math.max(1, area.largura() / CANVASWIDTH);
-		if (quadroFinal == null || quadroFinal.getWidth() != area.largura()
-				|| quadroFinal.getHeight() != area.altura()) {
-			quadroFinal = new BufferedImage(area.largura(), area.altura(), BufferedImage.TYPE_INT_RGB);
+		// O mundo mantém a grade inteira. A apresentação ajusta o quadro ao monitor.
+		int novaEscala = Math.max(1, Math.min(area.largura() / CANVASWIDTH, area.altura() / CANVASHEIGHT));
+		if (quadroFinal == null || escalaApresentacao != novaEscala) {
+			quadroFinal = new BufferedImage(CANVASWIDTH * novaEscala, CANVASHEIGHT * novaEscala, BufferedImage.TYPE_INT_RGB);
 		}
 		escalaApresentacao = novaEscala;
 	}
@@ -357,6 +357,7 @@ public class Game extends Canvas {
 		}
 	}
 
+	// CONDIG PRINCIPAL DO JOGO
 	public static void main(String[] args) throws Exception {
 		if (input.XboxRuntime.launchWithLibraryIfNeeded(Game.class, args))
 			return;
@@ -391,6 +392,7 @@ public class Game extends Canvas {
 
 			@Override
 			public void mousePressed(java.awt.event.MouseEvent evento) {
+                if (player!=null && player.celebrandoPremio()) return;
 
 				if (sceneManager == null || sceneManager.estaEmTransicao()) {
 					return;
@@ -404,8 +406,19 @@ public class Game extends Canvas {
 				}
 
 				requestFocusInWindow();
+                var jornada=inventoryMenu.getInventory().jornada();
+                if (!menuInicial.estaAberto() && !inventoryMenu.estaAberto() && jornada.falando()) {
+                    if(evento.getButton()==1) jornada.clicarOpcao(ponto.x,ponto.y);
+                    return;
+                }
+                var entrega=jornada.menu();
+                if (!menuInicial.estaAberto() && entrega!=null) {
+                    if(evento.getButton()==1)entrega.clicar(ponto.x,ponto.y);
+                    else entrega.tecla(java.awt.event.KeyEvent.VK_K);
+                    return;
+                }
 
-				if (!menuInicial.estaAberto() && sceneManager.getCurrentScene() instanceof world.BarcoInterior cabine
+                if (!menuInicial.estaAberto() && sceneManager.getCurrentScene() instanceof world.BarcoInterior cabine
 						&& cabine.menuVolanteAberto()) {
 					if (evento.getButton() == java.awt.event.MouseEvent.BUTTON1) cabine.clicarVolante(ponto.x, ponto.y);
 					return;
@@ -493,9 +506,6 @@ public class Game extends Canvas {
 						return;
 					}
 				}
-
-				// Demais situações: mesma ação da tecla J.
-				keyboard.comandoMouse(true);
 			}
 
 			@Override
@@ -676,7 +686,8 @@ public class Game extends Canvas {
 			return;
 		}
 
-		cicloDiaNoite.tick();
+		var conversa=inventoryMenu.getInventory().jornada();
+        if (!conversa.falando() && conversa.menu()==null) cicloDiaNoite.tick();
 		Scene cenaAntes = sceneManager.getCurrentScene();
 		int xAntes = player.getX();
 		double xPrecisoAntes = player.getXPreciso();
@@ -698,9 +709,6 @@ public class Game extends Canvas {
 		atualizarChuva(cenaDepois, true);
 		Audio.atualizarSomPederneira(player.estaUsandoPederneira());
 
-		// CENÁRIOS QUE USAM O SOM DOS PASSOS NA AREIA.
-		boolean cenaComAreia = cenaDepois instanceof world.PraiaPequena || cenaDepois instanceof world.PraiaCoqueiral
-				|| cenaDepois instanceof world.PontaDePedra || cenaDepois instanceof world.ForestBambu;
 
 		boolean mesmaCena = cenaAntes == cenaDepois;
 		boolean rastejando = player.estaRastejando();
@@ -715,24 +723,10 @@ public class Game extends Canvas {
 		// EXECUTA UMA VEZ NO INÍCIO DE CADA FRAME DE PISADA.
 		if (mesmaCena && seMoveu && noChao && mudouFrame && peTocouChao
 				&& !player.estaNaEscada() && !cenaDepois.jogadorEstaNaAgua()) {
-			if (rastejando || cenaDepois instanceof world.Subsolo) {
-				Audio.tocarPassoNaAreia();
-			} else if (cenaDepois.usaSomDePassoNaMadeira()) {
-				Audio.tocarPassoNaMadeira();
-
-			} else if (cenaDepois instanceof world.Pier) {
-				world.Pier pier = (world.Pier) cenaDepois;
-
-				// NO PÍER, A SUPERFÍCIE DEFINE O SOM.
-				if (pier.estaPisandoNaPonte(player)) {
-					Audio.tocarPassoNaMadeira();
-				} else {
-					Audio.tocarPassoNaAreia();
-				}
-
-			} else if (cenaComAreia) {
-				Audio.tocarPassoNaAreia();
-			}
+			if(cenaDepois.sobrePisoDeMadeira(player)
+                    || cenaDepois instanceof world.Pier pier && pier.estaPisandoNaPonte(player)){
+                Audio.tocarPassoNaMadeira();
+            } else if(!(cenaDepois instanceof world.WorldMap)) Audio.tocarPassoNaAreia();
 		}
 
 	}
@@ -827,9 +821,9 @@ public class Game extends Canvas {
 			desenharCamada(avisoColeta::render);
 			desenharCamada(inventoryMenu::renderAvisoSave);
 			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo()
-					&& !inventoryMenu.getHotbar().seletorEquipamentosAberto()
 					&& !construtor.estaPosicionando() && !editorBau.estaAtivo()) {
 				desenharCamada(cicloDiaNoite::renderRelogio);
+                if (!exibeHudLateral) desenharCamada(inventoryMenu::renderAvisoMissao);
 			}
 			if (exibeHudLateral) {
 				java.awt.Point cabeca = cena.getCabecaPlayerNaTela(player);
@@ -844,6 +838,8 @@ public class Game extends Canvas {
 				desenharCamada(submarino::renderPainel);
 			if (cena instanceof world.CaisDeDesembarque cais && cais.oficinaAberta())
 				desenharCamada(cais::renderPainelOficina);
+            var entrega=inventoryMenu.getInventory().jornada().menu();
+            if(entrega!=null)desenharCamada(entrega::render);
 		}
 
 		Graphics2D compor = quadroFinal.createGraphics();
@@ -867,31 +863,17 @@ public class Game extends Canvas {
 		configurarPixels(tela);
 
 		PixelViewport area = PixelViewport.calcular(largura, altura, CANVASWIDTH, CANVASHEIGHT);
-		if (quadroFinal == null || quadroFinal.getWidth() != area.largura()
-				|| quadroFinal.getHeight() != area.altura()) {
-			tela.setColor(Color.BLACK);
-			tela.fillRect(0, 0, largura, altura);
-			return;
-		}
-
-		int direita = area.x() + area.largura();
-		int base = area.y() + area.altura();
-		tela.setColor(Color.BLACK);
-		tela.fillRect(0, 0, largura, area.y());
-		tela.fillRect(0, base, largura, altura - base);
-		int topoVisivel = Math.max(0, area.y());
-		int alturaVisivel = Math.min(altura, base) - topoVisivel;
-		tela.fillRect(0, topoVisivel, area.x(), alturaVisivel);
-		tela.fillRect(direita, topoVisivel, largura - direita, alturaVisivel);
-
-		// Cópia 1:1: o mundo já foi desenhado na resolução física final.
-		tela.drawImage(quadroFinal, area.x(), area.y(), null);
+		if (quadroFinal == null) return;
+		// Evita repetir e pular colunas de pixels quando a janela exige escala fracionária.
+        if (area.largura()!=quadroFinal.getWidth() || area.altura()!=quadroFinal.getHeight())
+            tela.setRenderingHint(RenderingHints.KEY_INTERPOLATION, RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        tela.drawImage(quadroFinal, area.x(), area.y(), area.largura(), area.altura(), null);
 
 		if (!menuInicial.estaAberto()) {
 			Graphics2D transicao = (Graphics2D) tela.create();
 			try {
 				transicao.translate(area.x(), area.y());
-				transicao.scale(escalaApresentacao, escalaApresentacao);
+				transicao.scale((double) area.largura() / CANVASWIDTH, (double) area.altura() / CANVASHEIGHT);
 				sceneManager.renderTransicao(transicao);
 			} finally {
 				transicao.dispose();

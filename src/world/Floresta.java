@@ -9,6 +9,7 @@ import graficos.Spritsheet;
 import graficos.SpritePixel;
 import inventario.Hotbar;
 import main.Game;
+import objetos.arvores.ArvoreQuadrada;
 import plataformas.Plataforma;
 
 public class Floresta extends CenarioDoAbrigo {
@@ -25,6 +26,28 @@ public class Floresta extends CenarioDoAbrigo {
         adicionarPlataforma(16, 128, 126);
         adicionarPlataforma(144, 256, 160);
         adicionarPlataforma(432, ARTE.getWidth(), 126);
+        adicionarArvoresDeCorte();
+    }
+
+    private void adicionarArvoresDeCorte() {
+        // Centros dos troncos nos espaços entre as frutíferas da arte.
+        for (int centro : new int[]{144, 266, 385}) {
+            objetos.add(new ArvoreQuadrada((centro - 56) * ESCALA, PISO - 112 * ESCALA, 160, 112, null));
+        }
+    }
+
+    @Override public void salvarEstadoMundo(save.DadosSave dados, String chave) {
+        super.salvarEstadoMundo(dados, chave);
+        dados.logico(chave + ".arvoresDeCorte", true);
+    }
+
+    @Override public Runnable prepararEstadoMundo(save.DadosSave dados, String chave, save.ContextoMundo contexto) {
+        Runnable restaurar = super.prepararEstadoMundo(dados, chave, contexto);
+        if (dados.contem(chave + ".arvoresDeCorte")) return restaurar;
+        return () -> {
+            restaurar.run();
+            adicionarArvoresDeCorte();
+        };
     }
 
     private void adicionarPlataforma(int inicio, int fim, int altura) {

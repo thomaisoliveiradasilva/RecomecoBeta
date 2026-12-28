@@ -15,7 +15,6 @@ import tiles.Rio;
 import tiles.Tile;
 import graficos.Spritsheet;
 import inventario.Hotbar;
-import veiculos.Carroca;
 import objetos.arvores.ArvoreQuadrada;
 import objetos.PecaMadeira;
 import items.TipoItem;
@@ -35,11 +34,25 @@ public class PraiaPequena extends SceneRecursos {
 	public Spritsheet sprite; // SPRITES DO JOGO
 
 	// CONTRUTOR
-	public PraiaPequena(Player player, Hotbar hotbar) {
+	@Override public Runnable prepararEstadoMundo(save.DadosSave dados, String chave, save.ContextoMundo contexto) {
+        var restaurar=super.prepararEstadoMundo(dados,chave,contexto);
+        return () -> {
+            restaurar.run();
+            // Antes do aluguel a primeira entrada era a carroça de teste na praia.
+            if(!dados.contem("mundo.cenas.ferroVelho.baus.quantidade") && !objetos.isEmpty()
+                    && objetos.get(0) instanceof veiculos.Carroca c && c.getX()==25
+                    && c.getY()==297-(int)(32*Game.WORLD_SCALE) && !c.alugada()
+                    && !c.temCargaParaDesmontagem() && c.listarFilaViagem().size()==1)
+                objetos.remove(0);
+        };
+    }
+
+    public PraiaPequena(Player player, Hotbar hotbar) {
 
 		// JOGADOR
 		super(player, hotbar);
 		configurarLarguraCenario(2400);
+		espalharLixo();
 		this.player = player;
 
 		// CRIANDO OBJETOS PARA SEREM COLOCADOS NO CENARIO
@@ -52,8 +65,6 @@ public class PraiaPequena extends SceneRecursos {
 
 		plataformas.add(new Plataforma(-MARGEM_CHAO, 285, getLarguraCenario() + MARGEM_CHAO, 16));
 		
-		// CARROÇA PRONTA PERTO DA ENTRADA, APOIADA NO CHÃO.
-		objetos.add(new Carroca(25, 285 + 12 - (int) (32 * Game.WORLD_SCALE)));
 
 		// COLOCA A SERRA PERTO DA ENTRADA PARA TESTAR O MENU.
 		int serraX = 350;
@@ -209,7 +220,6 @@ public class PraiaPequena extends SceneRecursos {
         // Ordem visual: carroças, escadas e jogador com sua carga.
 
 		player.renderTroncos(g);
-		renderizarItensNoChao(g);
 		player.render(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
@@ -222,6 +232,7 @@ public class PraiaPequena extends SceneRecursos {
 			efeito.render(g);
 		// A ESCADA JÁ É DESENHADA NO OMBRO PELO PLAYER.
 		// IMPEDE QUE ELA TAMBÉM APAREÇA NA POSIÇÃO ANTIGA DO CENÁRIO.
+		renderizarItensNoChao(g);
 		player.renderObjetoNasMaos(g);
 
 		// COLISION BARRA DE TESTE

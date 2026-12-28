@@ -19,6 +19,7 @@ import objetos.Barco;
 import plataformas.PlataformaInclinada;
 
 public final class ConvesNoMar extends CenarioDoAbrigo {
+    @Override public boolean usaSomDePassoNaMadeira(){return true;}
     private static final int BORDA_CONVES_Y = 272;
     private static final int PISO = BORDA_CONVES_Y + Barco.profundidadeDoConves();
     private static final int LARGURA = 1088;
@@ -170,11 +171,60 @@ public final class ConvesNoMar extends CenarioDoAbrigo {
                 && Game.sceneManager.atravessarPorta(cabine, cabine.getEntradaX(), cabine.getEntradaY());
     }
 
+    // A corrente leva as mesmas pilhas do pier ao mar aberto. O pier guarda o estado salvo.
+    private volatile boolean recolherLixo;
+    private volatile items.ItemColetavel aoAlcance;
+    private items.ColetorItens corrente(){
+        return Game.sceneManager.getBeach().coletorItens;
+    }
+    private int deslocamentoX(items.ItemColetavel item){
+        int x=item.getX();
+        return x<1130 ? -780 : -450;
+    }
+    private int deslocamentoY(items.ItemColetavel item){
+        return SUPERFICIE-item.getY()-item.getHeight()/2+
+                (int)Math.round(3*Math.sin(tempoNaRegiao/17.0+item.getX()));
+    }
+    private void desenharCorrente(Graphics g){
+        for(var item:corrente().lixoCosteiro())if(item.flutuando()){
+            var d=g.create();
+            d.translate(deslocamentoX(item),deslocamentoY(item));
+            item.render(d);
+            d.dispose();
+        }
+    }
+    @Override public boolean temItemColetavel(Player p){
+        return aoAlcance!=null || super.temItemColetavel(p);
+    }
+    @Override public void solicitarColeta(){
+        if(aoAlcance!=null)recolherLixo=true;
+        else super.solicitarColeta();
+    }
+    private void atualizarCorrente(){
+        var alcance=player.getHitbox();
+        alcance.grow(16,12);
+        items.ItemColetavel perto=null;
+        if(nado.ativo() && !pilotandoSubmarino()){
+            for(var item:corrente().lixoCosteiro())if(item.flutuando()){
+                var r=new Rectangle(item.getHitbox());
+                r.translate(deslocamentoX(item),deslocamentoY(item));
+                if(alcance.intersects(r)){perto=item;break;}
+            }
+        }
+        if(recolherLixo){
+            recolherLixo=false;
+            if(perto!=null && perto==aoAlcance) corrente().recolherFlutuante(perto,getHotbarSave());
+            perto=null;
+        }
+        aoAlcance=perto;
+    }
+
     @Override public void tick() {
         tempoNaRegiao++;
         if (avisoResgate > 0) avisoResgate--;
         barco.atualizarFlutuacao();
         super.tick();
+        atualizarCorrente();
     }
 
     @Override protected void atualizarMovimentoDoJogador() {
@@ -291,6 +341,7 @@ public final class ConvesNoMar extends CenarioDoAbrigo {
     @Override public void render(Graphics g) {
         iniciarCamera2D(g, player);
         renderizarCenario(g);
+        renderizarMadeiras(g);
         var conves = (java.awt.Graphics2D) g.create();
         try {
             conves.transform(barco.transformacaoBalanco(BARCO_X + Barco.escala(104), BORDA_CONVES_Y, 1));
@@ -304,7 +355,6 @@ public final class ConvesNoMar extends CenarioDoAbrigo {
         } finally {
             conves.dispose();
         }
-        renderizarItensNoChao(g);
         if (submarinoNaSuperficieX != null)
             ArteMergulho.desenharSubmarino(g, submarinoNaSuperficieX - 40, PE_FLUTUANDO - 65, 80, 50, true);
         if (nado.ativo()) {
@@ -333,6 +383,8 @@ public final class ConvesNoMar extends CenarioDoAbrigo {
                 }
             }
         }
+        renderizarItensNoChao(g);
+        desenharCorrente(g);
         tiles.Mar.renderizarSuperficie(g, 0, SUPERFICIE, LARGURA, 32);
         nado.renderRespingos(g);
         int abissal = PE_FLUTUANDO + OceanoProfundo.INICIO_ABISSAL;

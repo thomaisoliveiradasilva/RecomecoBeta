@@ -32,6 +32,7 @@ public class CasaInterior extends SceneRecursos {
 
 	private final Player jogador;
 	private final Scene exterior;
+	private final int larguraSala;
 
 
 	// COORDENADAS DA PORTA MEDIDAS NO PNG ATUALIZADO.
@@ -48,17 +49,22 @@ public class CasaInterior extends SceneRecursos {
 
     public CasaInterior(Player jogador, Hotbar hotbar, Scene exterior, construcao.PortaInterior portaOrigem) {
 
+		this(jogador, hotbar, exterior, portaOrigem, LARGURA);
+	}
+
+	protected CasaInterior(Player jogador, Hotbar hotbar, Scene exterior, construcao.PortaInterior portaOrigem, int larguraSala) {
 		super(jogador, hotbar);
+		this.larguraSala = larguraSala;
 
 		this.jogador = jogador;
 		this.exterior = exterior;
         this.portaOrigem = portaOrigem;
         portaSaida = criarPortaSaida();
         adicionarPortaInterior(portaSaida);
-		plataformas = List.of(new Plataforma(0, PISO_Y, LARGURA, 1));
+		plataformas = List.of(new Plataforma(0, PISO_Y, larguraSala, 1));
 
 		// PERMITE À CÂMERA MOSTRAR AS EXTREMIDADES DA SALA.
-		configurarLarguraCenario(LARGURA);
+		configurarLarguraCenario(larguraSala);
 	}
 
     private static BufferedImage criarFundo(boolean vazio) {
@@ -82,6 +88,11 @@ public class CasaInterior extends SceneRecursos {
         Runnable mundo = super.prepararEstadoMundo(dados,chave,contexto);
         return () -> {
             mundo.run();
+            if (dados.contem(chave + ".retornoX")) {
+                retornoX = dados.inteiro(chave + ".retornoX");
+                retornoY = dados.inteiro(chave + ".retornoY");
+                cameraVertical = dados.inteiro(chave + ".cameraVertical");
+            }
             portaSaida = getPortasInteriores().stream().filter(construcao.PortaInterior::ehSaida).findFirst().orElse(null);
             if (portaSaida == null) { portaSaida = criarPortaSaida(); adicionarPortaInterior(portaSaida); }
             if (portaOrigem == null)
@@ -91,6 +102,13 @@ public class CasaInterior extends SceneRecursos {
 
 	static int escala(int valor) {
 		return (int) Math.round(valor * ESCALA_INTERIOR);
+	}
+
+	@Override public void salvarEstadoMundo(save.DadosSave d, String chave) {
+		super.salvarEstadoMundo(d, chave);
+		d.inteiro(chave + ".retornoX", retornoX);
+		d.inteiro(chave + ".retornoY", retornoY);
+		d.inteiro(chave + ".cameraVertical", cameraVertical);
 	}
 
 	public void prepararRetorno(int x, int y) {
@@ -126,7 +144,7 @@ public class CasaInterior extends SceneRecursos {
 
 	private double getTelaX() {
         double zoom = getZoom();
-        double largura = LARGURA * zoom;
+        double largura = larguraSala * zoom;
         if (largura <= Game.CANVASWIDTH) {
             return Game.alinharPixelDaTela((Game.CANVASWIDTH - largura) / 2.0);
         }
@@ -138,7 +156,7 @@ public class CasaInterior extends SceneRecursos {
         return -Game.alinharPixelDaTela(camera);
     }
 
-	private double getTelaY() {
+	protected double getTelaY() {
         return Game.alinharPixelDaTela(-cameraVertical * getZoom());
     }
 
@@ -160,7 +178,7 @@ public class CasaInterior extends SceneRecursos {
 	@Override protected boolean temLimitesLateraisParaWallJump() { return true; }
 	@Override public boolean usaSomDePassoNaMadeira() { return true; }
 	@Override public int getParedeEsquerdaVeiculos() { return ESPESSURA_COLUNA; }
-	@Override public int getParedeDireitaVeiculos() { return LARGURA - ESPESSURA_COLUNA; }
+	@Override public int getParedeDireitaVeiculos() { return larguraSala - ESPESSURA_COLUNA; }
 	@Override public int getLimiteInferiorConstrucao() { return PISO_Y; }
 	@Override protected boolean permiteSaidaPelasBordas() { return false; }
 
@@ -217,9 +235,10 @@ public class CasaInterior extends SceneRecursos {
 
 	@Override
 	public boolean interagirPorta(Player player) {
-		if (temInteracaoCarrocaPrioritaria(player)) return false;
+		boolean comCarroca = this instanceof GalpaoInterior && player.estaPuxandoCarroca() && portaEmContato(portaSaida, player);
+		if (!comCarroca && temInteracaoCarrocaPrioritaria(player)) return false;
 		if (player.estaUsandoFerramenta() || player.pegando || player.colocando || player.pegandoItem
-				|| player.estaPuxandoCarroca()) {
+				|| (player.estaPuxandoCarroca() && !comCarroca)) {
 			return false;
 		}
 
@@ -269,6 +288,10 @@ public class CasaInterior extends SceneRecursos {
 		}
 	}
 
+	protected void desenharFundo(Graphics sala) {
+		sala.drawImage(portaOrigem == null ? FUNDO_SEM_PORTA : FUNDO_COMODO, 0, 0, LARGURA, ALTURA, null);
+	}
+
 	@Override
 	public void render(Graphics g) {
 		definirCameraRender(getCameraRenderX(), getCameraRenderY());
@@ -279,19 +302,19 @@ public class CasaInterior extends SceneRecursos {
 			sala.translate(getTelaX(), getTelaY());
 			sala.scale(getZoom(), getZoom());
 
-			sala.clipRect(0, 0, LARGURA, ALTURA);
+			sala.clipRect(0, 0, larguraSala, ALTURA);
 
 			// ARTE, JOGADOR E ITENS COMPARTILHAM O MESMO EIXO.
-			sala.drawImage(portaOrigem == null ? FUNDO_SEM_PORTA : FUNDO_COMODO, 0, 0, LARGURA, ALTURA, null);
+			desenharFundo(sala);
 			renderizarConstrucoes(sala);
 			renderizarObjetos(sala);
 			renderizarCarrocasAtras(sala);
 			jogador.renderTroncos(sala);
-			renderizarItensNoChao(sala);
 			jogador.render(sala);
 			renderizarCarrocasNaFrente(sala);
 			renderizarPuxadoresCarrocasNaFrente(sala);
 			for (objetos.EfeitoImpacto efeito : efeitosImpacto) efeito.render(sala);
+			renderizarItensNoChao(sala);
 			jogador.renderObjetoNasMaos(sala);
 			renderizarInterface(sala);
 

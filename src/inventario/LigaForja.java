@@ -68,6 +68,21 @@ public enum LigaForja {
             this.materiais = materiais;
         }
     public TipoItem produto() { return metal; }
+    public int custoEquipamento(TipoItem equipamento) {
+        boolean arma = equipamento == TipoItem.ESPADA || equipamento == TipoItem.MACA_DE_GUERRA;
+        if (nivel >= 5) return arma ? 3 : 2;
+        return nivel >= 3 || nivel == 2 && arma ? 2 : 1;
+    }
+    public boolean podeRefinar(Inventory inventario) {
+        return podeRefinar(inventario, 1);
+    }
+
+    public boolean podeRefinar(Inventory inventario, int quantidade) {
+        if (naFornalhaComum() || quantidade < 1 || quantidade > produto().getLimitePilha()) return false;
+        for (var item : materiais)
+            if (inventario.contarMaterial(item.getTipo()) < item.getQuantidade() * quantidade) return false;
+        return true;
+    }
     public TipoItem base() { return materiais[0].getTipo(); }
     public int custoBase() { return materiais[0].getQuantidade(); }
     public int quantidadeDeAditivos() { return materiais.length - 1; }

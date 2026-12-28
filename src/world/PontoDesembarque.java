@@ -31,7 +31,15 @@ public enum PontoDesembarque {
     }
 
     Rectangle entrada(int margem) {
-        return new Rectangle(terraX - margem - 6, terraY - margem - 5, 13, 11);
+        // Centro em terra junto à linha da água, sem alterar as posições de retorno.
+        var beira=switch(this){
+            case CONTINENTE -> new java.awt.Point(117,230);
+            case ILHA -> new java.awt.Point(106,330);
+            case VILAREJO -> new java.awt.Point(409,255);
+            case ILHA_DISTANTE -> new java.awt.Point(1145,340);
+            case ILHA_DA_RUINA -> new java.awt.Point(388,392);
+        };
+        return new Rectangle(beira.x-margem-10,beira.y-margem-9,21,19);
     }
 
     String nomeCais() {

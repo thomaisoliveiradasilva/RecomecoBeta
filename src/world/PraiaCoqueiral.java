@@ -37,6 +37,7 @@ public class PraiaCoqueiral extends SceneRecursos {
 
 		super(player, hotbar);
 		configurarLarguraCenario(3840);
+		espalharLixo();
 		this.player = player;
 		plataformas = new ArrayList<>();
 		objetos = new ArrayList<>();
@@ -121,7 +122,6 @@ public class PraiaCoqueiral extends SceneRecursos {
         // Ordem visual: carroças, escadas e jogador com sua carga.
 
 		player.renderTroncos(g);
-		renderizarItensNoChao(g);
 		player.render(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
@@ -131,6 +131,7 @@ public class PraiaCoqueiral extends SceneRecursos {
 			efeito.render(g);
 		// A ESCADA JÁ É DESENHADA NO OMBRO PELO PLAYER.
 		// IMPEDE QUE ELA TAMBÉM APAREÇA NA POSIÇÃO ANTIGA DO CENÁRIO.
+		renderizarItensNoChao(g);
 		player.renderObjetoNasMaos(g);
 
 		// DESENHA HOTBAR

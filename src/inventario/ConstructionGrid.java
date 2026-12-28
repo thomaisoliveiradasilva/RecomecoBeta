@@ -91,8 +91,7 @@ public class ConstructionGrid {
 		definir(0, -1, "Tocha artesanal", miniatura(graficos.ArteTocha.IMAGEM, 16), graficos.ArteTocha.IMAGEM,
 				new ItemStack(TipoItem.CARVAO, 1), new ItemStack(TipoItem.MADEIRA, 1));
 		definir(1, -1, "Escada", TipoItem.ESCADA.getSprite(), Escada.getPrevia(),
-				new ItemStack(TipoItem.MADEIRA_FINA, Escada.MATERIAL_NECESSARIO),
-				new ItemStack(TipoItem.BARRA_FERRO_REFORCADO, Escada.LINGOTES_NECESSARIOS));
+				new ItemStack(TipoItem.MADEIRA_FINA, Escada.MATERIAL_NECESSARIO));
 		definirReceitasMarceneiro(2);
 		definir(10, MesaEstudos.RECEITA_CONSTRUTOR, "Mesa de estudos", icones.getSprite(0, 0, 16, 16),
 				MesaEstudos.getPrevia(), new ItemStack(MesaEstudos.MATERIAL, MesaEstudos.MATERIAL_NECESSARIO));
@@ -149,6 +148,9 @@ public class ConstructionGrid {
 				new ItemStack(TipoItem.LINHA, plataformaTiles.ForjaRustica.LINHAS),
 				new ItemStack(TipoItem.PEDRA, plataformaTiles.ForjaRustica.PEDRAS),
 				new ItemStack(TipoItem.CARVAO, plataformaTiles.ForjaRustica.CARVOES));
+		var galpao = construcao.Galpao.getImagem();
+		definir(31, construcao.Galpao.RECEITA_CONSTRUTOR, "Galpão", miniatura(galpao, 16), galpao,
+				new ItemStack(TipoItem.LINHA, construcao.Galpao.LINHAS));
 		definir(30, plataformaTiles.Canteiro.RECEITA_CONSTRUTOR, "Canteiro", TipoItem.TERRA.getSprite(),
 				plataformaTiles.Canteiro.getPrevia(), new ItemStack(TipoItem.TERRA, plataformaTiles.Canteiro.TERRAS));
 	}
@@ -195,7 +197,7 @@ public class ConstructionGrid {
 		definir(inicio + 6, construcao.PortaInterior.RECEITA_CONSTRUTOR, "Porta / cômodo", construcao.PortaInterior.getIcone(),
 				construcao.PortaInterior.getPrevia(),
 				new ItemStack(TipoItem.MADEIRA, construcao.PortaInterior.MATERIAL_NECESSARIO));
-		definir(inicio + 7, construcao.Alcapao.RECEITA_CONSTRUTOR, "Alçapão / subsolo", construcao.Alcapao.getIcone(),
+		definir(inicio + 7, construcao.Alcapao.RECEITA_CONSTRUTOR, "Alçapão / mina", construcao.Alcapao.getIcone(),
 				construcao.Alcapao.getPrevia(), new ItemStack(TipoItem.MADEIRA, construcao.PortaInterior.MATERIAL_NECESSARIO));
 		definir(inicio + 5, plataformaTiles.BlocoMadeira.RECEITA_CONSTRUTOR, "Bloco de madeira",
 				plataformaTiles.BlocoMadeira.getPrevia(), plataformaTiles.BlocoMadeira.getPrevia(),

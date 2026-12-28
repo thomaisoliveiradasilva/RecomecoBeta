@@ -7,9 +7,12 @@ import items.TipoItem;
 import main.Game;
 import objetos.Objeto;
 
-// BASE FIXA DA ARVORE: CINCO GOLPES DE MACHADO, SEM PODER SER CARREGADA.
+// BASE FIXA DA ARVORE: CINCO GOLPES DE MACHADO OU SERROTE, SEM PODER SER CARREGADA.
 public class Toco extends Objeto {
     private int golpes;
+    private boolean serrado;
+
+    public TipoItem recurso() { return serrado ? TipoItem.MADEIRA : TipoItem.MADEIRA_FINA; }
 
     public Toco(int x, int y, BufferedImage sprite) {
         super(x, y, (int) (sprite.getWidth() * Game.WORLD_SCALE),
@@ -18,7 +21,7 @@ public class Toco extends Objeto {
     }
 
     @Override public boolean podeReceberGolpe(ItemStack ferramenta) {
-        return !estaDestruido() && ferramenta != null && ferramenta.getTipo() == TipoItem.MACHADO;
+        return !estaDestruido() && ferramenta != null && (ferramenta.getTipo() == TipoItem.MACHADO || ferramenta.getTipo() == TipoItem.SERROTE);
     }
 
     @Override public boolean receberGolpe(ItemStack ferramenta) {
@@ -30,6 +33,7 @@ public class Toco extends Objeto {
         audios.Audio.tocarImpactoFerramenta(ferramenta.getTipo());
         
         if (golpes == 5) {
+            serrado = ferramenta.getTipo() == TipoItem.SERROTE;
             audios.Audio.tocarMadeiraQuebrando();
         }
         

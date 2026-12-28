@@ -42,11 +42,15 @@ public class CasaDeMadeiraRustica extends MoverConstrucao {
 	private CasaInterior interior;
 
 	public CasaDeMadeiraRustica(int x, int y) {
-		super(x, y, LARGURA, ALTURA, IMAGEM);
+		this(x, y, IMAGEM);
+	}
+
+	protected CasaDeMadeiraRustica(int x, int y, BufferedImage imagem) {
+		super(x, y, escala(imagem.getWidth()), escala(imagem.getHeight()), imagem);
 		configurarHitboxCasa();
 	}
 
-	private void configurarHitboxCasa() {
+	protected void configurarHitboxCasa() {
 		// Contorno das paredes de troncos; o telhado não ocupa área de construção.
 		configurarHitbox(escala(16), escala(80), escala(176), escala(64));
 	}
@@ -73,13 +77,16 @@ public class CasaDeMadeiraRustica extends MoverConstrucao {
 		return previa;
 	}
 
-	private boolean materiaisCompletos() {
+	public world.PerfilTelhado perfilTelhado() { return PERFIL_TELHADO; }
+	protected int golpesNecessarios() { return GOLPES_NECESSARIOS; }
+	protected int golpesRecebidos() { return golpesRecebidos; }
+	protected boolean materiaisCompletos() {
 		return troncosRecebidos == TRONCOS_NECESSARIOS && madeirasRecebidas == MADEIRAS_NECESSARIAS
 				&& pedrasRecebidas == PEDRAS_NECESSARIAS;
 	}
 
 	public boolean estaPronta() {
-		return golpesRecebidos >= GOLPES_NECESSARIOS;
+		return golpesRecebidos >= golpesNecessarios();
 	}
 
 	public void receberMateriais(ColetorItens coletor) {
@@ -130,17 +137,21 @@ public class CasaDeMadeiraRustica extends MoverConstrucao {
 		return new Rectangle(getX() + escala(39), getY() + escala(100), escala(28), escala(44));
 	}
 
-	private static int escala(int valor) {
+	protected static int escala(int valor) {
 		return (int) (valor * Game.WORLD_SCALE);
 	}
 
 	public CasaInterior getInterior(Player jogador, Hotbar hotbar, Scene exterior) {
 
 		if (interior == null) {
-			interior = new CasaInterior(jogador, hotbar, exterior);
+			interior = criarInterior(jogador, hotbar, exterior);
 		}
 
 		return interior;
+	}
+
+	protected CasaInterior criarInterior(Player jogador, Hotbar hotbar, Scene exterior) {
+		return new CasaInterior(jogador, hotbar, exterior);
 	}
 
 	@Override
@@ -170,11 +181,11 @@ public class CasaDeMadeiraRustica extends MoverConstrucao {
 	        }
 
 	        desenho.drawImage(
-	            IMAGEM,
+	            sprite,
 	            getX() + getDeslocamentoTremor(),
 	            getY(),
-	            LARGURA,
-	            ALTURA,
+	            getWidth(),
+	            getHeight(),
 	            null
 	        );
 	    } finally {
@@ -218,7 +229,7 @@ public class CasaDeMadeiraRustica extends MoverConstrucao {
 	    }
 	}
 	
-	private void renderIndicador(
+	protected void renderIndicador(
 	        Graphics g,
 	        int x,
 	        int y,
@@ -282,16 +293,19 @@ public class CasaDeMadeiraRustica extends MoverConstrucao {
         troncosRecebidos = d.intervalo(c + ".troncosRecebidos", 0, 1);
         madeirasRecebidas = d.intervalo(c + ".madeirasRecebidas", 0, 1);
         pedrasRecebidas = d.intervalo(c + ".pedrasRecebidas", 0, 1);
-        golpesRecebidos = d.intervalo(c + ".golpesRecebidos", 0, 5);
+        golpesRecebidos = d.intervalo(c + ".golpesRecebidos", 0, golpesNecessarios());
+        carregarMateriaisAdicionais(d, c);
         if (golpesRecebidos > 0 && !materiaisCompletos())
             throw new IllegalArgumentException("Casa com progresso inconsistente.");
         if (d.logico(c + ".temInterior")) {
             if (!estaPronta()) throw new IllegalArgumentException("Interior de casa incompleta.");
-            interior = new CasaInterior(Game.player, cena.getHotbarSave(), cena);
+            interior = criarInterior(Game.player, cena.getHotbarSave(), cena);
             interior.prepararEstadoMundo(d, c + ".interior", contexto).run();
         }
     }
     
+    protected void carregarMateriaisAdicionais(save.DadosSave d, String c) {}
+
     public CasaInterior getInteriorExistente() {
         return interior;
     }

@@ -135,8 +135,9 @@ final class CatalogoEstudos {
 	void renderDetalhes(Graphics g, int x, int y, int largura) {
 		if (itens.length == 0) return;
 		TipoItem tipo = itens[indice];
-		InventoryMenu.desenharDescricaoItem(g, tipo, tipo.getDescricao(), x, y, largura);
-		LigaForja liga = LigaForja.paraProduto(tipo);
+		InventoryMenu.desenharDescricaoItem(g, tipo, InventoryMenu.descricaoConhecida(tipo), x, y, largura);
+		if (!main.Game.inventoryMenuAtivo.getInventory().getExperiencia().estudoItemConcluido(tipo)) return;
+        LigaForja liga = LigaForja.paraProduto(tipo);
 		if (liga == null || liga.naFornalhaComum()) return;
 		Graphics receita = g.create(397, 69, 220, 215);
 		try {
@@ -147,7 +148,7 @@ final class CatalogoEstudos {
 			receita.setFont(InventoryMenu.FONTE_DETALHES_ITEM);
 			receita.drawString("1. Jogue na fornalha e espere 2 s.", 0, 33);
 			receita.drawString("1 × " + nomeMaterial(liga.base()), 8, 46);
-			receita.drawString("2. Dê 5 marteladas na bigorna (↓ + U).", 0, 63);
+			receita.drawString(input.Dicas.texto("2. Dê 5 marteladas na bigorna (U)."), 0, 63);
 			if (liga.quantidadeDeAditivos() == 0) return;
 			receita.drawString("3. Jogue os aditivos na ordem abaixo.", 0, 79);
 			int ultimoY = 93;
@@ -157,7 +158,7 @@ final class CatalogoEstudos {
 				receita.drawString(aditivo.getQuantidade() + " × " + nomeMaterial(aditivo.getTipo()),
 						8 + i / 6 * 104, 93 + i % 6 * 13);
 			}
-			receita.drawString("4. Dê mais 5 marteladas (↓ + U).", 0, ultimoY + 17);
+			receita.drawString(input.Dicas.texto("4. Dê mais 5 marteladas (U)."), 0, ultimoY + 17);
 		} finally {
 			receita.dispose();
 		}

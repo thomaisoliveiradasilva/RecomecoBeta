@@ -111,7 +111,7 @@ final class OficinaNautica {
                 p.drawString(barco.temMelhoria(melhoria) ? "Instalada" : melhoria.materiais(), area.x + 43, area.y + 35);
             }
             p.setColor(TEXTO);
-            p.drawString(aviso.isEmpty() ? "Setas selecionam  ·  J instala  ·  K volta" : aviso, 17, 183);
+            p.drawString(aviso.isEmpty() ? input.Dicas.texto("Setas selecionam  ·  J instala  ·  K volta") : aviso, 17, 183);
         } finally {
             p.dispose();
         }

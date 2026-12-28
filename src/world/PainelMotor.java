@@ -163,7 +163,7 @@ final class PainelMotor {
             }
             texto(p, CLARO, combustivel + "/" + capacidade, 368, 186);
             texto(p, CLARO, aviso, 16, 223);
-            texto(p, VERDE, "Setas para selecionar  ·  J para confirmar  ·  K para fechar", 16, 242);
+            texto(p, VERDE, input.Dicas.texto("Setas para selecionar  ·  J para confirmar  ·  K para fechar"), 16, 242);
         } finally {
             p.dispose();
         }

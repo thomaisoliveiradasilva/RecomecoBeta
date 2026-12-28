@@ -69,7 +69,7 @@ public abstract class Scene {
 		int largura = graficos.ArteForja.larguraItemNoCenario(item.getTipo(), sprite);
 		int altura = graficos.ArteForja.alturaItemNoCenario(item.getTipo(), sprite);
 		boolean direita = jogador.direcaoAtual == jogador.direita;
-		int x = jogador.getX() + (direita ? (int) (16 * Game.WORLD_SCALE) : -largura) + 8;
+		int x = jogador.getX() + (direita ? (int) (16 * Game.WORLD_SCALE) + 8 : -largura - 8);
 		return destinoEntradaTriturador(new Rectangle(x, 0, largura, altura),
 				(int) jogador.getHitbox().getMaxY(), direita, null);
 	}
@@ -156,13 +156,15 @@ public abstract class Scene {
 
 	protected void colidirJogadorComTelhados(Player jogador, Rectangle pesAnteriores, double yAnterior) {
 		for (var bloco : plataformasTiles) {
-			if (bloco instanceof CoberturaMaquinas cobertura && cobertura.estaPronta() && !cobertura.estaDestruido()) {
+			// A coberta permite subir por baixo e sustenta o jogador na descida.
+			if (jogador.getVy() >= 0 && bloco instanceof CoberturaMaquinas cobertura
+					&& cobertura.estaPronta() && !cobertura.estaDestruido()) {
 				CoberturaMaquinas.COLISAO_TELHADO.colidir(jogador, pesAnteriores, yAnterior, cobertura.getX(), cobertura.getY());
 			}
 		}
 		for (var casa : casas) {
 			if (casa.estaPronta() && !casa.estaDestruido()) {
-				construcao.CasaDeMadeiraRustica.PERFIL_TELHADO.colidir(jogador, pesAnteriores, yAnterior, casa.getX(), casa.getY());
+				casa.perfilTelhado().colidir(jogador, pesAnteriores, yAnterior, casa.getX(), casa.getY());
 			}
 		}
 	}
@@ -749,6 +751,8 @@ public abstract class Scene {
 				adicionarMaterialInvestido(materiais, projeto, items.TipoItem.MADEIRA_FINA,
 						construcao.ProjetoCarroca.MADEIRAS_NECESSARIAS);
 
+			} else if (projeto instanceof construcao.Galpao) {
+				adicionarMaterialInvestido(materiais, projeto, items.TipoItem.LINHA, construcao.Galpao.LINHAS);
 			} else if (projeto instanceof construcao.CasaDeMadeiraRustica) {
 				adicionarMaterialInvestido(materiais, projeto, items.TipoItem.MADEIRA,
 						construcao.CasaDeMadeiraRustica.TRONCOS_NECESSARIOS);
@@ -1130,7 +1134,7 @@ public abstract class Scene {
 
 	protected boolean sobrepoeObjetoDoCenario(java.awt.geom.Rectangle2D area) { return false; }
 
-	private List<Entity> ocupantesEdicao() {
+	protected List<Entity> ocupantesEdicao() {
 		List<Entity> lista = new ArrayList<>();
 
 		lista.addAll(getEntidadesConstrucao());
@@ -1634,7 +1638,8 @@ public abstract class Scene {
 			return "Retire os troncos da longarina.";
 		}
 
-		if (objeto instanceof veiculos.Carroca carroca && carroca.temCargaParaDesmontagem()) {
+		if (objeto instanceof veiculos.Carroca c && c.alugada()) return "Devolva a carroça ao ferro-velho.";
+        if (objeto instanceof veiculos.Carroca carroca && carroca.temCargaParaDesmontagem()) {
 
 			return "Retire a carga da carroça.";
 		}
@@ -1834,7 +1839,8 @@ public abstract class Scene {
 	private boolean localLivreSobreSuperficie(objetos.Objeto ignorado, Player jogador, Rectangle area,
 			boolean permitirSobreporJogador, boolean exigirApoio) {
 		if ((ignorado instanceof construcao.MesaEstudos || ignorado instanceof construcao.PortaInterior) && !ambienteFechado()) return false;
-		if (ambienteFechado() && (ignorado instanceof construcao.Fornalha || ignorado instanceof construcao.SerraCircular)) return false;
+		if (ambienteFechado() && ignorado instanceof construcao.Galpao) return false;
+		if (ambienteFechado() && !(this instanceof GalpaoInterior) && (ignorado instanceof construcao.Fornalha || ignorado instanceof construcao.SerraCircular)) return false;
 
 		if (!permiteConstrucao() || area.width <= 0 || area.height <= 0 || area.x < 0
 				|| area.y < getLimiteSuperiorConstrucao() || area.getMaxX() > getLarguraCenario()
@@ -1844,7 +1850,7 @@ public abstract class Scene {
 		}
 
 		if (ignorado instanceof CoberturaMaquinas cobertura) area = cobertura.areaTelhado(area.x, area.y);
-		if (ignorado instanceof ForjaRustica && (ambienteFechado() || !temApoioSolido(area, ignorado))) return false;
+		if (ignorado instanceof ForjaRustica && ((ambienteFechado() && !(this instanceof GalpaoInterior)) || !temApoioSolido(area, ignorado))) return false;
 		if (ignorado instanceof BombaDagua bomba) {
 			if (!bombaApoiadaNaTerra(area)) return false;
 			area = bomba.areaDoCorpo(area.x, area.y);
@@ -2123,7 +2129,15 @@ public abstract class Scene {
 		return null;
 	}
 
+	public boolean falarComLenhador(Player jogador) { return false; }
+
 	public boolean interagirPorta(Player jogador) {
+		if (jogador.estaPuxandoCarroca()) {
+			for (var casa : casas)
+				if (casa instanceof construcao.Galpao && casa.estaPronta() && jogador.getHitbox().intersects(casa.getPorta()))
+					return Game.sceneManager.entrarCasa(casa);
+			return false;
+		}
 		if (temInteracaoCarrocaPrioritaria(jogador)) return false;
 		if (jogador.estaUsandoFerramenta() || jogador.pegando || jogador.colocando || jogador.pegandoItem
 				|| jogador.estaPuxandoCarroca()) {
@@ -2188,6 +2202,16 @@ public abstract class Scene {
 
 	public boolean ambienteFechado() { return false; }
 
+	public boolean sobrePisoDeMadeira(Player jogador) {
+        var pes=jogador.getHitbox();
+        for(var bloco:plataformasTiles) {
+            if(!(bloco instanceof plataformaTiles.BlocoMadeira) || !bloco.estaPronta()) continue;
+            var piso=bloco.getColisao();
+            if(Math.abs(pes.getMaxY()-piso.getY())<=2 && pes.getMaxX()>piso.getX()
+                    && pes.x<piso.getX()+piso.getWidth())return true;
+        }
+        return usaSomDePassoNaMadeira();
+    }
 	public boolean usaSomDePassoNaMadeira() { return false; }
 	public boolean jogadorEstaNaAgua() { return false; }
 
@@ -2202,7 +2226,6 @@ public abstract class Scene {
 	public boolean comandoJangada(boolean sair) { return false; }
 
 	protected boolean recebeLuzDaLua() { return !ambienteFechado(); }
-    private static final double VELOCIDADE_DESLIZE = 1.25;
     private int direcaoSaltoParede;
     private int impulsoSaltoParede;
 
@@ -2239,10 +2262,6 @@ public abstract class Scene {
         impulsoSaltoParede--;
     }
 
-    private int direcaoDoDeslize(Player jogador) {
-        if (impulsoSaltoParede != 0 || jogador.vy <= 0 || !podeMoverNaParede(jogador)) return 0;
-        return (jogador.right ? 1 : 0) - (jogador.left ? 1 : 0);
-    }
 
     private Integer faceEmContato(Player jogador, int lado, List<plataformas.Plataforma> pisos) {
         if (temLimitesLateraisParaWallJump()) {
@@ -2269,19 +2288,6 @@ public abstract class Scene {
         return parede;
     }
 
-    protected final void limitarQuedaNaParede(Player jogador) {
-        int lado = direcaoDoDeslize(jogador);
-        if (lado != 0 && faceEmContato(jogador, lado, getPlataformasConstrucao()) != null)
-            jogador.vy = Math.min(jogador.vy, VELOCIDADE_DESLIZE - Gravity.GRAVITY);
-    }
-
-    protected final void atualizarPoseDeParede(Player jogador) {
-        int lado = jogador.segurando ? 0 : direcaoDoDeslize(jogador);
-        Integer face = lado == 0 ? null : faceEmContato(jogador, lado, getPlataformasConstrucao());
-        if (face == null) jogador.atualizarDeslizeNaParede(0, 0);
-        else jogador.atualizarDeslizeNaParede(lado, face);
-    }
-
 	public int getParedeEsquerdaVeiculos() { return 0; }
 	public int getParedeDireitaVeiculos() { return getLarguraCenario(); }
 
@@ -2293,12 +2299,18 @@ public abstract class Scene {
 
 	public boolean permiteReceitaConstrucao(int receita) {
 		if (receita == plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR) return false;
-		if (ambienteFechado() && receitaExigeAreaAberta(receita)) return false;
+		if (bloqueadaEmInterior(receita)) return false;
 		return permiteConstrucao() && ((receita != construcao.MesaEstudos.RECEITA_CONSTRUTOR
                 && receita != construcao.PortaInterior.RECEITA_CONSTRUTOR
                 && receita != construcao.Alcapao.RECEITA_CONSTRUTOR) || ambienteFechado());
 	}
+	public boolean bloqueadaEmInterior(int receita) {
+		return ambienteFechado() && receitaExigeAreaAberta(receita)
+				&& (!(this instanceof GalpaoInterior) || receita == BombaDagua.RECEITA_CONSTRUTOR
+						|| receita == construcao.Galpao.RECEITA_CONSTRUTOR);
+	}
 	public static boolean receitaExigeAreaAberta(int receita) {
+		if (receita == construcao.Galpao.RECEITA_CONSTRUTOR) return true;
 		return receita == construcao.Fornalha.RECEITA_CONSTRUTOR || receita == construcao.SerraCircular.RECEITA_CONSTRUTOR
 				|| receita == BombaDagua.RECEITA_CONSTRUTOR || receita == ForjaRustica.RECEITA_CONSTRUTOR;
 	}
@@ -2544,7 +2556,7 @@ public abstract class Scene {
 	// TRANSFERE UM TRONCO POR PRESSÃO DE J.
 	protected boolean transferirTronco(Player jogador, objetos.Objeto deposito) {
 
-		if (jogador.getAlturaCargaOmbro() >= 48 * Game.WORLD_SCALE) {
+		if (deposito instanceof Longarina l && l.doLenhador() || jogador.getAlturaCargaOmbro() >= 48 * Game.WORLD_SCALE) {
 			guardandoTroncos = true;
 		}
 
@@ -2649,13 +2661,14 @@ public abstract class Scene {
 			return carga;
 		}
 
-		Longarina destino = encontrarLongarinaComEspaco(longarina, jogador.getCargaOmbroNoTopo());
+		if(longarina.doLenhador() && !longarina.cabeCarga(jogador.getCargaOmbroNoTopo()))return null;
+        Longarina destino = encontrarLongarinaComEspaco(longarina, jogador.getCargaOmbroNoTopo());
 		if (destino == null) {
 			avisarLongarinaCheia();
 			return null;
 		}
 		objetos.Objeto carga = jogador.guardarCargaNaLongarina(destino);
-		if (carga != null) concluirDepositoNaLongarina(longarina, carga);
+		if (carga != null) concluirDepositoNaLongarina(destino, carga);
 		return carga;
 	}
 
@@ -2748,7 +2761,7 @@ public abstract class Scene {
     public int getTroncosDisponiveisLongarinas() {
         int total = 0;
         for (construcao.Longarina deposito : longarinas) {
-            if (deposito.estaPronta() && !deposito.estaDestruido() && !deposito.estaQuebrando()
+            if (!deposito.doLenhador() && deposito.estaPronta() && !deposito.estaDestruido() && !deposito.estaQuebrando()
                     && !deposito.estaMarcadoParaDesmontar()) total += deposito.getQuantidadeTroncos();
         }
         return total;
@@ -2759,7 +2772,7 @@ public abstract class Scene {
 		double menorDistancia = Double.MAX_VALUE;
 
 		for (construcao.Longarina longarina : longarinas) {
-			if (!longarina.estaPronta()) {
+			if (longarina.doLenhador() || !longarina.estaPronta()) {
 				continue;
 			}
 
@@ -2928,7 +2941,7 @@ public abstract class Scene {
 			int consumirDoDeposito = total - consumirDaMao;
 
 			for (construcao.Longarina deposito : longarinas) {
-                if (!deposito.estaPronta() || deposito.estaDestruido() || deposito.estaQuebrando()
+                if (deposito.doLenhador() || !deposito.estaPronta() || deposito.estaDestruido() || deposito.estaQuebrando()
                         || deposito.estaMarcadoParaDesmontar()) continue;
                 while (consumirDoDeposito > 0 && deposito.getQuantidadeTroncos() > 0) {
                     deposito.consumirTroncoParaCorte();
@@ -3035,7 +3048,7 @@ public abstract class Scene {
 			construcao.Longarina acima = null;
 
 			for (construcao.Longarina candidata : longarinas) {
-				if (candidata == atual || !candidata.estaPronta()) {
+				if (candidata == atual || candidata.doLenhador() || atual.doLenhador() || !candidata.estaPronta()) {
 					continue;
 				}
 
@@ -3058,7 +3071,18 @@ public abstract class Scene {
 		return null;
 	}
 
-	public void adicionarLongarina(construcao.Longarina longarina) {
+	protected void garantirLongarinaLenhador(int x, int piso) {
+        for (var longarina : longarinas) {
+            if (!longarina.doLenhador()) continue;
+            var destino=longarina.getHitbox();
+            destino.translate(x-longarina.getX(),piso-Longarina.ALTURA-longarina.getY());
+            longarina.moverPara(destino);
+            return;
+        }
+        adicionarLongarina(Longarina.criarDoLenhador(x,piso-Longarina.ALTURA));
+    }
+
+    public void adicionarLongarina(construcao.Longarina longarina) {
 		longarinas.add(longarina);
 	}
 
@@ -3125,7 +3149,8 @@ public abstract class Scene {
 		return false;
 	}
 
-	private final java.util.List<objetos.Fagulha> fagulhas = new java.util.ArrayList<>();
+	protected Lareira lareira;
+    private final java.util.List<objetos.Fagulha> fagulhas = new java.util.ArrayList<>();
 
 	protected void tickConstrucoes() {
 		List<objetos.Objeto> projetosEntrega = new ArrayList<>();
@@ -3142,7 +3167,6 @@ public abstract class Scene {
 		projetosEntrega.addAll(serras);
 		projetosEntrega.addAll(casas);
 		projetosEntrega.addAll(projetosCarroca);
-		List<objetos.Objeto> projetosInacabados = projetosEntrega.stream().filter(this::projetoInacabado).toList();
 		coletorItens.aproximarMateriaisDeProjetos(projetosEntrega);
 		atualizarTrituradores();
 		entregarPecasAosProjetosDeMadeira();
@@ -3162,12 +3186,12 @@ public abstract class Scene {
 		for (objetos.Fagulha fagulha : fagulhas) {
 			if (fagulha.terminou()) continue;
 			fagulha.tick();
+            if(lareira!=null && lareira.receber(fagulha)){fagulha.extinguir();continue;}
 			for (construcao.Fornalha forno : fornalhas) {
 				// Testa também o último trecho do voo; fornos acesos não consomem a fagulha.
 				if (!forno.estaAcesa() && fagulha.getAreaContato().intersects(forno.getAreaIgnicao())
 						&& !estaNaChuva(forno.getHitbox())
 						&& forno.acender()) {
-					inventario.Experiencia.conceder(3);
 					fagulha.extinguir();
 					break;
 				}
@@ -3256,9 +3280,6 @@ public abstract class Scene {
 				projetos.remove();
 			}
 		}
-		for (objetos.Objeto projeto : projetosInacabados) {
-			if (!projeto.estaDestruido() && !projetoInacabado(projeto)) inventario.Experiencia.conceder(20);
-		}
 
 	}
 
@@ -3327,7 +3348,7 @@ public abstract class Scene {
 	}
 
 	private void entregarPecasAosProjetosDeMadeira() {
-		if (plataformasTiles.isEmpty() && trituradores.isEmpty()) return;
+		if (plataformasTiles.isEmpty() && trituradores.isEmpty() && casas.isEmpty() && longarinas.isEmpty()) return;
 		Player jogador = Game.player;
 		var objetos = getObjetosConstrucao().iterator();
 		while (objetos.hasNext()) {
@@ -3338,6 +3359,8 @@ public abstract class Scene {
 	}
 
 	private boolean entregarPecaAoProjeto(objetos.PecaMadeira peca) {
+		for (var casa : casas)
+			if (casa instanceof construcao.Galpao galpao && galpao.receberPeca(peca)) return true;
 		for (var bloco : plataformasTiles) {
 			if (bloco instanceof CoberturaMaquinas && bloco.receberPecaMadeira(peca)) return true;
 		}
@@ -3428,7 +3451,7 @@ public abstract class Scene {
 			}
 
 			if (objeto.receberGolpeDesmontagem(ferramenta)) {
-				inventario.Experiencia.conceder(1);
+				
 				if (objeto.terminouDesmontagem()) {
 					String erro = concluirDesmontagem(objeto, jogador);
 					if (!erro.isEmpty()) {
@@ -3448,11 +3471,9 @@ public abstract class Scene {
 
 				boolean inacabado = projetoInacabado(objeto);
 				if (!objeto.receberGolpe(ferramenta)) return false;
-				inventario.Experiencia.conceder(1);
+				if(inacabado) inventario.Experiencia.conceder(1);
 				if (inacabado && !objeto.estaDestruido() && !projetoInacabado(objeto)) {
 					inventario.Experiencia.conceder(20);
-					if (Game.inventoryMenuAtivo != null)
-						Game.inventoryMenuAtivo.getInventory().registrarConstrucao(objeto);
 				}
 				return true;
 			}
@@ -3506,6 +3527,11 @@ public abstract class Scene {
 	}
 
 	private void concluirDepositoNaLongarina(Longarina longarina, objetos.Objeto carga) {
+        if(longarina.doLenhador()){
+            Game.sceneManager.removerObjetoDosCenarios(carga);
+            Game.inventoryMenuAtivo.getInventory().jornada().depositouTronco();
+            return;
+        }
 		Game.sceneManager.removerObjetoDosCenarios(carga);
 		if (encontrarLongarinaComEspaco(longarina, carga) == null) avisarLongarinaCheia();
 	}
@@ -3515,7 +3541,8 @@ public abstract class Scene {
 		double menorDistancia = Double.MAX_VALUE;
 		for (Longarina candidata : longarinas) {
 			Rectangle area = candidata.getHitbox();
-			if (!contato.intersects(area) || !candidata.estaPronta() || candidata.estaDestruido()
+			if (candidata.doLenhador() && (Game.inventoryMenuAtivo==null || !Game.inventoryMenuAtivo.getInventory().jornada().pedeTronco())) continue;
+            if (!contato.intersects(area) || !candidata.estaPronta() || candidata.estaDestruido()
 					|| candidata.estaQuebrando() || candidata.estaMarcadoParaDesmontar()) continue;
 			double distancia = Math.abs(contato.getCenterY() - area.getCenterY());
 			if (distancia < menorDistancia) {
@@ -3532,7 +3559,7 @@ public abstract class Scene {
 			avisarLongarinaCheia();
 			return false;
 		}
-		concluirDepositoNaLongarina(longarina, carga);
+		concluirDepositoNaLongarina(destino, carga);
 		audios.Audio.tocarColocarObjeto();
 		encerrarCicloTroncos();
 		iniciarTransferenciaContinua(longarina, true);
@@ -3558,7 +3585,7 @@ public abstract class Scene {
 		if (contato == null) return false;
 		Longarina destino = encontrarLongarinaTocada(contato);
 		if (destino == null) return false;
-		if (depositoTroncosAtual == destino && !guardandoTroncos && !jogador.ombroComCapacidadeMaxima()) {
+		if (!destino.doLenhador() && depositoTroncosAtual == destino && !guardandoTroncos && !jogador.ombroComCapacidadeMaxima()) {
 			return transferirTronco(jogador, destino);
 		}
 		depositoTroncosAtual = destino;
@@ -3601,7 +3628,7 @@ public abstract class Scene {
 
         if (guardarCargaAoTocarLongarina(jogador)) return true;
         for (construcao.Longarina longarina : longarinas) {
-            if (longarina.estaPronta() && !longarina.estaDestruido() && !longarina.estaQuebrando()
+            if (!longarina.doLenhador() && longarina.estaPronta() && !longarina.estaDestruido() && !longarina.estaQuebrando()
                     && !longarina.estaMarcadoParaDesmontar()
                     && emContatoComDeposito(jogador, longarina.getAreaInteracao()))
                 return transferirTronco(jogador, longarina);
@@ -3610,20 +3637,23 @@ public abstract class Scene {
 	}
 
 	// DESENHA AS CONSTRUÇÕES NA CAMADA DO CENÁRIO.
+	protected void renderizarTrituradoresEBaus(Graphics g) {
+		for (var bau : baus) bau.render(g);
+		for (var triturador : trituradores) {
+			if (Game.player == null || !Game.player.transportaObjeto(triturador)) triturador.render(g);
+		}
+	}
+
 	protected void renderizarConstrucoes(Graphics g) {
 		for (var objeto : getObjetosConstrucao()) {
 			if (arvoreDeFundo(objeto)) objeto.render(g);
 		}
 		List<MoverConstrucao> camada = new ArrayList<>();
 		camada.addAll(casas);
-		for (var triturador : trituradores) {
-			if (Game.player == null || !Game.player.transportaObjeto(triturador)) camada.add(triturador);
-		}
 		for (var porta : portasInteriores) {
-			if (!(this instanceof Subsolo) || !porta.ehSaida()) camada.add(porta);
+			if (!(this instanceof Subsolo || this instanceof GalpaoInterior) || !porta.ehSaida()) camada.add(porta);
 		}
 		camada.addAll(longarinas);
-		camada.addAll(baus);
 		camada.addAll(plataformasTiles);
 		camada.addAll(mesasFerreiro);
 		camada.addAll(fornalhas);
@@ -3638,7 +3668,10 @@ public abstract class Scene {
 		for (var objeto : getObjetosConstrucao()) {
 			if (objeto instanceof objetos.Amolador amolador) camada.add(amolador);
 		}
-		camada.sort(java.util.Comparator.comparingInt(MoverConstrucao::getOrdemNaCamada));
+		// A longarina e a madeira armazenada ficam à frente das construções cobertas.
+		camada.sort(java.util.Comparator.comparingInt((MoverConstrucao objeto) ->
+				objeto instanceof construcao.Longarina ? 1 : 0)
+				.thenComparingInt(MoverConstrucao::getOrdemNaCamada));
 		for (var objeto : camada) objeto.render(g);
 
 		if (ambienteFechado()) renderFagulhas(g);

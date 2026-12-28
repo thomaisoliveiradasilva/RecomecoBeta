@@ -25,7 +25,7 @@ public final class MenuConstrucao {
 	private static final int PASSO = 27;
 	private static final int TOCHA_ARTESANAL = 0;
 	private static final int ESCADA_ARTESANAL = 1;
-	private static final Color TINTA = new Color(60, 40, 25);
+	private static final Color TINTA = new Color(255, 242, 208);
 	private static final int DETALHES_X = 398;
 
 
@@ -40,7 +40,7 @@ public final class MenuConstrucao {
 	private static final int PAGINAS_RECEITAS = 2;
 	private final ConstructionGrid receitas = new ConstructionGrid(PAGINAS_RECEITAS * SLOTS_POR_PAGINA);
 	private final BufferedImage imagem =
-			new Spritsheet("/res/menus/inventario.png").getSprite(560, 0, LARGURA, ALTURA);
+			Spritsheet.inventario().getSprite(560, 0, LARGURA, ALTURA);
 	private final Font fonte = new Font(Font.SANS_SERIF, Font.PLAIN, 10);
 	private final int x = (Game.CANVASWIDTH - LARGURA) / 2;
 	private final int y = (Game.CANVASHEIGHT - ALTURA) / 2;
@@ -48,6 +48,44 @@ public final class MenuConstrucao {
 	private Foco foco = Foco.MOCHILA;
 	private int receita;
 	private int paginaReceitas;
+    private Missao livroEmAbertura;
+    private int slotEmAbertura=-1;
+    private int tempoAbertura;
+    private static final int TICKS_VIBRACAO=40;
+
+    private int encontrarProjeto(Missao livro){
+        for(int i=0;i<PAGINAS_RECEITAS*SLOTS_POR_PAGINA;i++)
+            if(receitas.getIcone(i)!=null && receitas.getIdConstrutor(i)==livro.projetoPrincipal())return i;
+        throw new IllegalArgumentException("Projeto sem receita: "+livro);
+    }
+
+    BufferedImage iconeProjeto(Missao livro){ return receitas.getIcone(encontrarProjeto(livro)); }
+
+    synchronized void mostrarProjeto(Missao livro){
+        reiniciar();
+        livroEmAbertura=livro;
+        tempoAbertura=-36;
+        foco=Foco.RECEITAS;
+        receita=slotEmAbertura=encontrarProjeto(livro);
+        paginaReceitas=receita/SLOTS_POR_PAGINA;
+    }
+
+    synchronized Missao atualizarAbertura(){
+        if(livroEmAbertura==null)return null;
+        if(++tempoAbertura==TICKS_VIBRACAO){
+            if(inventario.getInventory().arquivarProjeto(livroEmAbertura)){
+                aviso="Projeto desbloqueado!";
+                Audio.tocarConcluirEstudo();
+            }
+        }
+        if(tempoAbertura>=TICKS_VIBRACAO+38){
+            Missao pronto=livroEmAbertura;
+            livroEmAbertura=null;
+            slotEmAbertura=-1;
+            return pronto;
+        }
+        return null;
+    }
 	private int setaPagina = 1;
 	private int indiceHotbar;
 	private String aviso = "";
@@ -143,6 +181,10 @@ public final class MenuConstrucao {
 			inventario.confirmarSlotHotbar(indiceHotbar);
 			return;
 		}
+		if (!liberada(receita)) {
+			aviso = "Complete o pedido e leia o projeto em Ler e Estudar.";
+			return;
+		}
 		if (produtoFabricado(receita) != null) {
 			repeticaoSemMaterial = false;
 			if (cometaFabricacao != null) fabricacoesPendentes.addLast(receita);
@@ -151,17 +193,13 @@ public final class MenuConstrucao {
 		}
 
 		int id = receitas.getIdConstrutor(receita);
-		if (id == construcao.ArmarioLivros.RECEITA_CONSTRUTOR && !MenuInventarioEstudar.receitaAprendida(id)) {
-			aviso = "Aprenda a receita estudando o volume I de marcenaria.";
-			return;
-		}
 		if (inventario.iniciarProjetoManual(id)) {
 			Audio.tocarConfirmar();
 			return;
 		}
 		var cena = Game.sceneManager == null ? null : Game.sceneManager.getCurrentScene();
-		if (cena != null && cena.ambienteFechado() && world.Scene.receitaExigeAreaAberta(id)) {
-			aviso = "Construa esta máquina em área aberta.";
+		if (cena != null && cena.bloqueadaEmInterior(id)) {
+			aviso = "Construa em área aberta.";
 		} else {
 			aviso = id == plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR ? "Coloque o projeto na água de um rio."
 					: exigeInterior(id) && cena != null && !cena.ambienteFechado()
@@ -176,6 +214,12 @@ public final class MenuConstrucao {
 
 	public synchronized boolean fabricarTocha() {
 		return fabricarInstantaneo(TOCHA_ARTESANAL, TipoItem.TOCHA);
+	}
+
+	private boolean liberada(int indice) {
+		var jornada = inventario.getInventory().jornada();
+		var produto = produtoFabricado(indice);
+		return produto == null ? jornada.liberou(receitas.getIdConstrutor(indice)) : jornada.liberou(produto);
 	}
 
 	private static TipoItem produtoFabricado(int receita) {
@@ -200,7 +244,7 @@ public final class MenuConstrucao {
 		if (fabricarInstantaneo(indiceReceita, produtoFabricado(indiceReceita))) return;
 		repeticaoSemMaterial = true;
 		aviso = switch (indiceReceita) {
-			case ESCADA_ARTESANAL -> "Precisa de " + Escada.MATERIAL_NECESSARIO + " gravetos e 1 ferro reforçado.";
+			case ESCADA_ARTESANAL -> "Precisa de " + Escada.MATERIAL_NECESSARIO + " gravetos.";
 			case ConstructionGrid.SLOT_MOTOR_SERRA -> "Precisa de ferro reforçado, cobre e espaço.";
 			case ConstructionGrid.SLOT_ENGRENAGEM -> "Precisa de 2 lingotes de ferro reforçado e espaço.";
 			case ConstructionGrid.SLOT_CORREIA -> "Precisa de 2 bambus, 1 serragem e espaço.";
@@ -254,13 +298,13 @@ public final class MenuConstrucao {
 		cometaFabricacao = new CometaFabricacao(indiceReceita, destino, System.nanoTime());
 		aviso = receitas.getReceita(indiceReceita) + (destino.area() == InventoryArea.HOTBAR
 				? " criada e guardada na hotbar." : " criada e guardada na mochila.");
-		Experiencia.conceder(5);
 		Audio.tocarConfirmar();
 		return true;
 	}
 
 	// Retorna true quando o jogador pede para fechar o menu.
 	public synchronized boolean receberTecla(int tecla) {
+        if(livroEmAbertura!=null && tempoAbertura<TICKS_VIBRACAO)return false;
 		switch (tecla) {
 		case KeyEvent.VK_ESCAPE, KeyEvent.VK_BACK_SPACE -> { return true; }
 		case KeyEvent.VK_K -> {
@@ -433,6 +477,7 @@ public final class MenuConstrucao {
 	}
 
 	public synchronized void clicar(int mouseX, int mouseY) {
+        if(livroEmAbertura!=null && tempoAbertura<TICKS_VIBRACAO)return;
 		if (!inventario.temItemNoCursor()) {
 			int direcao = areaSetaPagina(-1).contains(mouseX, mouseY) ? -1
 					: areaSetaPagina(1).contains(mouseX, mouseY) ? 1 : 0;
@@ -623,6 +668,7 @@ public final class MenuConstrucao {
 		int base = material.getQuantidade();
 		int id = receitas.getIdConstrutor(receita);
 		return produtoFabricado(receita) != null
+				|| id == construcao.Galpao.RECEITA_CONSTRUTOR
 				|| id == plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR
 				|| id == plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR
 				|| id == plataformaTiles.ForjaRustica.RECEITA_CONSTRUTOR
@@ -642,6 +688,9 @@ public final class MenuConstrucao {
 			case PAGINAS -> new DescricaoSelecao(
 					setaPagina < 0 ? "Página anterior" : "Próxima página", "J ou clique para trocar de página.");
 			case RECEITAS -> {
+				if (receita==slotEmAbertura && tempoAbertura<TICKS_VIBRACAO)
+                    yield new DescricaoSelecao(receitas.getReceita(receita), "Livro lido! Abrindo o cadeado...");
+                if (!liberada(receita)) yield new DescricaoSelecao(receitas.getReceita(receita), "Complete o pedido e leia o projeto em Ler e Estudar.");
 				var materiais = new java.util.StringJoiner(", ");
 				for (ItemStack material : receitas.getMateriais(receita))
 					materiais.add(custoMaterial(material) + " × " + material.getNome());
@@ -650,7 +699,12 @@ public final class MenuConstrucao {
 				String detalhe = "Materiais: " + materiais + ".";
 				if (exigeInterior(receitas.getIdConstrutor(receita))) detalhe += " Exige um local fechado.";
 				if (world.Scene.receitaExigeAreaAberta(receitas.getIdConstrutor(receita)))
-					detalhe += " Construa em área aberta.";
+					detalhe += switch (receitas.getIdConstrutor(receita)) {
+						case construcao.Galpao.RECEITA_CONSTRUTOR, plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR -> " Construa em área aberta.";
+						default -> " Construa ao ar livre ou no galpão.";
+					};
+				if (receitas.getIdConstrutor(receita) == construcao.Galpao.RECEITA_CONSTRUTOR)
+					detalhe += " Dê " + construcao.Galpao.GOLPES + " marteladas. Use J na porta para levar cargas e carroças.";
 				if (receitas.getIdConstrutor(receita) == plataformaTiles.CoberturaMaquinas.RECEITA_CONSTRUTOR)
 					detalhe += " Encoste as peças no projeto e dê 10 marteladas.";
 				if (receitas.getIdConstrutor(receita) == plataformaTiles.BombaDagua.RECEITA_CONSTRUTOR)
@@ -664,7 +718,7 @@ public final class MenuConstrucao {
 
 	private static DescricaoSelecao descricaoDoItem(ItemStack pilha, String ajudaSlotVazio) {
 		if (pilha == null) return new DescricaoSelecao("Slot vazio", ajudaSlotVazio);
-		return new DescricaoSelecao(pilha.getNome(), pilha.getTipo().getDescricao());
+		return new DescricaoSelecao(pilha.getNome(), InventoryMenu.descricaoConhecida(pilha.getTipo()));
 	}
 
 	private void renderDescricao(Graphics g) {
@@ -679,7 +733,7 @@ public final class MenuConstrucao {
 			int linhaY = 23;
 			int fim = aviso.isEmpty() ? 35 : 23;
 			var linha = new StringBuilder();
-			for (String palavra : descricao.detalhes().split("\\s+")) {
+			for (String palavra : input.Dicas.texto(descricao.detalhes()).split("\\s+")) {
 				if (!linha.isEmpty() && medidas.stringWidth(linha + " " + palavra) > 350) {
 					texto.drawString(linha.toString(), 0, linhaY);
 					linhaY += InventoryMenu.ESPACAMENTO_DETALHES_ITEM;
@@ -711,7 +765,11 @@ public final class MenuConstrucao {
 				BufferedImage icone = receitas.getIcone(i);
 				if (icone == null) continue;
 				Rectangle slot = slotReceita(i);
-				desenho.drawImage(icone, slot.x + 5, slot.y + 5, 16, 16, null);
+				boolean destaque=i==slotEmAbertura;
+                int tremor=destaque && tempoAbertura>=0 && tempoAbertura<TICKS_VIBRACAO ? 2*((tempoAbertura/2)%2==0?-1:1):0;
+                if(destaque && tempoAbertura>=TICKS_VIBRACAO)
+                    graficos.BrilhoPremio.desenhar(desenho,slot.x+13,slot.y+13,18);
+                desenho.drawImage(liberada(i) ? icone : ConstructionGrid.CADEADO, slot.x + 5+tremor, slot.y + 5, 16, 16, null);
 			}
 			desenho.setColor(InventoryMenu.TINTA_DETALHES_ITEM);
 			String pagina = (paginaReceitas + 1) + " / " + PAGINAS_RECEITAS;
@@ -728,6 +786,10 @@ public final class MenuConstrucao {
 			renderCometaFabricacao(desenho, cometa, tempoCometa);
 			inventario.desenharItemEmMovimento(desenho, seletor);
 			if (focado) renderDescricao(desenho);
+            if (slotEmAbertura>=0 && tempoAbertura<0) {
+                Rectangle alvo=slotReceita(slotEmAbertura);
+                EstanteProjetos.cometa(desenho,x+224,y+105,alvo.x+13,alvo.y+13,36+tempoAbertura);
+            }
 		} finally {
 			desenho.dispose();
 		}

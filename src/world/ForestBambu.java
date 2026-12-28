@@ -24,7 +24,7 @@ import objetos.Poco;
 import plataformas.Plataforma;
 
 public class ForestBambu extends SceneRecursos {
-	static final BufferedImage ARTE = carregarFundo();
+	static final BufferedImage ARTE = new Spritsheet("/res/backgroundBambu1.0.png").spritsheet;
 	private static final int PORTA_FUNDO_X = 932;
 	private static final int PISO_ANTERIOR = 295;
 	private static final int DESLOCAMENTO_Y = 72;
@@ -137,22 +137,6 @@ public class ForestBambu extends SceneRecursos {
 
 	}
 
-	private static BufferedImage carregarFundo() {
-		var original = new Spritsheet("/res/backgroundBambu1.0.png").spritsheet;
-		var realce = new BufferedImage(original.getWidth(), original.getHeight(), BufferedImage.TYPE_INT_ARGB);
-		for (int y = 0; y < original.getHeight(); y++) {
-			for (int x = 0; x < original.getWidth(); x++) {
-				int pixel = original.getRGB(x, y);
-				int cor = switch (pixel & 0xffffff) {
-					case 0x5c612f -> 0x99943c;
-					case 0x514e11 -> 0xc1a641;
-					default -> pixel & 0xffffff;
-				};
-				realce.setRGB(x, y, (pixel & 0xff000000) | cor);
-			}
-		}
-		return realce;
-	}
 
 	private void adicionarBambusExtras() {
 		var arteBambu = sprite.getSprite(368, 80, 16, 208);
@@ -276,7 +260,6 @@ public class ForestBambu extends SceneRecursos {
         // Ordem visual: carroças, escadas e jogador com sua carga.
 
         player.renderTroncos(g);
-        renderizarItensNoChao(g);
 		player.render(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
@@ -295,6 +278,7 @@ public class ForestBambu extends SceneRecursos {
 //          b3.renderDebug(g);
         
         // OBJETO SENDO PEGADO OU SEGURADO
+        renderizarItensNoChao(g);
         player.renderObjetoNasMaos(g);
      
         // RENDERIZA O HOTBAR POR CIMA DE TODO O CENARIO 

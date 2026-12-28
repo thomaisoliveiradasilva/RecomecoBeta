@@ -65,7 +65,24 @@ public class Longarina extends MoverConstrucao {
 	    }
 	}
 	
-	// CRIA UMA LONGARINA JÁ CONCLUÍDA PARA TESTES.
+	private boolean doLenhador;
+
+    public static Longarina criarDoLenhador(int x,int y) {
+        Longarina l=criarProntaParaTeste(x,y);
+        l.doLenhador=true;
+        return l;
+    }
+
+    public boolean doLenhador() { return doLenhador; }
+
+    @Override public String impedimentoMovimento() {
+        return doLenhador ? "Esta longarina pertence ao lenhador." : super.impedimentoMovimento();
+    }
+
+    @Override public void marcarParaDesmontar() {
+        if(!doLenhador) super.marcarParaDesmontar();
+    }
+
 	public static Longarina criarProntaParaTeste(int x, int y) {
 		Longarina longarina = new Longarina(x, y);
 
@@ -102,6 +119,8 @@ public class Longarina extends MoverConstrucao {
 	}
 
 	public boolean cabeCarga(Objeto carga) {
+        if(doLenhador && (!(carga instanceof ArvoreQuadrada) || Game.inventoryMenuAtivo==null
+                || !Game.inventoryMenuAtivo.getInventory().jornada().pedeTronco()))return false;
         return objetos.PilhaMadeira.cabe(troncos, carga, TRONCOS_POR_CAMADA, (int) (64 * Game.WORLD_SCALE));
     }
 
@@ -175,7 +194,6 @@ public class Longarina extends MoverConstrucao {
 	public boolean receberPecaMadeira(objetos.PecaMadeira peca) {
 		if (!podeReceberMateriais() || peca.getTipo() != materialDaEtapa() || !peca.estaApoiada()
 				|| getQuantidadeFaltante(peca.getTipo()) == 0 || !getHitbox().intersects(peca.getHitbox())) return false;
-		inventario.Experiencia.conceder(1);
 		confirmarEntrega(peca.getTipo(), 1);
 		return true;
 	}
@@ -249,6 +267,7 @@ public class Longarina extends MoverConstrucao {
 	}
 
 	public Objeto entregarCarga(Player jogador) {
+        if(doLenhador)return null;
 		if (!estaPronta() || troncos.isEmpty()) {
 			return null;
 		}
@@ -280,7 +299,7 @@ public class Longarina extends MoverConstrucao {
 
 	// INFORMA SE EXISTE MATÉRIA-PRIMA DISPONÍVEL PARA A SERRA.
 	public boolean temTroncoParaCorte() {
-		return estaPronta() && getQuantidadeTroncos() > 0;
+		return !doLenhador && estaPronta() && getQuantidadeTroncos() > 0;
 	}
 
 	// REMOVE UMA UNIDADE QUANDO A SERRA CONFIRMAR O CONSUMO DO TRONCO.
@@ -398,6 +417,7 @@ public class Longarina extends MoverConstrucao {
     // SALVA OS DADOS ESPECÍFICOS SEM EXECUTAR AÇÕES DO JOGO.
     @Override public void salvarEstado(save.DadosSave d, String c) {
         super.salvarEstado(d, c);
+        if(doLenhador)d.logico(c+".doLenhador",true);
 
         d.texto(c + ".estado", estado.name());
         d.inteiro(c + ".linhasRecebidas", linhasRecebidas);
@@ -409,6 +429,7 @@ public class Longarina extends MoverConstrucao {
     // RESTAURA EM UMA INSTÂNCIA TEMPORÁRIA, SEM CONSUMIR RECURSOS.
     @Override public void carregarEstado(save.DadosSave d, String c, world.Scene cena, save.ContextoMundo contexto) {
         super.carregarEstado(d, c, cena, contexto);
+        doLenhador=d.contem(c+".doLenhador") && d.logico(c+".doLenhador");
 
         estado = Estado.valueOf(d.texto(c + ".estado"));
         golpesRecebidos = d.intervalo(c + ".golpesRecebidos", 0, GOLPES_NECESSARIOS);

@@ -118,7 +118,7 @@ public class Bau extends MoverConstrucao {
 	}
 
 	private static BufferedImage carregarIconeDesmontagem() {
-		BufferedImage recorte = new graficos.Spritsheet("/res/menus/inventario.png").getSprite(532, 256, 20, 20);
+		BufferedImage recorte = graficos.Spritsheet.inventario().getSprite(532, 256, 20, 20);
 
 		BufferedImage icone = new BufferedImage(20, 20, BufferedImage.TYPE_INT_ARGB);
 

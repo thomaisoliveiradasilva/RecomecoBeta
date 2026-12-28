@@ -8,13 +8,7 @@ public record PixelViewport(int x, int y, int largura, int altura) {
             throw new IllegalArgumentException("As dimensões devem ser positivas");
         }
 
-        // Referência pixel-perfect: todos os pixels lógicos têm a mesma área física.
-        // Superfícies menores que a base recortam o quadro, sem reduzir a arte.
-        int escala = Math.max(1, Math.min(telaLargura / baseLargura, telaAltura / baseAltura));
-        int largura = baseLargura * escala;
-        int altura = baseAltura * escala;
-
-        return new PixelViewport((telaLargura - largura) / 2,
-                (telaAltura - altura) / 2, largura, altura);
+        // O quadro completo ocupa a superfície física, inclusive em escalas fracionárias.
+        return new PixelViewport(0, 0, telaLargura, telaAltura);
     }
 }

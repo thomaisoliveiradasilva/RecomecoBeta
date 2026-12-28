@@ -205,7 +205,7 @@ public final class ArteForja {
                 for (int coluna = 0; coluna < IMAGENS[nivel].length; coluna++) {
                     var original = coluna == 0 ? espada()
                             : folha.getSprite(COLUNAS[coluna], LINHAS[coluna] + nivel * 16, 16, 16);
-                    IMAGENS[nivel][coluna] = colorirCabo(original, metal, false, false);
+                    IMAGENS[nivel][coluna] = original;
                     PONTAS[nivel][coluna] = recortarTransparencia(colorirCabo(original, metal, false, true));
                 }
             }

@@ -67,6 +67,7 @@ public final class ObjetosSave {
 			return "SERRA";
 		if (o.getClass() == ProjetoCarroca.class)
 			return "PROJETO_CARROCA";
+		if (o instanceof Galpao) return "GALPAO";
 		if (o.getClass() == CasaDeMadeiraRustica.class)
 			return "CASA";
 		if (o.getClass() == MesaFerreiro.class) {
@@ -129,6 +130,7 @@ public final class ObjetosSave {
 			case "LONGARINA" -> new Longarina(0, 0);
 			case "SERRA" -> new SerraCircular(0, 0);
 			case "PROJETO_CARROCA" -> new ProjetoCarroca(0, 0);
+			case "GALPAO" -> new Galpao(0, 0);
 			case "CASA" -> new CasaDeMadeiraRustica(0, 0);
 			case "MESA_FERREIRO" -> new MesaFerreiro(0, 0);
 			case "FORNALHA" -> new Fornalha(0, 0);

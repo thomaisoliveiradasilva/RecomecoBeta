@@ -12,6 +12,8 @@ public class SceneManager {
 	private final java.util.EnumMap<PontoDesembarque, CaisDeDesembarque> cais =
 			new java.util.EnumMap<>(PontoDesembarque.class);
 	private final CasaFarol casaFarol;
+    private final CasaInterior casaLenhador;
+    private final FerroVelho ferroVelho;
 	private final Floresta floresta;
 	private final SobAPonte sobAPonte;
 	private final java.util.EnumMap<SceneType, RegiaoExploravel> regioes = new java.util.EnumMap<>(SceneType.class);
@@ -70,7 +72,9 @@ public class SceneManager {
 		ilhaDaTravessia = new IlhaDaTravessia(player, hotbar);
 		for (RegiaoMapa regiao : RegiaoMapa.values())
 			regioes.put(regiao.tipo(), new RegiaoExploravel(player, hotbar, regiao));
-		this.hotbar = hotbar;
+		ferroVelho = new FerroVelho(player, hotbar, regioes.get(SceneType.VILAREJO));
+        casaLenhador = new CasaLenhador(player, hotbar, regioes.get(SceneType.VILAREJO));
+        this.hotbar = hotbar;
 
 		// CENÁRIO INICIAL
 		currentScene = worldMap;
@@ -84,6 +88,8 @@ public class SceneManager {
 		cenas.put("pier", pier);
 		cais.forEach((ponto, cena) -> cenas.put("cais_" + ponto.name(), cena));
 		cenas.put("casaFarol", casaFarol);
+        cenas.put("ferroVelho", ferroVelho);
+        cenas.put("casaLenhador", casaLenhador);
 		cenas.put("subidaFarol", casaFarol.getSubida());
 		cenas.put("topoFarol", casaFarol.getSubida().getTopo());
 		cenas.put("floresta", floresta);
@@ -202,13 +208,16 @@ public class SceneManager {
 		}
 		}
 
-		if (pelaDireita && alvo instanceof SceneRecursos recursos) {
+		if (pelaDireita && scene != SceneType.VILAREJO && alvo instanceof SceneRecursos recursos) {
 			recursos.posicionarNaBordaDireita();
 		}
 
 		if (!chegando.isEmpty() && alvo instanceof SceneRecursos recursos) {
 
 			recursos.receberCarrocasDaViagem(chegando, posicoesChegada);
+            if(scene==SceneType.VILAREJO && main.Game.inventoryMenuAtivo!=null &&
+                    chegando.stream().anyMatch(c->!c.alugada() && c.getQuantidadeCargas()>0 && !c.temEspacoParaTronco()))
+                main.Game.inventoryMenuAtivo.getInventory().jornada().chegadaComMadeira();
 
 			worldMap.limparCarrocasViagem();
 		}
@@ -232,7 +241,8 @@ public class SceneManager {
 		if (alvo == null) {
 			return false;
 		}
-		pelaDireita = pelaDireita && (scene.temAcessoPelaDireita() || alvo instanceof RegiaoExploravel);
+		pelaDireita = pelaDireita && scene != SceneType.VILAREJO
+                && (scene.temAcessoPelaDireita() || alvo instanceof RegiaoExploravel);
 
 		if (scene == SceneType.WORLD_MAP && currentScene instanceof SceneRecursos origem && player.estaPuxandoCarroca()
 				&& origem.getCarrocasParaViagem().isEmpty()) {
@@ -299,13 +309,19 @@ public class SceneManager {
 			return false;
 		}
 
+		boolean levarCarroca = modo == ModoEntrada.PORTA && player.estaPuxandoCarroca()
+				&& (currentScene instanceof GalpaoInterior || cena instanceof GalpaoInterior);
+		java.awt.Point[] chegada = levarCarroca && currentScene instanceof SceneRecursos origemRecursos
+				&& cena instanceof SceneRecursos alvo
+				? alvo.planejarCarrocasNaPorta(origemRecursos.getCarrocasParaViagem(), x, y) : null;
+		if (levarCarroca && chegada == null) return false;
 		destino = null;
 
 		trocaEspecial = () -> {
 			Scene origem = currentScene;
 			if (origem instanceof SceneRecursos && cena instanceof SceneRecursos)
 				origem.transferirCargaCarregada(player, cena);
-			if (currentScene instanceof SceneRecursos recursos) {
+			if (currentScene instanceof SceneRecursos recursos && !levarCarroca) {
 				recursos.soltarCarrocas();
 			}
 
@@ -314,6 +330,10 @@ public class SceneManager {
 			player.setX(x);
 			player.setY(y);
 			player.vy = 0;
+			if (levarCarroca) {
+				var fila = ((SceneRecursos) origem).retirarCarrocasParaViagem();
+				if (!fila.isEmpty()) ((SceneRecursos) cena).receberCarrocasDaViagem(fila, chegada);
+			}
 			player.atualizarCargaAposTransicao();
 			if (origem != cena && cena instanceof PontaDePedra ponta) ponta.renovarPedras();
             if (origem != cena && cena instanceof PraiaCoqueiral coqueiral) coqueiral.renovarArvores();
@@ -323,7 +343,50 @@ public class SceneManager {
 		return true;
 	}
 
-	public boolean entrarCasa(construcao.CasaDeMadeiraRustica casa) {
+	boolean entrarFerroVelho() {
+        if(currentScene!=regioes.get(SceneType.VILAREJO) || estaEmTransicao()) return false;
+        ferroVelho.prepararRetorno(player.getX(),player.getY());
+        return atravessarPorta(ferroVelho,ferroVelho.getEntradaX(),ferroVelho.getEntradaY());
+    }
+
+    public boolean temAluguel() {
+        return worldMap.getCarrocasViagem().stream().anyMatch(veiculos.Carroca::alugada)
+                || locaisParaSave().values().stream().flatMap(l->l.getObjetosConstrucao().stream())
+                .anyMatch(o->o instanceof veiculos.Carroca c && c.alugada() && !c.estaDestruido());
+    }
+
+    public String negociarCarroca(boolean temSaldo) {
+        if(currentScene!=ferroVelho) return "Visite o ferro-velho.";
+        var vila=regioes.get(SceneType.VILAREJO);
+        for(var local:locaisParaSave().values()){
+            for(var objeto:local.getObjetosConstrucao()){
+                if(!(objeto instanceof veiculos.Carroca c) || !c.alugada() || c.estaDestruido()) continue;
+                if(local!=vila || Math.abs(c.getHitbox().getCenterX()-FerroVelho.PORTA)>420)
+                    return "Já alugada. Traga a carroça até o ferro-velho para devolver.";
+                if(c.temCargaParaDesmontagem() || c.listarFilaViagem().size()!=1 || c.estaSendoPuxada())
+                    return "Esvazie, desengate e solte a carroça para devolver.";
+                vila.objetos.remove(c);
+                return "Carroça devolvida.";
+            }
+        }
+        if(!temSaldo) return "Moedas insuficientes.";
+        for(int x:new int[]{FerroVelho.PORTA+160,FerroVelho.PORTA-320,FerroVelho.PORTA+300}){
+            var c=new veiculos.Carroca(x,300+12-(int)(32*main.Game.WORLD_SCALE));
+            if(vila.objetos.stream().anyMatch(o->o.getHitbox().intersects(c.getHitbox()))) continue;
+            c.marcarAlugada();
+            vila.objetos.add(c);
+            return "Carroça alugada. Está à "+(x>FerroVelho.PORTA?"direita":"esquerda")+" do ferro-velho.";
+        }
+        return "Libere espaço ao lado do ferro-velho.";
+    }
+
+    boolean entrarCasaLenhador() {
+        if (currentScene != regioes.get(SceneType.VILAREJO) || estaEmTransicao()) return false;
+        casaLenhador.prepararRetorno(player.getX(), player.getY());
+        return atravessarPorta(casaLenhador, casaLenhador.getEntradaX(), casaLenhador.getEntradaY());
+    }
+
+    public boolean entrarCasa(construcao.CasaDeMadeiraRustica casa) {
 		if (casa == null || !casa.estaPronta() || estaEmTransicao()) {
 			return false;
 		}
@@ -415,7 +478,6 @@ public class SceneManager {
 					trocarCenaAgora(destino, destinoPelaDireita);
 				}
 				player.iniciarIdleAoEntrar();
-				if (currentScene instanceof Subsolo subsolo) subsolo.iniciarEscaladaNaEntrada(player);
 				if (modoEntrada == ModoEntrada.CHAO && currentScene instanceof PoraoDoBarco porao)
 					porao.iniciarEscaladaNaEntrada(player);
 
@@ -505,7 +567,8 @@ public class SceneManager {
 	CasaFarol getCasaFarol() { return casaFarol; }
 
 	public boolean abrirLojaDaVovo(inventario.InventoryMenu menu) {
-		return currentScene == casaFarol && casaFarol.interagirVovo(player, menu);
+		if(currentScene==ferroVelho) return ferroVelho.atender(player,menu);
+        return currentScene == casaFarol && casaFarol.interagirVovo(player, menu);
 	}
 	BambuzalProfundo getBambuzalProfundo() { return bambuzalProfundo; }
 	PontaDePedra getPontaDePedra() { return pontaDePedra; }
@@ -514,7 +577,23 @@ public class SceneManager {
 	public SobAPonte getSobAPonte() { return sobAPonte; }
 	public BarracaInterior getBarraca() { return barraca; }
 
-	public Scene getCurrentScene() {
+	public String proximaLimpeza(){
+        for(var local: java.util.List.of(praiaCoqueiral,praiaPequena,pier,pontaDePedra)){
+            int n=local.coletorItens.lixoRestante();
+            if(n>0){
+                String nome=local==praiaCoqueiral?"Praia Coqueiral":local==praiaPequena?"Praia Pequena":
+                    local==pier?"Píer":"Ponta de Pedra";
+                return nome+" • "+n+" para recolher";
+            }
+        }
+        for(var e:cais.entrySet()){
+            int n=e.getValue().coletorItens.lixoRestante();
+            if(n>0)return e.getKey().nomeCais()+" • "+n+" para recolher";
+        }
+        return "Confira a mochila e leve o material ao lenhador.";
+    }
+
+    public Scene getCurrentScene() {
 
 		return currentScene;
 
@@ -605,13 +684,15 @@ public class SceneManager {
 			String chave = "mundo.cenas." + id;
 			if (cena instanceof CaisDeDesembarque && !dados.contem(chave + ".baus.quantidade")) return;
 			// Inicializa cenas que ainda não existiam no save.
-			if (cena instanceof CenarioDoAbrigo && !dados.contem(chave + ".baus.quantidade")) {
+			if ((cena instanceof CenarioDoAbrigo || cena == casaLenhador || cena == ferroVelho) && !dados.contem(chave + ".baus.quantidade")) {
 				save.DadosSave vazio = new save.DadosSave();
 				Scene modelo = switch (id) {
 					case "floresta" -> new Floresta(player, hotbar);
 					case "sobAPonte" -> new SobAPonte(player, hotbar);
 					case "barraca" -> new BarracaInterior(player, hotbar);
-					case "casaFarol" -> new CasaFarol(player, hotbar, pier);
+					case "ferroVelho" -> new FerroVelho(player,hotbar,regioes.get(SceneType.VILAREJO));
+                    case "casaLenhador" -> new CasaLenhador(player, hotbar, regioes.get(SceneType.VILAREJO));
+                    case "casaFarol" -> new CasaFarol(player, hotbar, pier);
 					case "subidaFarol" -> new SubidaFarol(player, hotbar, casaFarol);
 					case "topoFarol" -> new TopoFarol(player, hotbar, casaFarol.getSubida());
 					case "bambuzalProfundo" -> new BambuzalProfundo(player, hotbar);

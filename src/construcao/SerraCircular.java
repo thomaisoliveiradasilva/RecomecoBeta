@@ -299,7 +299,7 @@ public class SerraCircular extends MoverConstrucao {
 		if (corteAtual.terminou()) {
 			progressoMotor %= 2;
 			entregarProduto.accept(corteAtual.criarProduto());
-			inventario.Experiencia.conceder(4);
+			
 			corteAtual = null;
 
 			// A ÚLTIMA PEÇA CAIU: COMEÇA A CONTAGEM.

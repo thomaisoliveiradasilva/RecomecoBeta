@@ -11,17 +11,42 @@ public class Inventory {
 	private static final String CHAVE_PECAS_MOTOR_PENDENTES = "inventario.pecasMotorPendentes";
 	private static final int KIT_MOTOR_COMPLETO = (1 << Barco.PECAS_MOTOR.size()) - 1;
 	private int lampioesPendentes;
-	private int pecasMotorPendentes = KIT_MOTOR_COMPLETO;
+	private int pecasMotorPendentes;
 	private ItemStack livroEstudo;
 	private ItemStack livroEstudoPortatil;
 
 	// VARIAVEIS
 	private boolean aberto;
 	private final Experiencia experiencia = new Experiencia();
-    private boolean pederneiraDisponivel = true;
 	private InventoryCategory categoriaAtual; 
 	private BackpackGrid mochila;
-	private EquipmentGrid equipamentos;
+    ItemStack pilhaEntrega(int slot) {
+        return slot < 30 ? mochila.getItem(slot) : hotbar.getItem(slot-30);
+    }
+    void retirarEntrega(int slot, int n) {
+        var p=pilhaEntrega(slot);
+        if (n < p.getQuantidade()) p.setQuantidade(p.getQuantidade()-n);
+        else if(slot<30) mochila.setItem(slot,null);
+        else hotbar.setItem(slot-30,null);
+    }
+	boolean arquivarProjeto(Missao livro) {
+        if (!jornada.terminarLeitura(livro)) return false;
+        guardarLivroLido(livro);
+        return true;
+    }
+
+    private void guardarLivroLido(Missao livro) {
+        experiencia.registrarProjetoLido();
+        for (int slot=0;slot<40;slot++) {
+            ItemStack item=pilhaEntrega(slot);
+            if (item!=null && item.projeto()==livro) {
+                retirarEntrega(slot,1);
+                break;
+            }
+        }
+    }
+
+    private EquipmentGrid equipamentos;
 	private LGrid lateral;
 	private Hotbar hotbar;
 	private ItemDescription descricao;
@@ -36,9 +61,9 @@ public class Inventory {
 
 	public boolean comprarTerrenoFloresta() { return economia.comprarTerrenoFloresta(PRECO_TERRENO_FLORESTA); }
 
-	public void registrarConstrucao(construcao.MoverConstrucao projeto) {
-		Missao.registrarProjeto(projeto, economia);
-	}
+	private final JornadaLenhador jornada = new JornadaLenhador(this);
+	public JornadaLenhador jornada() { return jornada; }
+
 	
 	
 	// CONTRUTOR
@@ -48,42 +73,10 @@ public class Inventory {
 		categoriaAtual = InventoryCategory.MOCHILA;
 		mochila = new BackpackGrid();
 		lateral = new LGrid();
-		hotbar = new Hotbar();
-		
-		// ITENS NA MOCHILA
-		mochila.setItem(0,  new ItemStack(TipoItem.PEDRA, 999));
-		mochila.setItem(1,  new ItemStack(TipoItem.PEDRA, 999));
-		mochila.setItem(4,  new ItemStack(TipoItem.CARVAO, 999));
-		mochila.setItem(5,  new ItemStack(TipoItem.CARVAO, 999));
-		mochila.setItem(6,  new ItemStack(TipoItem.CARVAO, 999));
-		mochila.setItem(7,  new ItemStack(TipoItem.CARVAO, 999));
-		mochila.setItem(8,  new ItemStack(TipoItem.PEDRA, 999));
-		mochila.setItem(12,  new ItemStack(TipoItem.BAMBU,999));
-		mochila.setItem(15,  new ItemStack(TipoItem.PEDRA, 999));
-		mochila.setItem(16,  new ItemStack(TipoItem.CARVAO, 999));
-		entregarPecasMotorNaMochila();
-		
-		// FERRAMENTAS
-		lateral.setItem(0, new ItemStack(TipoItem.MACHADO,1));
-		lateral.setItem(1, new ItemStack(TipoItem.PICARRETA,1));
-		lateral.setItem(2, new ItemStack(TipoItem.MARRETA,1));
-		lateral.setItem(3, new ItemStack(TipoItem.ENXADA,1));
-		lateral.setItem(4, new ItemStack(TipoItem.SERROTE, 1));
-		lateral.setItem(5, new ItemStack(TipoItem.PEDERNEIRA, 1));
-		
 		equipamentos = new EquipmentGrid();
 		hotbar = new Hotbar(lateral, mochila);
 		descricao = new ItemDescription();
 		cursor = new InventoryCursor(mochila, equipamentos, lateral, hotbar);
-		
-		hotbar.setItem(2, new ItemStack(TipoItem.MADEIRA_FINA,999));
-		hotbar.setItem(3, new ItemStack(TipoItem.PEDRA, 999));
-		hotbar.setItem(4, new ItemStack(TipoItem.CARVAO, 999));
-		hotbar.setItem(6, new ItemStack(TipoItem.BARROTE_GRANDE, 999));
-		hotbar.setItem(7, new ItemStack(TipoItem.MINERIO_COBRE,999)); 
-		hotbar.setItem(8, new ItemStack(TipoItem.MINERIO_FERRO,999)); 
-		hotbar.setItem(9, new ItemStack(TipoItem.BARROTE_PEQUENO, 999));
-		
 		
 	}
 	
@@ -159,14 +152,25 @@ public class Inventory {
 			ItemStack exemplar = destino.area() == InventoryArea.HOTBAR
 					? hotbar.getItem(destino.indice()) : mochila.getItem(destino.indice());
 			if (experiencia.itemEstudado(tipo)) exemplar.restaurarEstudo(exemplar.getMetaEstudo(), true);
-			experiencia.acumular(1);
 		}
 		return new Compra("Compra concluída.", destino);
 	}
 
-	synchronized String vender(TipoItem tipo, int quantidade) {
+	static int valorReciclagem(TipoItem tipo) {
+        return switch(tipo) {
+            case LATINHA, GARRAFA_VIDRO -> 2;
+            case GARRAFA_PLASTICA, CAIXA_PAPELAO -> 1;
+            default -> 0;
+        };
+    }
+
+    synchronized String vender(TipoItem tipo, int quantidade) { return vender(tipo,quantidade,false); }
+
+    synchronized String vender(TipoItem tipo, int quantidade, boolean reciclar) {
+        int preco = reciclar ? valorReciclagem(tipo) : tipo.getValorVenda();
+        if(preco<=0) return "Item sem valor nesta loja.";
 		if (quantidade < 1 || contarItensParaVenda(tipo) < quantidade) return "Quantidade indisponível.";
-		int valor = tipo.getValorVenda() * quantidade;
+		int valor = preco * quantidade;
 		if ((long) economia.saldo() + valor > Integer.MAX_VALUE) return "Limite de moedas atingido.";
 		int materiais = Math.min(quantidade, contarMaterial(tipo));
 		if (materiais > 0) {
@@ -187,7 +191,7 @@ public class Inventory {
 			restante -= retirar;
 		}
 		economia.creditar(valor);
-		experiencia.acumular(1);
+        if(reciclar) jornada().reciclar(tipo,quantidade);
 		return "Venda concluída. +" + Economia.formatarMoedas(valor) + ".";
 	}
 
@@ -224,6 +228,7 @@ public class Inventory {
 	record DestinoFabricacao(InventoryArea area, int indice) {}
 
 	synchronized DestinoFabricacao fabricar(TipoItem produto, ItemStack[] custo) {
+		if (!jornada.liberou(produto)) return null;
 		if (!temMateriais(custo)) return null;
 		if (!hotbar.podeAdicionar(produto) && !mochila.podeAdicionar(produto)) {
 			var restante = agruparCusto(custo);
@@ -232,7 +237,7 @@ public class Inventory {
 		}
 		if (!consumirMateriais(custo)) return null;
 		DestinoFabricacao destino = guardarProduto(produto);
-		if (produto == TipoItem.TOCHA) economia.avancar(Missao.TOCHAS);
+		
 		return destino;
 	}
 
@@ -410,7 +415,10 @@ public class Inventory {
 		dados.item(CHAVE_LIVRO_ESTUDO, livroEstudo);
 		if (lampioesPendentes > 0) dados.inteiro(CHAVE_LAMPIOES_PENDENTES, lampioesPendentes);
 		dados.inteiro(CHAVE_PECAS_MOTOR_PENDENTES, pecasMotorPendentes);
-        dados.logico("inventario.pederneiraDisponivel", pederneiraDisponivel);
+        jornada.salvar(dados);
+        // O slot portátil deixa de existir ao carregar a partida.
+        dados.item("inventario.projetoEmLeitura", livroEstudoPortatil != null
+                && livroEstudoPortatil.projeto()!=null ? livroEstudoPortatil : null);
 	    int totalMochila = BackpackGrid.COLUNAS * BackpackGrid.LINHAS;
 
 	    for (int i = 0; i < totalMochila; i++) {
@@ -438,6 +446,12 @@ public class Inventory {
 
 	public synchronized void carregarDados(save.DadosSave dados) {
 	    Economia economiaSalva = Economia.carregar(dados);
+        // Na primeira carga da campanha, mantém o mundo e a economia, mas reinicia a mochila e os estudos.
+        if (!dados.contem(JornadaLenhador.CHAVE)) {
+            dados = new save.DadosSave();
+            new Inventory().salvarDados(dados);
+        }
+        jornada.carregar(dados);
 	    int totalMochila = BackpackGrid.COLUNAS * BackpackGrid.LINHAS;
 
 	    ItemStack[] mochilaSalva = new ItemStack[totalMochila];
@@ -494,6 +508,7 @@ public class Inventory {
 
 	    // APLICA SOMENTE DEPOIS DA VALIDAÇÃO.
 	    experiencia.carregar(dados);
+
 	    economia = economiaSalva;
 	    for (int i = 0; i < mochilaSalva.length; i++) {
 	        mochila.setItem(i, mochilaSalva[i]);
@@ -507,23 +522,14 @@ public class Inventory {
 	    for (int i = 1; i < hotbarSalva.length; i++) {
 	        hotbar.setItem(i, hotbarSalva[i]);
 	    }
-
-	    // Migração única: entrega a ferramenta nova sem substituir equipamentos.
-        pederneiraDisponivel = dados.contem("inventario.pederneiraDisponivel")
-                && dados.logico("inventario.pederneiraDisponivel");
-        if (!pederneiraDisponivel) {
-            boolean possui = false;
-            for (ItemStack item : lateralSalva) if (item != null && item.getTipo() == TipoItem.PEDERNEIRA) possui = true;
-            for (ItemStack item : mochilaSalva) if (item != null && item.getTipo() == TipoItem.PEDERNEIRA) possui = true;
-            for (ItemStack item : hotbarSalva) if (item != null && item.getTipo() == TipoItem.PEDERNEIRA) possui = true;
-            if (!possui) for (int i = 0; i < lateralSalva.length; i++) {
-                if (lateralSalva[i] == null) {
-                    lateral.setItem(i, new ItemStack(TipoItem.PEDERNEIRA, 1)); possui = true; break;
-                }
-            }
-            if (!possui) possui = hotbar.receberPilhaColetada(new ItemStack(TipoItem.PEDERNEIRA, 1)) == 1;
-            pederneiraDisponivel = possui;
+        livroEstudoPortatil=null;
+        if (dados.contem("inventario.projetoEmLeitura.tipo")) {
+            ItemStack projeto = dados.item("inventario.projetoEmLeitura");
+            if (projeto!=null && projeto.projeto()!=null) hotbar.receberColeta(projeto);
         }
+        for (Missao livro : Missao.values())
+            if (livro.ferramenta==null && jornada.concluiu(livro)) guardarLivroLido(livro);
+        jornada.entregarLivrosAntigos(hotbar);
         if (!dados.contem("inventario.progressoPorLivro")) {
             java.util.List<ItemStack> volumes = new java.util.ArrayList<>();
             if (livroEstudo != null) volumes.add(livroEstudo);

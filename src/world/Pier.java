@@ -44,7 +44,8 @@ public class Pier extends SceneRecursos {
 			new Point(INICIO_PONTE, PISO_PONTE), new Point(640, 396), new Point(816, 466),
 			new Point(1056, PROFUNDIDADE), new Point(LARGURA_PIER, PROFUNDIDADE)
 	};
-	private final PlataformaInclinada fundoDoMar = new PlataformaInclinada(RELEVO);
+	@Override int fundoLixo(int x){return fundoDoMar.alturaEm(x);}
+    private final PlataformaInclinada fundoDoMar = new PlataformaInclinada(RELEVO);
 	private final BufferedImage terrenoSubmerso;
 	private final NadoCosteiro nado = new NadoCosteiro();
 	@Override NadoCosteiro nadoParaSave() { return nado; }
@@ -108,6 +109,7 @@ public class Pier extends SceneRecursos {
 		// CRIANDO OS OBJETOS 
 		super(player, hotbar);
 		configurarLarguraCenario(LARGURA_PIER);
+		espalharLixo();
 		plataformas = new ArrayList<>();
         objetos = new ArrayList<>();
 		mar = new ArrayList<>();
@@ -347,7 +349,6 @@ public class Pier extends SceneRecursos {
 				desenhoBarco.dispose();
 			}
 		}
-		renderizarItensNoChao(g);
 		if (!manobrando && !nado.ativo()) player.render(g);
 		if (!manobrando && barco != null && barco.getPontoAtracado() == null) {
 			barco.renderizarCamada(g, true);
@@ -356,6 +357,7 @@ public class Pier extends SceneRecursos {
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
 
+		renderizarItensNoChao(g);
 		if (!manobrando) player.renderObjetoNasMaos(g);
 		for (objetos.EfeitoImpacto efeito : efeitosImpacto) {
 			efeito.render(g);

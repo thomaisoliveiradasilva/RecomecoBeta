@@ -41,6 +41,57 @@ public class Carroca extends Veiculo {
 	private BufferedImage mascaraCarga;
 	private static final int TICKS_POR_FRAME = 6;
 	private boolean alinhandoPuxada;
+    private boolean aluguel, esquerda;
+    private static final int DURACAO_GIRO=14;
+    private int giro;
+
+    // O eixo da virada passa pelas mãos. A fila inteira muda de lado junta.
+    private void orientarFila(world.Scene cena,int largura) {
+        if(giro>0) giro--;
+        if(condutor==null || alinhandoPuxada || condutor.left==condutor.right || condutor.left==esquerda) return;
+        int eixo=getX()+(esquerda?25:largura-25);
+        var fila=listarFilaViagem();
+        for(var c:fila){
+            int destino=2*eixo-c.getX()-largura;
+            if(destino<cena.getParedeEsquerdaVeiculos() || destino+largura>cena.getParedeDireitaVeiculos()) return;
+        }
+        for(var c:fila){
+            c.setX(2*eixo-c.getX()-largura);
+            c.esquerda=!c.esquerda;
+        }
+        giro=DURACAO_GIRO-giro;
+    }
+
+    private void desenharFrente(java.awt.Graphics2D g) {
+        int centro=getX()+getHitbox().width/2;
+        int base=getY()+52;
+        for(int lado:new int[]{-1,1}){
+            g.setColor(new java.awt.Color(0x321f17));
+            g.fillRect(centro+lado*30-5,base-30,10,30);
+            g.setColor(new java.awt.Color(0xa47144));
+            g.fillRect(centro+lado*30-3,base-28,6,26);
+        }
+        if(temCargaParaDesmontagem()){
+            g.setColor(new java.awt.Color(0x51301c));
+            for(int i=-1;i<=1;i++)g.fillOval(centro+i*16-9,base-47,18,18);
+            g.setColor(new java.awt.Color(0xc88e57));
+            for(int i=-1;i<=1;i++)g.fillOval(centro+i*16-7,base-45,14,14);
+        }
+        g.setColor(new java.awt.Color(0x30180c));
+        g.fillRect(centro-32,base-44,64,28);
+        for(int i=0;i<3;i++){
+            g.setColor(new java.awt.Color(0x925a33));
+            g.fillRect(centro-30,base-42+8*i,60,6);
+            g.setColor(new java.awt.Color(0xc78a53));
+            g.fillRect(centro-30,base-42+8*i,60,2);
+        }
+        g.setColor(new java.awt.Color(0x4b2916));
+        g.fillRect(centro-5,base-24,10,14);
+    }
+    public boolean alugada(){return aluguel;}
+    public void marcarAlugada(){aluguel=true;}
+    public int ajusteCabo(){return esquerda?10:-10;}
+    public static java.awt.image.BufferedImage icone(){return SPRITES.getSprite(0,0,80,ALTURA_FRAME);}
 
 	// ALUTA DA CAÇAMBA EM CADA FRAME, RELATIVO AO FRAME 0 VOLORES EM PIXEL DO
 	// SPRITE, ANTES DA ESCALA
@@ -116,6 +167,7 @@ public class Carroca extends Veiculo {
 		passageiro = null;
 
 		jogador.setPuxandoCarroca(true);
+        jogador.direcaoAtual=esquerda?jogador.esquerda:jogador.direita;
 		atualizarAnimacao(0);
 	}
 
@@ -218,7 +270,7 @@ public class Carroca extends Veiculo {
 	public Rectangle getAreaTraseira() {
 		Rectangle corpo = getHitbox();
 
-		return new Rectangle(corpo.x, corpo.y, (int) (6 * Game.WORLD_SCALE), corpo.height);
+		return new Rectangle(corpo.x+(esquerda?corpo.width-12:0), corpo.y, (int) (6 * Game.WORLD_SCALE), corpo.height);
 	}
 
 	// CONECTA A ÚLTIMA CARROÇA DE UMA FILA À PRIMEIRA DE OUTRA.
@@ -246,7 +298,7 @@ public class Carroca extends Veiculo {
 			return false;
 		}
 
-		return outra.getX() < getX() && getAreaTraseira().intersects(outra.getAreaDoCabo());
+		return outra.esquerda==esquerda && (esquerda?outra.getX()>getX():outra.getX()<getX()) && getAreaTraseira().intersects(outra.getAreaDoCabo());
 	}
 
 	// RECEBE GOLPES PARA CONECTAR OU DESCONECTAR A CARROÇA TRASEIRA.
@@ -301,7 +353,7 @@ public class Carroca extends Veiculo {
 		// DESCONTA O BALANÇO DO FRAME NORMAL PARA PRESERVAR A ALTURA ATUAL.
 		int movimentoSuspensao = getBalancoCarga() - (int) (BALANCO_CARGA[0] * escala);
 
-		return new Rectangle(getX() + (int) (2 * escala), getY() + (int) (3 * escala) + 20 + movimentoSuspensao,
+		return new Rectangle(getAreaCarga().x + (int) (2 * escala), getY() + (int) (3 * escala) + 20 + movimentoSuspensao,
 				(int) (60 * escala), 1);
 	}
 
@@ -352,10 +404,10 @@ public class Carroca extends Veiculo {
 
 		Rectangle[] abas = {
 				// ABA ESQUERDA.
-				new Rectangle(getX() + 5, topo, espessura, altura),
+				new Rectangle(getAreaCarga().x + 5, topo, espessura, altura),
 
 				// ABA DIREITA, ANTES DO CABO.
-				new Rectangle(getX() + (int) (62 * escala) - 20, topo, espessura, altura) };
+				new Rectangle(getAreaCarga().x + (int) (62 * escala) - 20, topo, espessura, altura) };
 
 		for (Rectangle aba : abas) {
 			Rectangle corpo = jogador.getHitbox();
@@ -540,7 +592,7 @@ public class Carroca extends Veiculo {
 
 	// AREA DA CAÇAMBA, SEM INCLUIR O PUXADOR.
 	public Rectangle getAreaCarga() {
-		return new Rectangle(getX(), getY(), (int) (64 * Game.WORLD_SCALE), (int) (32 * Game.WORLD_SCALE));
+		return new Rectangle(getX()+(esquerda?32:0), getY(), (int) (64 * Game.WORLD_SCALE), (int) (32 * Game.WORLD_SCALE));
 	}
 
 	// GET TRONCOS ACOMPANHAO A CAÇAMBA
@@ -677,7 +729,7 @@ public class Carroca extends Veiculo {
 		// ALINHA O CENTRO DO JOGADOR COM O MEIO DO PUXADOR.
 		Rectangle corpoJogador = jogador.getHitbox();
 
-		int ajusteX = (int) Math.round(areaDoCabo.getCenterX() - corpoJogador.getCenterX() - 10);
+		int ajusteX = (int) Math.round(areaDoCabo.getCenterX() - corpoJogador.getCenterX() + ajusteCabo());
 		int destinoX = jogador.getX() + ajusteX;
 		world.Scene cena = Game.sceneManager.getCurrentScene();
 		if (cena.ambienteFechado()) {
@@ -691,6 +743,7 @@ public class Carroca extends Veiculo {
 		alinhandoPuxada = true;
 
 		condutor.setPuxandoCarroca(true);
+        condutor.direcaoAtual=esquerda?condutor.esquerda:condutor.direita;
 		condutor.iniciarAlinhamentoCarroca(destinoX);
 		audios.Audio.tocarSegurarVeiculo();
 
@@ -699,6 +752,7 @@ public class Carroca extends Veiculo {
 	}
 
 	public void soltar() {
+        giro=0;
 
 		if (condutor != null) {
 			// INTERROMPE O SOM DE MOVIMENTO AO SOLTAR A CARROÇA.
@@ -716,7 +770,7 @@ public class Carroca extends Veiculo {
 	public Rectangle getAreaDoCabo() {
 		Rectangle corpo = getHitbox();
 
-		return new Rectangle(corpo.x + 132, corpo.y, 27, corpo.height);
+		return new Rectangle(corpo.x + (esquerda?1:132), corpo.y, 27, corpo.height);
 
 	}
 
@@ -741,19 +795,22 @@ public class Carroca extends Veiculo {
 
 		// USA A LARGURA DO SPRITE COM A ESCALA DO JOGO.
 		int larguraCarroca = (int) (80 * Game.WORLD_SCALE);
-		if (!cena.ambienteFechado() && condutor != null && podeViajar(condutor)) {
-			boolean saindoEsquerda = condutor.left && !condutor.right && getUltimaCarroca().getX() <= 0;
+		orientarFila(cena,larguraCarroca);
+        int extremoEsquerdo=Math.min(getX(),getUltimaCarroca().getX());
+        int extremoDireito=Math.max(getX(),getUltimaCarroca().getX());
+        if (!cena.ambienteFechado() && condutor != null && podeViajar(condutor)) {
+			boolean saindoEsquerda = condutor.left && !condutor.right && extremoEsquerdo <= 0;
 
-			boolean saindoDireita = condutor.right && !condutor.left && getX() + larguraCarroca >= larguraCenario;
+			boolean saindoDireita = condutor.right && !condutor.left && extremoDireito + larguraCarroca >= larguraCenario;
 
 			if (saindoEsquerda || saindoDireita) {
-				Game.sceneManager.changeScene(world.SceneType.WORLD_MAP);
+				if(cena instanceof world.SceneRecursos recursos) recursos.sairComCarroca(saindoDireita);
 				return;
 			}
 		}
-		int limiteDireito = Math.max(cena.getParedeEsquerdaVeiculos(), cena.getParedeDireitaVeiculos() - larguraCarroca);
+		int limiteDireito = Math.max(cena.getParedeEsquerdaVeiculos(), cena.getParedeDireitaVeiculos() - larguraCarroca - (extremoDireito-getX()));
 		// PROTEGE A ÚLTIMA CARROÇA DA FILA CONTRA A BORDA ESQUERDA.
-		int limiteEsquerdo = cena.getParedeEsquerdaVeiculos() + Math.max(0, getX() - getUltimaCarroca().getX());
+		int limiteEsquerdo = cena.getParedeEsquerdaVeiculos() + getX()-extremoEsquerdo;
 
 		// MANTEM A CARROCA INTEIRA DENTRO DO CENARIO.
 		x = Math.max(limiteEsquerdo, Math.min(x, limiteDireito));
@@ -854,7 +911,10 @@ public class Carroca extends Veiculo {
 	@Override
 	public void render(Graphics g) {
 		java.awt.Graphics2D desenho = desenhoInterpolado(g);
-		try { renderCorpoComCarga(desenho); }
+		try {
+            if(frontal()) desenharFrente(desenho);
+            else renderCorpoComCarga(desenho);
+        }
 		finally { desenho.dispose(); }
 	}
 
@@ -862,7 +922,11 @@ public class Carroca extends Veiculo {
 		iniciarTremor();
 	}
 
-	private java.awt.Graphics2D desenhoInterpolado(Graphics g) {
+	private boolean frontal(){
+        return Math.abs(getPrimeiraCarroca().giro-DURACAO_GIRO/2)<=1;
+    }
+
+    private java.awt.Graphics2D desenhoInterpolado(Graphics g) {
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D)g.create();
 		Carroca primeira = getPrimeiraCarroca();
 		Player jogador = primeira.condutor;
@@ -874,12 +938,26 @@ public class Carroca extends Veiculo {
 			if (escala != 0) dx += (Math.round(tela) - tela) / escala;
 			desenho.translate(dx, 0);
 		}
-		return desenho;
-	}
+		if(primeira.giro>0){
+            double eixo=primeira.getX()+(esquerda?25:135);
+            double fator=Math.cos(Math.PI*primeira.giro/DURACAO_GIRO);
+            if(frontal()) desenho.translate(eixo-getX()-80,0);
+            else {
+                desenho.translate(eixo,0);
+                desenho.scale(fator,1);
+                desenho.translate(-eixo,0);
+            }
+        }
+        if(esquerda && !frontal()){
+            desenho.translate(2*getX()+getHitbox().width,0);
+            desenho.scale(-1,1);
+        }
+        return desenho;
+    }
 
 	private void renderCorpoComCarga(Graphics g) {
 		java.awt.Point[] posicoes = objetos.PilhaMadeira.organizar(cargaMadeira, TRONCOS_POR_CAMADA,
-				(int) (ESPACO_ENTRE_TRONCOS * Game.WORLD_SCALE), getAreaCarga().x, getAreaCarga().width,
+				(int) (ESPACO_ENTRE_TRONCOS * Game.WORLD_SCALE), getX(), getAreaCarga().width,
 				getBaseCargaY());
 		boolean revelarCarga = !cargaMadeira.isEmpty() || !cargaPedra.isEmpty();
 		for (int indice : objetos.PilhaMadeira.ordemDesenho(posicoes)) {
@@ -901,6 +979,7 @@ public class Carroca extends Veiculo {
 		for (int i = 0; i < cargaPedra.size(); i++) {
 			Pedra pedra = cargaPedra.get(i);
 			Point posicao = getPosicaoPedra(i);
+            if(esquerda)posicao.x-=32;
 			if (revelarCarga && !cargaEscondida(pedra, posicao))
 				revelarCarga = false;
 			Graphics desenho = g.create();
@@ -916,7 +995,7 @@ public class Carroca extends Veiculo {
 		if (!revelarCarga || passageiro != null) {
 			super.render(g);
 		} else {
-			java.awt.geom.Area cacamba = new java.awt.geom.Area(getAreaCarga());
+			java.awt.geom.Area cacamba = new java.awt.geom.Area(new Rectangle(getX(),getY(),getAreaCarga().width,getAreaCarga().height));
 			// Preserva as duas rodas opacas na área sobreposta à caçamba.
 			double escala = Game.WORLD_SCALE;
 			for (int centroX : new int[] { 16, 48 }) {
@@ -950,7 +1029,8 @@ public class Carroca extends Veiculo {
 	public void renderizarPuxadorNaFrente(Graphics g) {
 		if (condutor == null || estaDestruido() || estaQuebrando())
 			return;
-		int inicio = (int) (66 * Game.WORLD_SCALE);
+		if(frontal())return;
+        int inicio = (int) (66 * Game.WORLD_SCALE);
 		int largura = (int) (80 * Game.WORLD_SCALE) - inicio;
 		Graphics desenho = desenhoInterpolado(g);
 		try {
@@ -967,6 +1047,8 @@ public class Carroca extends Veiculo {
 	@Override
 	public void salvarEstado(save.DadosSave d, String c) {
 		super.salvarEstado(d, c);
+        d.logico(c+".aluguel",aluguel);
+        d.logico(c+".esquerda",esquerda);
 
 		d.inteiro(c + ".golpesEngate", golpesEngate);
 		save.ObjetosSave.salvarLista(d, c + ".madeira", cargaMadeira);
@@ -980,6 +1062,8 @@ public class Carroca extends Veiculo {
 	@Override
 	public void carregarEstado(save.DadosSave d, String c, world.Scene cena, save.ContextoMundo contexto) {
 		super.carregarEstado(d, c, cena, contexto);
+        aluguel=d.contem(c+".aluguel") && d.logico(c+".aluguel");
+        esquerda=d.contem(c+".esquerda") && d.logico(c+".esquerda");
 
 		golpesEngate = d.intervalo(c + ".golpesEngate", 0, 5);
 		cargaMadeira.clear();

@@ -16,10 +16,9 @@ import world.Scene;
 
 public final class EditorBau {
 
-	private static final java.awt.image.BufferedImage FUNDO_INSTRUCOES = new graficos.Spritsheet(
-			"/res/menus/inventario.png").getSprite(9, 285, 379, 53);
+	private static final java.awt.image.BufferedImage FUNDO_INSTRUCOES = graficos.Spritsheet.inventario().getSprite(9, 285, 379, 53);
 
-	private static final graficos.Spritsheet BOTOES = new graficos.Spritsheet("/res/menus/inventario.png");
+	private static final graficos.Spritsheet BOTOES = graficos.Spritsheet.inventario();
 
 	private static final BufferedImage SELETOR_CANCELAR = BOTOES.getSprite(944, 688, 16, 16);
 
@@ -460,7 +459,8 @@ public final class EditorBau {
 
 			hud.drawImage(FUNDO_INSTRUCOES, painelX, painelY, largura, altura, null);
 
-			int textoX = painelX + (largura - medidas.stringWidth(texto)) / 2;
+			texto=input.Dicas.texto(texto);
+            int textoX = painelX + (largura - medidas.stringWidth(texto)) / 2;
 
 			int textoY = painelY + (altura - medidas.getAscent() - medidas.getDescent()) / 2 + medidas.getAscent();
 

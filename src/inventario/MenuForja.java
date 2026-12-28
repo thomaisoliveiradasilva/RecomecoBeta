@@ -41,30 +41,29 @@ final class MenuForja {
     private static final Color FALTANDO = new Color(0x8b2d20);
     private static final Font TITULO = InventoryMenu.FONTE_TITULO;
     private static final Font FONTE = InventoryMenu.FONTE_DETALHES_ITEM;
-    private static final Spritsheet INVENTARIO = new Spritsheet("/res/menus/inventario.png");
+    private static final Spritsheet INVENTARIO = Spritsheet.inventario();
     private static final BufferedImage FUNDO = INVENTARIO.getSprite(1120, 704, LARGURA, ALTURA);
     private static final BufferedImage CONFIRMAR = INVENTARIO.getSprite(861, 889, 32, 20);
     private static final BufferedImage SLOT = new Spritsheet("/res/menus/hotbar.png").getSprite(32, 273, 32, 31);
     private final InventoryMenu dono;
     private ForjaRustica forja;
     private boolean consultaFornalha;
-    private boolean caboSelecionado;
-    private boolean focoPeca;
     private boolean focoAbas;
+    private boolean focoConfirmar;
     private ForjaRustica ultimaForja;
     private Receita ultimaReceita;
-    private boolean ultimoFoiCabo;
     private int linha;
     private int coluna;
     private int primeiraLinha;
     private int receitaSelecionada;
+    private int quantidadeLote;
     private String aviso = "";
     private static final Color BRILHO_METAL = new Color(0xffbc51);
     private static final long PREPARO_MS = 140;
     private static final long INTERVALO_METAL_MS = 85;
     private static final int VELOCIDADE_VOO = 3;
     private record MetalVoando(Rectangle origem, BufferedImage imagem) {}
-    private record Entrega(long inicio, ForjaRustica forja, LigaForja liga, TipoItem peca, int custo,
+    private record Entrega(long inicio, ForjaRustica forja, LigaForja liga, TipoItem equipamento, int quantidade,
             Rectangle destino, List<MetalVoando> metais, Receita receita) {}
     private volatile Entrega entrega;
 
@@ -91,7 +90,6 @@ final class MenuForja {
             categoria = ultimaReceita.coluna();
             receitas = receitasDaCategoria(categoria, false);
             posicionarReceita(receitas.indexOf(ultimaReceita));
-            caboSelecionado = !ultimoFoiCabo;
         }
     }
 
@@ -106,8 +104,6 @@ final class MenuForja {
         categoria = 0;
         receitas = receitasDaCategoria(categoria, consultaFornalha);
         posicionarReceita(0);
-        caboSelecionado = false;
-        focoPeca = false;
         focoAbas = false;
         aviso = "";
     }
@@ -120,42 +116,45 @@ final class MenuForja {
 
     void receberTecla(int tecla) {
         if (entrega != null) return;
+        if (focoConfirmar) {
+            switch (tecla) {
+                case KeyEvent.VK_J, KeyEvent.VK_ENTER, KeyEvent.VK_U -> confirmar();
+                case KeyEvent.VK_LEFT, KeyEvent.VK_A, KeyEvent.VK_UP, KeyEvent.VK_W, KeyEvent.VK_K -> {
+                    focoConfirmar = false;
+                    Audio.tocarDirecional();
+                }
+                case KeyEvent.VK_ESCAPE, KeyEvent.VK_TAB -> sair();
+                default -> { }
+            }
+            return;
+        }
         switch (tecla) {
             case KeyEvent.VK_ESCAPE, KeyEvent.VK_TAB -> sair();
-            case KeyEvent.VK_K -> {
-                if (focoPeca) {
-                    focoPeca = false;
-                    aviso = "";
-                } else sair();
+            case KeyEvent.VK_K -> sair();
+            case KeyEvent.VK_ENTER, KeyEvent.VK_U -> {
+                if (!consultaFornalha && !focoAbas && coluna == 0 && quantidadeLote > 0) confirmar();
+                else if (tecla == KeyEvent.VK_ENTER) receberTecla(KeyEvent.VK_J);
             }
-            case KeyEvent.VK_J, KeyEvent.VK_ENTER -> {
+            case KeyEvent.VK_BACK_SPACE, KeyEvent.VK_MINUS, KeyEvent.VK_SUBTRACT -> reduzirLote();
+            case KeyEvent.VK_J -> {
                 if (focoAbas) {
                     focoAbas = false;
                     Audio.tocarDirecional();
-                    return;
-                }
-                if (consultaFornalha || coluna == 0) return;
-                if (focoPeca) confirmar();
-                else {
-                    focoPeca = true;
-                    Audio.tocarDirecional();
-                }
-            }
-            case KeyEvent.VK_U -> {
-                if (!focoAbas && coluna > 0 && !consultaFornalha) {
-                    escolherPeca(!caboSelecionado);
-                }
+                } else if (!consultaFornalha) escolherReceita();
             }
             case KeyEvent.VK_W, KeyEvent.VK_UP -> moverVertical(-1);
             case KeyEvent.VK_S, KeyEvent.VK_DOWN -> moverVertical(1);
             case KeyEvent.VK_A, KeyEvent.VK_LEFT -> {
                 if (focoAbas) trocarCategoria(categoria - 1);
-                else if (focoPeca) focoPeca = false;
                 else selecionar(receitaSelecionada - 1);
             }
             case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> {
                 if (focoAbas) trocarCategoria(categoria + 1);
-                else if (!focoPeca) selecionar(receitaSelecionada + 1);
+                else if (quantidadeLote > 0) {
+                    focoConfirmar = true;
+                    Audio.tocarDirecional();
+                }
+                else selecionar(receitaSelecionada + 1);
             }
             case KeyEvent.VK_PAGE_UP -> selecionar(receitaSelecionada - LINHAS_VISIVEIS * RECEITAS_POR_LINHA);
             case KeyEvent.VK_PAGE_DOWN -> selecionar(receitaSelecionada + LINHAS_VISIVEIS * RECEITAS_POR_LINHA);
@@ -174,7 +173,7 @@ final class MenuForja {
                 focoAbas = false;
                 Audio.tocarDirecional();
             }
-        } else if (focoPeca) escolherPeca(direcao > 0);
+        }
         else if (!consultaFornalha && direcao < 0 && receitaSelecionada < RECEITAS_POR_LINHA) {
             focoAbas = true;
             aviso = "";
@@ -183,23 +182,17 @@ final class MenuForja {
         else selecionar(receitaSelecionada + direcao * RECEITAS_POR_LINHA);
     }
 
-    private void escolherPeca(boolean cabo) {
-        focoAbas = false;
-        focoPeca = true;
-        caboSelecionado = cabo;
-        aviso = "";
-        Audio.tocarDirecional();
+    private void selecionar(int indice) {
+        selecionar(indice, true);
     }
 
-    private void selecionar(int indice) {
+    private void selecionar(int indice, boolean tocarSom) {
         indice = Math.clamp(indice, 0, receitas.size() - 1);
-        if (indice == receitaSelecionada && !focoPeca && !focoAbas) return;
+        if (indice == receitaSelecionada && !focoAbas) return;
         focoAbas = false;
-        focoPeca = false;
-        caboSelecionado = false;
         posicionarReceita(indice);
         aviso = "";
-        Audio.tocarDirecional();
+        if (tocarSom) Audio.tocarDirecional();
     }
 
     private void trocarCategoria(int destino) {
@@ -207,7 +200,6 @@ final class MenuForja {
         if (categoria == destino) return;
         categoria = destino;
         receitas = receitasDaCategoria(categoria, consultaFornalha);
-        focoPeca = caboSelecionado = false;
         aviso = "";
         primeiraLinha = 0;
         posicionarReceita(0);
@@ -219,6 +211,8 @@ final class MenuForja {
     }
 
     private void posicionarReceita(int indice) {
+        focoConfirmar = false;
+        quantidadeLote = 0;
         receitaSelecionada = indice;
         Receita receita = receitas.get(indice);
         linha = receita.liga();
@@ -230,21 +224,40 @@ final class MenuForja {
 
     void clicar(int x, int y) {
         if (entrega != null) return;
+        focoConfirmar = false;
+        if (!consultaFornalha && coluna == 0) {
+            if (quantidadeLote > 0 && botaoLote(0).contains(x, y)) {
+                confirmar();
+                return;
+            }
+            if (quantidadeLote > 0 && botaoLote(-1).contains(x, y)) {
+                reduzirLote();
+                return;
+            }
+            if (slotLingote().contains(x, y) || quantidadeLote > 0 && botaoLote(1).contains(x, y)) {
+                escolherReceita();
+                return;
+            }
+            ItemStack pilha = materialClicado(x, y);
+            if (pilha != null) {
+                for (int i = 0; i < receitas.size(); i++) {
+                    int indice = (receitaSelecionada + i) % receitas.size();
+                    if (LIGAS[receitas.get(indice).liga()].base() != pilha.getTipo()) continue;
+                    selecionar(indice, false);
+                    escolherReceita();
+                    return;
+                }
+            }
+        }
         for (int i = primeiraAbaVisivel(); !consultaFornalha && i < fimAbasVisiveis(); i++) {
             if (abaCategoria(i).contains(x, y)) {
                 focoAbas = true;
-                focoPeca = false;
                 trocarCategoria(i);
                 return;
             }
         }
-        if (!consultaFornalha && coluna > 0
-                && (linhaPeca(false).contains(x, y) || linhaPeca(true).contains(x, y))) {
-            escolherPeca(linhaPeca(true).contains(x, y));
-            confirmar();
-            return;
-        }
-        if (!consultaFornalha && coluna > 0 && botao().contains(x, y)) {
+        if (!consultaFornalha && coluna > 0 && (botao().contains(x, y)
+                || linhaEquipamento().contains(x, y) || slotLingote().contains(x, y))) {
             confirmar();
             return;
         }
@@ -264,17 +277,57 @@ final class MenuForja {
             }
             return;
         }
-        for (int i = primeiraLinha * RECEITAS_POR_LINHA; i < fimReceitasVisiveis(); i++)
-            if (celula(i).contains(x, y)) selecionar(i);
+        for (int i = primeiraLinha * RECEITAS_POR_LINHA; i < fimReceitasVisiveis(); i++) {
+            if (!celula(i).contains(x, y)) continue;
+            selecionar(i, consultaFornalha);
+            if (!consultaFornalha) escolherReceita();
+            return;
+        }
     }
 
-    private int custoPonta(LigaForja liga, TipoItem equipamento) {
-        boolean arma = equipamento == TipoItem.ESPADA || equipamento == TipoItem.MACA_DE_GUERRA;
-        if (liga.nivel >= 5) return arma ? 3 : 2;
-        return liga.nivel >= 3 || liga.nivel == 2 && arma ? 2 : 1;
+    private ItemStack materialClicado(int x, int y) {
+        var mochila = dono.getInventory().getCursor().getMochila();
+        for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++)
+            if (slotMaterial(i, false).contains(x, y)) return mochila.getItem(i);
+        for (int i = 1; i < Hotbar.TOTAL_SLOTS; i++)
+            if (slotMaterial(i, true).contains(x, y)) return dono.getHotbar().getItem(i);
+        return null;
     }
 
-    private int custoCabo(LigaForja liga) { return liga.nivel >= 3 ? 2 : 1; }
+    private Rectangle slotLingote() {
+        return new Rectangle(xDetalhes() + (PAINEL_DETALHES - SLOT.getWidth()) / 2,
+                y() + 21, SLOT.getWidth(), SLOT.getHeight());
+    }
+
+
+
+    private void escolherReceita() {
+        if (coluna != 0) {
+            confirmar();
+            return;
+        }
+        if (forja.lingoteNaForja()) aviso = "A bigorna está ocupada.";
+        else if (!LIGAS[linha].podeRefinar(dono.getInventory(), quantidadeLote + 1))
+            aviso = "Sem materiais ou espaço na pilha para mais um lingote.";
+        else {
+            quantidadeLote++;
+            aviso = "";
+            Audio.tocarLingoteNaBigorna();
+        }
+    }
+
+    private void reduzirLote() {
+        if (quantidadeLote == 0) return;
+        quantidadeLote--;
+        aviso = "";
+        Audio.tocarDirecional();
+    }
+
+    private Rectangle botaoLote(int acao) {
+        int topo = y() + 245;
+        return acao == 0 ? new Rectangle(xDetalhes() + 84, topo, 64, 20)
+                : new Rectangle(xDetalhes() + (acao < 0 ? 10 : 60), topo, 20, 20);
+    }
 
     private void confirmar() {
         synchronized (dono) {
@@ -291,23 +344,40 @@ final class MenuForja {
             return;
         }
         LigaForja liga = LIGAS[linha];
-        if (coluna == 0) return;
         if (forja.lingoteNaForja()) {
             aviso = "Conclua o trabalho atual antes de iniciar outro.";
             return;
         }
+        if (coluna == 0) {
+            if (!liga.podeRefinar(dono.getInventory(), quantidadeLote)) {
+                aviso = "Faltam materiais para refinar este lingote.";
+                return;
+            }
+            // A prévia tem duração limitada. O lote inteiro é animado no cenário.
+            int visiveis = Math.min(quantidadeLote, 4);
+            var metais = buscarMetais(liga.base(), visiveis);
+            if (metais.size() != visiveis) return;
+            entrega = new Entrega(System.nanoTime(), forja, liga, null, quantidadeLote,
+                    slotLingote(), List.copyOf(metais), receitas.get(receitaSelecionada));
+            aviso = "";
+            Audio.tocarLingoteNaBigorna();
+            return;
+        }
+        if (!dono.getInventory().jornada().podeForjar()) {
+            aviso = "Conclua Veios de ferro com o lenhador.";
+            return;
+        }
         TipoItem equipamento = EQUIPAMENTOS[coluna - 1];
-        TipoItem peca = caboSelecionado ? TipoItem.CABO_FORJADO : TipoItem.pontaDe(equipamento);
-        int custo = caboSelecionado ? custoCabo(liga) : custoPonta(liga, equipamento);
+        int custo = liga.custoEquipamento(equipamento);
         if (dono.getInventory().contarMaterial(liga.metal) < custo) {
             aviso = "Faltam lingotes para o trabalho selecionado.";
             return;
         }
         List<MetalVoando> metais = buscarMetais(liga.metal, custo);
         if (metais.size() != custo) return;
-        Rectangle etapa = linhaPeca(caboSelecionado);
+        Rectangle etapa = linhaEquipamento();
         Rectangle destino = new Rectangle(etapa.x + 3, etapa.y + 5, 26, 26);
-        entrega = new Entrega(System.nanoTime(), forja, liga, peca, custo, destino, List.copyOf(metais),
+        entrega = new Entrega(System.nanoTime(), forja, liga, equipamento, 1, destino, List.copyOf(metais),
                 receitas.get(receitaSelecionada));
         aviso = "";
         Audio.tocarConfirmarMaterial();
@@ -321,13 +391,15 @@ final class MenuForja {
         synchronized (dono) {
             if (entrega != atual) return;
             entrega = null;
-            if (!atual.forja().iniciarPeca(atual.liga(), atual.peca(), atual.custo(), dono.getInventory())) {
+            boolean iniciou = atual.equipamento() == null
+                    ? atual.forja().iniciarRefino(atual.liga(), dono.getInventory(), atual.quantidade())
+                    : atual.forja().iniciarEquipamento(atual.liga(), atual.equipamento(), dono.getInventory());
+            if (!iniciou) {
                 aviso = "Não foi possível iniciar o trabalho.";
                 return;
             }
             ultimaForja = atual.forja();
             ultimaReceita = atual.receita();
-            ultimoFoiCabo = atual.peca() == TipoItem.CABO_FORJADO;
             Audio.tocarConcluirFabricacao();
             dono.alternar();
         }
@@ -381,7 +453,7 @@ final class MenuForja {
         return new Rectangle(x() + 35 + i % 5 * 27, y() + 46 + i / 5 * 27, 27, 27);
     }
     private Rectangle botao() { return new Rectangle(xDetalhes() + 115, y() + 232, 32, 20); }
-    private Rectangle linhaPeca(boolean cabo) { return new Rectangle(xDetalhes() + 5, y() + (cabo ? 156 : 107), 147, 38); }
+    private Rectangle linhaEquipamento() { return new Rectangle(xDetalhes() + 5, y() + 107, 147, 38); }
 
     void render(Graphics g) {
         if (!estaAberto()) return;
@@ -403,7 +475,9 @@ final class MenuForja {
                 Rectangle area = celula(i);
                 desenho.drawImage(SLOT, area.x, area.y, area.width, area.height, null);
                 TipoItem tipo = receita.coluna() == 0 ? liga.metal : EQUIPAMENTOS[receita.coluna() - 1];
-                if (receita.coluna() == 0) desenharLingote(desenho, tipo, area.x, area.y, area.width, area.height);
+                if (receita.coluna() == 0) desenharMetal(desenho, liga, area);
+                else if (!dono.getInventory().jornada().podeForjar())
+                    desenho.drawImage(ConstructionGrid.CADEADO,area.x+5,area.y+3,area.width-10,area.height-6,null);
                 else desenharIcone(desenho, ArteForja.equipamento(tipo, liga.nivel),
                             area.x + 5, area.y + 3, area.width - 10, area.height - 6);
                 if (receita.coluna() > 0) {
@@ -412,13 +486,14 @@ final class MenuForja {
                 }
             }
             if (linhasRolaveis() > 0) desenharRolagem(desenho);
-            if (!focoPeca && !focoAbas) SeletorAnimado.desenhar(desenho, celula(receitaSelecionada), Color.YELLOW);
+            if (!focoAbas && !focoConfirmar) SeletorAnimado.desenhar(desenho, celula(receitaSelecionada), Color.YELLOW);
             desenho.setColor(TEXTO);
-            String controles = focoAbas ? "← → trocar aba  •  ↓ receitas  •  K sair"
-                    : consultaFornalha ? "Setas  •  K voltar à fornalha"
-                    : focoPeca ? "↑ Ponta  ↓ Cabo  •  J iniciar  •  K voltar"
-                    : coluna == 0 ? "↑ abas  •  Setas  •  K sair" : "↑ abas  •  Setas  •  J escolher peça";
-            desenho.drawString(controles, x() + 14, y() + 304);
+            String controles = focoAbas ? input.Dicas.texto("← → trocar aba  •  ↓ receitas  •  K sair")
+                    : consultaFornalha ? input.Dicas.texto("Setas  •  K voltar à fornalha")
+                    : focoConfirmar ? input.Dicas.texto("← voltar   •   J / A iniciar")
+                    : quantidadeLote > 0 ? input.Dicas.texto("J +1   •   − retirar   •   → Confirmar")
+                    : coluna == 0 ? input.Dicas.texto("Setas  •  J criar lote  •  K sair") : input.Dicas.texto("↑ abas  •  Setas  •  J forjar");
+            TeclasMenu.linha(desenho,controles, x() + 14, y() + 304);
             String nomeCategoria = categoria == 0 ? "Lingotes" : EQUIPAMENTOS[categoria - 1].getNome();
             String posicao = nomeCategoria + "  " + (receitaSelecionada + 1) + "/" + receitas.size();
             desenho.drawString(posicao, x() + 359 - desenho.getFontMetrics().stringWidth(posicao), y() + 304);
@@ -541,7 +616,7 @@ final class MenuForja {
         Rectangle painel = new Rectangle(x, y(), PAINEL_DETALHES, ALTURA);
         TipoItem produto = coluna == 0 ? liga.metal : EQUIPAMENTOS[coluna - 1];
         g.drawImage(SLOT, x + (PAINEL_DETALHES - SLOT.getWidth()) / 2, y() + 21, null);
-        if (coluna == 0) desenharLingote(g, produto, x, y() + 21, PAINEL_DETALHES, SLOT.getHeight());
+        if (coluna == 0) desenharMetal(g, liga, slotLingote());
         else desenharIcone(g, ArteForja.equipamento(produto, liga.nivel),
                 x + (PAINEL_DETALHES - 16) / 2, y() + 28, 16, 16);
         g.setFont(TITULO);
@@ -556,22 +631,16 @@ final class MenuForja {
         g.setColor(SEPARADOR);
         g.drawLine(x + 14, y() + 96, x + PAINEL_DETALHES - 15, y() + 96);
         int disponivel = dono.getInventory().contarMaterial(liga.metal);
-        desenharEtapa(g, ArteForja.pontaForjada(produto, liga.nivel), "Forjar a ponta",
-                custoPonta(liga, produto), disponivel, x + 8, y() + 112);
-        desenharEtapa(g, ArteForja.caboForjado(liga.nivel), "Forjar o cabo",
-                custoCabo(liga), disponivel, x + 8, y() + 161);
-        if (focoPeca) SeletorAnimado.desenhar(g, linhaPeca(caboSelecionado), Color.YELLOW);
+        desenharEtapa(g, ArteForja.equipamento(produto, liga.nivel), "Forjar equipamento",
+                liga.custoEquipamento(produto), disponivel, x + 8, y() + 112);
         g.setColor(TEXTO);
-        g.setFont(FONTE.deriveFont(9.0f));
-        g.drawString(ForjaRustica.GOLPES_POR_PECA + " golpes por peça na bigorna.", x + 12, y() + 211);
-        g.drawString("Junte as peças na mochila.", x + 12, y() + 224);
-        g.drawString("Durabilidade: " + ItemStack.durabilidadePorNivel(liga.nivel), x + 15, y() + 237);
-        if (produto != TipoItem.ENXADA) g.drawString("Potência: " + liga.nivel + "×", x + 15, y() + 251);
-        if (consultaFornalha) g.drawString("Forje as peças na forja rústica.", x + 15, y() + 266);
-        else {
-            Rectangle acao = botao();
-            g.drawImage(CONFIRMAR, acao.x, acao.y, null);
-        }
+        g.setFont(FONTE.deriveFont(10.0f));
+        g.drawString(input.Dicas.texto("1. Aqueça o metal com J."), x + 12, y() + 161);
+        g.drawString("2. Dê " + ForjaRustica.GOLPES_POR_PECA + input.Dicas.texto(" golpes (U)."), x + 12, y() + 178);
+        g.drawString("3. Recolha o equipamento.", x + 12, y() + 195);
+        if (produto != TipoItem.ENXADA) g.drawString("Potência: " + liga.nivel + "×", x + 12, y() + 251);
+        Rectangle acao = botao();
+        g.drawImage(CONFIRMAR, acao.x, acao.y, null);
     }
 
     private void desenharEtapa(Graphics g, BufferedImage icone, String titulo, int custo, int disponivel,
@@ -598,6 +667,17 @@ final class MenuForja {
                 y + (altura - imagem.getHeight()) / 2, null);
     }
 
+    private void desenharMetal(Graphics g, LigaForja liga, Rectangle area) {
+        var icone = (java.awt.Graphics2D) g.create();
+        try {
+            if (!consultaFornalha && (forja.lingoteNaForja() || !liga.podeRefinar(dono.getInventory())))
+                icone.setComposite(java.awt.AlphaComposite.SrcOver.derive(0.28f));
+            desenharLingote(icone, liga.metal, area.x, area.y, area.width, area.height);
+        } finally {
+            icone.dispose();
+        }
+    }
+
     private void desenharReceitaLingote(Graphics g, LigaForja liga, int x) {
         int margem = x + 10;
         int topo = y();
@@ -609,11 +689,11 @@ final class MenuForja {
             g.drawString("2. Adicione lenha ou carvão.", margem, topo + 97);
             g.drawString("3. Acenda com a pederneira.", margem, topo + 110);
         } else {
-            g.drawString("1. Jogue a base na boca da forja.", margem, topo + 84);
-            g.drawString("2. Dê " + ForjaRustica.GOLPES_POR_ETAPA + " golpes (↓ + U).", margem, topo + (compacto ? 94 : 97));
+            g.drawString("1. Escolha o lote e confirme.", margem, topo + 84);
+            desenharInstrucaoGolpes(g, "2. Dê ", input.Dicas.texto(" golpes (U)."), margem, topo + (compacto ? 94 : 97));
             if (liga.quantidadeDeAditivos() > 0) {
-                g.drawString("3. Adicione os itens em ordem.", margem, topo + (compacto ? 104 : 110));
-                g.drawString("4. Dê mais " + ForjaRustica.GOLPES_POR_ETAPA + " golpes.", margem, topo + (compacto ? 114 : 123));
+                g.drawString("3. Siga a ordem dos itens.", margem, topo + (compacto ? 104 : 110));
+                desenharInstrucaoGolpes(g, "4. Dê mais ", " golpes.", margem, topo + (compacto ? 114 : 123));
             }
         }
         g.setColor(SEPARADOR);
@@ -621,35 +701,64 @@ final class MenuForja {
         g.drawLine(margem, separador, x + PAINEL_DETALHES - 15, separador);
         g.setColor(TEXTO);
         if (!compacto) {
-            g.drawString(liga.naFornalhaComum() ? "Material por lingote" : "Materiais em ordem (1 = base)", margem, topo + 146);
+            String titulo = quantidadeLote > 0 ? "Lote de " + quantidadeLote + (quantidadeLote == 1 ? " lingote" : " lingotes")
+                    : "Materiais (1 = base)";
+            g.drawString(liga.naFornalhaComum() ? "Material por lingote" : titulo, margem, topo + 146);
         }
 
         int linhas = compacto ? Math.ceilDiv(liga.materiais.length, 2) : liga.materiais.length;
-        int tamanho = 26;
+        int tamanho = compacto ? 19 : linhas == 4 ? 22 : 26;
         float tamanhoFonte = compacto ? 8.0f : 10.0f;
         Font fonteMaterial = FONTE.deriveFont(tamanhoFonte);
         for (int i = 0; i < liga.materiais.length; i++) {
             ItemStack material = liga.materiais[i];
             int px = margem + (i / linhas) * 69;
-            int py = topo + (compacto ? 123 : 151) + (i % linhas) * (compacto ? tamanho : tamanho + 1);
+            int py = topo + (compacto ? 123 : 151) + (i % linhas) * (tamanho + 1);
             String nome = nomeCurtoDoMaterial(material.getTipo(), nomeNaForja(material.getTipo()));
-            String rotulo = (i + 1) + ". " + material.getQuantidade() + "×";
-            if (ArteForja.iconeLingoteInventario(material.getTipo()) != null)
-                desenharLingote(g, material.getTipo(), px, py, tamanho, tamanho);
-            else desenharIcone(g, material.getIcone(), px, py, tamanho, tamanho);
+            String rotulo = (i + 1) + ". " + (material.getQuantidade() * Math.max(1, quantidadeLote)) + "×";
+            desenharIcone(g, material.getIcone(), px, py, tamanho, tamanho);
             g.setFont(fonteMaterial);
             if (compacto) {
                 g.drawString(rotulo, px + tamanho + 2, py + 7);
             }
             String texto = compacto ? nome : rotulo + " " + nome;
             int larguraTexto = g.getFontMetrics().stringWidth(texto);
-            int espaco = compacto ? 40 : 109;
+            int espaco = compacto ? 47 : 109;
             if (larguraTexto > espaco) {
                 double escala = (double) espaco / larguraTexto;
                 g.setFont(fonteMaterial.deriveFont(java.awt.geom.AffineTransform.getScaleInstance(escala, 1)));
             }
             g.drawString(texto, px + tamanho + 2, py + 17);
         }
+        if (!consultaFornalha && quantidadeLote > 0) {
+            g.setFont(FONTE.deriveFont(Font.BOLD, 10f));
+            Rectangle menos = botaoLote(-1);
+            g.setColor(TEXTO);
+            centro(g, Integer.toString(quantidadeLote), new Rectangle(menos.x + 20, menos.y, 30, 20), menos.y + 13);
+            for (int acao = -1; acao <= 1; acao++) {
+                Rectangle r = botaoLote(acao);
+                g.setColor(acao == 0 ? new Color(0x286141) : TEXTO);
+                g.fillRect(r.x, r.y, r.width, r.height);
+                g.setColor(Color.WHITE);
+                centro(g, acao == 0 ? "Confirmar" : acao < 0 ? "−" : "+", r, r.y + 13);
+            }
+            if (focoConfirmar) SeletorAnimado.desenhar(g, botaoLote(0));
+        }
+    }
+
+    private void desenharInstrucaoGolpes(Graphics g, String antes, String depois, int x, int y) {
+        g.drawString(antes, x, y);
+        x += g.getFontMetrics().stringWidth(antes);
+        Font fonte = g.getFont();
+        g.setFont(fonte.deriveFont(Font.BOLD, fonte.getSize2D() + 2));
+        String numero = Integer.toString(ForjaRustica.GOLPES_POR_ETAPA * Math.max(1, quantidadeLote));
+        g.drawString(numero, x + 1, y + 1);
+        g.setColor(Color.WHITE);
+        g.drawString(numero, x, y);
+        x += g.getFontMetrics().stringWidth(numero);
+        g.setFont(fonte);
+        g.setColor(TEXTO);
+        g.drawString(depois, x, y);
     }
 
     private static String nomeNaForja(TipoItem item) {

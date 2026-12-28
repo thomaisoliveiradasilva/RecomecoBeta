@@ -71,6 +71,8 @@ abstract class CenarioDoAbrigo extends SceneRecursos {
     }
 
     static void placa(Graphics g, String texto, int x, int y) {
+        if(input.Dicas.xbox() && texto.startsWith("J "))texto="X"+texto.substring(1);
+        texto=input.Dicas.texto(texto);
         Graphics desenho = g.create();
         try {
             desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 12));
@@ -101,10 +103,10 @@ abstract class CenarioDoAbrigo extends SceneRecursos {
         renderizarObjetos(g);
         renderizarCarrocasAtras(g);
         player.renderTroncos(g);
-        renderizarItensNoChao(g);
         desenharJogadorNoCenario(g);
         renderizarCarrocasNaFrente(g);
         renderizarPuxadoresCarrocasNaFrente(g);
+        renderizarItensNoChao(g);
         player.renderObjetoNasMaos(g);
         for (var efeito : efeitosImpacto) efeito.render(g);
     }

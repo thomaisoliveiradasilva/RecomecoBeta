@@ -6,7 +6,18 @@ import items.TipoItem;
 
 // CLASSE PILHA DE INTENS PARA SER COLOCADO NA HOTBAR
 public class ItemStack {
-	public static final int DURABILIDADE_MAXIMA = 100;
+    private Missao projeto;
+    Missao projeto() { return projeto; }
+    public String idProjeto() { return projeto == null ? "" : projeto.name(); }
+    public void definirProjeto(String id) {
+        var livro = Missao.valueOf(id);
+        if (tipo != TipoItem.PROJETO_LENHADOR || livro.ferramenta != null) throw new IllegalArgumentException(id);
+        projeto = livro;
+    }
+    boolean livroDeLeitura() { return projeto != null || getMetaEstudo() > 0; }
+    private boolean ferramentaNova;
+    public boolean ferramentaNova() { return ferramentaNova; }
+    public void definirFerramentaNova(boolean nova) { ferramentaNova = nova && getTipo().podeEquiparNaLateral(); }
 
 	// VARIAVEIS
 	private final TipoItem tipo;
@@ -15,17 +26,16 @@ public class ItemStack {
 	private int xpEstudo;
 	private boolean estudoConcluido;
 	private boolean tochaApagada;
-	private int durabilidade = getDurabilidadeMaxima();
 	private static final int IMPACTOS_PEDRA_PARA_CEGAR = 5;
 	private int impactosNaPedra;
 	private boolean afiado;
 
 	public int getImpactosNaPedra() { return impactosNaPedra; }
 	public boolean estaAfiado() { return afiado; }
-	public int bonusDeGume() { return afiado && !estaSemDurabilidade() ? 1 : 0; }
+	public int bonusDeGume() { return afiado ? 1 : 0; }
 
 	public void restaurarGume(int impactos, boolean afiado) {
-		if (!tipo.temDurabilidade() || impactos < 0 || impactos > IMPACTOS_PEDRA_PARA_CEGAR
+		if (!tipo.ehEquipamentoForjavel() || impactos < 0 || impactos > IMPACTOS_PEDRA_PARA_CEGAR
 				|| impactos > 0 && tipo != TipoItem.MACHADO)
 			throw new IllegalArgumentException("Gume inválido");
 		impactosNaPedra = impactos;
@@ -33,8 +43,7 @@ public class ItemStack {
 	}
 
 	public boolean amolar() {
-		if (!tipo.temDurabilidade() || afiado && durabilidade == getDurabilidadeMaxima()) return false;
-		durabilidade = getDurabilidadeMaxima();
+		if (!tipo.ehEquipamentoForjavel() || afiado) return false;
 		restaurarGume(0, true);
 		return true;
 	}
@@ -42,39 +51,14 @@ public class ItemStack {
 	public void baterMachadoNaPedra() {
 		if (tipo != TipoItem.MACHADO || impactosNaPedra >= IMPACTOS_PEDRA_PARA_CEGAR) return;
 		impactosNaPedra++;
-		durabilidade = Math.min(durabilidade, getDurabilidadeMaxima()
-				* (IMPACTOS_PEDRA_PARA_CEGAR - impactosNaPedra) / IMPACTOS_PEDRA_PARA_CEGAR);
-		if (durabilidade == 0) afiado = false;
-	}
-
-	public static int durabilidadePorNivel(int nivel) { return DURABILIDADE_MAXIMA + (Math.clamp(nivel, 1, 6) - 1) * 40; }
-	public int getDurabilidadeMaxima() { return durabilidadePorNivel(nivelFerramenta); }
-	public int getDurabilidade() { return durabilidade; }
-	public boolean estaSemDurabilidade() { return tipo.temDurabilidade() && durabilidade == 0; }
-
-	public void restaurarDurabilidade(int valor) {
-		if (!tipo.temDurabilidade() || valor < 0 || valor > getDurabilidadeMaxima())
-			throw new IllegalArgumentException("Durabilidade inválida");
-		durabilidade = valor;
-	}
-
-	public void desgastar() {
-		if (tipo.temDurabilidade() && durabilidade > 0 && --durabilidade == 0) afiado = false;
+		if (impactosNaPedra == IMPACTOS_PEDRA_PARA_CEGAR) afiado = false;
 	}
 
 	public boolean mesmoEquipamento(ItemStack outro) {
-		return tipo == outro.tipo && nivelFerramenta == outro.nivelFerramenta && durabilidade == outro.durabilidade
+		return tipo == outro.tipo && nivelFerramenta == outro.nivelFerramenta
 				&& impactosNaPedra == outro.impactosNaPedra && afiado == outro.afiado;
 	}
 
-	void desenharDurabilidade(java.awt.Graphics g, int x, int y, int largura) {
-		g.setColor(new java.awt.Color(0x252630));
-		g.fillRect(x, y, largura, 4);
-		int percentual = 100 * durabilidade / getDurabilidadeMaxima();
-		int preenchimento = (largura - 2) * durabilidade / getDurabilidadeMaxima();
-		g.setColor(new java.awt.Color(percentual > 55 ? 0x6fc594 : percentual > 20 ? 0xffc568 : 0xe56a62));
-		g.fillRect(x + 1, y + 1, preenchimento, 2);
-	}
 
 	public boolean tochaApagada() { return tochaApagada; }
 
@@ -122,23 +106,22 @@ public class ItemStack {
 		if ((!tipo.podeEquiparNaLateral() && !tipo.ehPecaForjada()) || nivel < 1
 				|| tipo.ehPecaForjada() && LigaForja.paraNivel(nivel) == null)
 			throw new IllegalArgumentException("Nível de ferramenta inválido");
-		int anterior = getDurabilidadeMaxima();
 		nivelFerramenta = nivel;
-		durabilidade = Math.round((float) durabilidade * getDurabilidadeMaxima() / anterior);
 	}
 	public ItemStack copiar(int quantidade) {
 	    ItemStack copia = new ItemStack(tipo, quantidade);
-	    copia.xpEstudo = xpEstudo;
+	    copia.projeto = projeto;
+        copia.xpEstudo = xpEstudo;
 	    copia.estudoConcluido = estudoConcluido;
 	    copia.tochaApagada = tochaApagada;
 	    copia.impactosNaPedra = impactosNaPedra;
 	    copia.afiado = afiado;
+        copia.ferramentaNova = ferramentaNova;
 
 	    if (tipo.podeEquiparNaLateral() || tipo.ehPecaForjada()) {
 	        copia.setNivelFerramenta(nivelFerramenta);
 	    }
 
-	    copia.durabilidade = durabilidade;
 	    return copia;
 	}
 	
@@ -149,6 +132,7 @@ public class ItemStack {
 	}
 	
 	public String getNome() {
+        if (projeto!=null) return projeto.premio;
 		if (tipo.ehPecaForjada()) {
 			String metal = LigaForja.paraNivel(nivelFerramenta).produto().getNome().replaceFirst("^LINGOTE (DE )?", "");
 			return tipo.getNome() + " · " + metal;

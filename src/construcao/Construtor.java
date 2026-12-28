@@ -18,8 +18,7 @@ import java.awt.Point;
 
 public class Construtor {
 
-	private static final java.awt.image.BufferedImage FUNDO_INSTRUCOES = new graficos.Spritsheet(
-			"/res/menus/inventario.png").getSprite(9, 285, 379, 53);
+	private static final java.awt.image.BufferedImage FUNDO_INSTRUCOES = graficos.Spritsheet.inventario().getSprite(9, 285, 379, 53);
 
 	private enum Tipo {
 		INICIAR, MOVER, CONFIRMAR, CANCELAR
@@ -123,7 +122,7 @@ public class Construtor {
 	// 0 = BAÚ; 1 = LONGARINA.
 	public synchronized boolean iniciar(Scene destino, int receita) {
 		if (posicionando || destino == null || !destino.permiteReceitaConstrucao(receita) || receita < 0
-				|| receita > plataformaTiles.ProjetoJangada.RECEITA_CONSTRUTOR
+				|| receita > Galpao.RECEITA_CONSTRUTOR
 				|| receita == Triturador.RECEITA_GRANDE
 				|| !inventario.MenuInventarioEstudar.receitaAprendida(receita)) {
 			return false;
@@ -164,6 +163,7 @@ public class Construtor {
 		case Longarina.RECEITA_CONSTRUTOR -> new Longarina(0, 0);
 		case SerraCircular.RECEITA_CONSTRUTOR -> new SerraCircular(0, 0);
 		case 3 -> new ProjetoCarroca(0, 0);
+		case Galpao.RECEITA_CONSTRUTOR -> new Galpao(0, 0);
 		case CasaDeMadeiraRustica.RECEITA_CONSTRUTOR -> new CasaDeMadeiraRustica(0, 0);
 		case 5 -> new Escada(0, 0);
 		case MesaEstudos.RECEITA_CONSTRUTOR -> new MesaEstudos(0, 0);
@@ -281,7 +281,7 @@ public class Construtor {
 						Audio.tocarColeta();
 
 						// Após colocar a cobertura, devolve o próximo clique ao cenário.
-						if (previa instanceof plataformaTiles.CoberturaMaquinas || previa instanceof plataformaTiles.ProjetoJangada) {
+						if (previa instanceof Galpao || previa instanceof plataformaTiles.CoberturaMaquinas || previa instanceof plataformaTiles.ProjetoJangada) {
 							encerrar();
 							continue;
 						}
@@ -424,7 +424,8 @@ public class Construtor {
 
 			hud.drawImage(FUNDO_INSTRUCOES, painelX, painelY, largura, altura, null);
 
-			int textoX = painelX + (largura - medidas.stringWidth(texto)) / 2;
+			texto=input.Dicas.texto(texto);
+            int textoX = painelX + (largura - medidas.stringWidth(texto)) / 2;
 
 			int textoY = painelY + (altura - medidas.getAscent() - medidas.getDescent()) / 2 + medidas.getAscent();
 

@@ -178,10 +178,26 @@ public final class Fornalha extends MoverConstrucao {
 		return entradas[slot];
 	}
 
-	public synchronized int entradaNoSlot(int slot) {
+	private void atualizarEntradas() {
 		atualizarOrdem(ordemEntradas, entradas, 0, SLOTS_COMBUSTIVEL, 0, TOTAL_COMBUSTIVEIS);
 		atualizarOrdem(ordemEntradas, entradas, SLOTS_COMBUSTIVEL, SLOTS_ENTRADA, TOTAL_COMBUSTIVEIS, TOTAL_ENTRADAS);
+	}
+
+	public synchronized int entradaNoSlot(int slot) {
+		atualizarEntradas();
 		return ordemEntradas[slot] - 1;
+	}
+
+	// Copia os dois estoques juntos e libera a fornalha antes de desenhar o menu.
+	public synchronized void copiarSlots(TipoItem[] tipos, int[] quantidades) {
+		atualizarEntradas();
+		atualizarOrdem(ordemSaidas, saidas, 0, SLOTS_PRODUTO, 0, TOTAL_PRODUTOS);
+		for (int i = 0; i < SLOTS_ENTRADA + SLOTS_PRODUTO; i++) {
+			boolean entrada = i < SLOTS_ENTRADA;
+			int indice = (entrada ? ordemEntradas[i] : ordemSaidas[i - SLOTS_ENTRADA]) - 1;
+			tipos[i] = indice < 0 ? null : (entrada ? ENTRADAS : PRODUTOS)[indice];
+			quantidades[i] = indice < 0 ? 0 : (entrada ? entradas : saidas)[indice];
+		}
 	}
 
 	public synchronized int produtoNoSlot(int slot) {
@@ -450,7 +466,7 @@ public final class Fornalha extends MoverConstrucao {
 		entradas[produtoEmProducao + TOTAL_COMBUSTIVEIS] -= custoProduto(produtoEmProducao);
 		saidas[produtoEmProducao]++;
 		produtoNoSlot(0);
-		inventario.Experiencia.conceder(4);
+		
         receitasDescobertas[produtoEmProducao] = true;
         efeitos.produzir(PRODUTOS[produtoEmProducao], FRAMES[0]);
 		produtoSelecionado = produtoEmProducao;

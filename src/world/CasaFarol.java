@@ -32,6 +32,7 @@ final class CasaFarol extends CenarioDoAbrigo {
 
     CasaFarol(Player jogador, Hotbar hotbar, Pier pier) {
         super(jogador, hotbar, LARGURA, PISO);
+        lareira=new Lareira(2,266,PISO);
         this.pier = pier;
         subida = new SubidaFarol(jogador, hotbar, this);
     }
@@ -73,6 +74,7 @@ final class CasaFarol extends CenarioDoAbrigo {
     @Override protected void renderizarCenario(Graphics g) {
         preencherFundoDaCamera(g, new Color(0x211c23));
         SpritePixel.desenhar(g, INTERIOR, 0, 0, LARGURA, ALTURA, null);
+        lareira.desenhar(g);
         int topoArmario = PISO - 102;
         SpritePixel.desenhar(g, construcao.ArmarioLivros.getPrevia(), ARMARIO, topoArmario, 60, 102, null);
         SpritePixel.desenhar(g, TipoItem.LIVRO_MARCENEIRO_I.getSprite(), ARMARIO + 14, topoArmario + 12, 12, 12, null);
@@ -86,7 +88,7 @@ final class CasaFarol extends CenarioDoAbrigo {
         int alturaBalcao = CasaInterior.escala(BALCAO_BAIXO.getHeight());
         SpritePixel.desenhar(g, BALCAO_BAIXO, BALCAO - 20, PISO - alturaBalcao,
                 CasaInterior.escala(BALCAO_BAIXO.getWidth()), alturaBalcao, null);
-        if (perto(player, BALCAO, PISO, 48)) placa(g, "Vovó · J", BALCAO + 25, PISO - 78);
-        if (perto(player, ACESSO_FAROL, PISO, 26)) placa(g, "J  Entrar na torre", ACESSO_FAROL, TOPO_PORTA_FAROL - 8);
+        if (perto(player, BALCAO, PISO, 48)) inventario.DialogoLenhador.conversa(g, BALCAO + 25, PISO - 86);
+        if (perto(player, ACESSO_FAROL, PISO, 26)) inventario.DialogoLenhador.desenharInterrogacao(g, ACESSO_FAROL, TOPO_PORTA_FAROL - 16);
     }
 }

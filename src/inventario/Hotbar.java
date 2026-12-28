@@ -171,7 +171,26 @@ public class Hotbar {
 		return -1;
 	}
 
-	public boolean podeReceberColeta(ItemStack conteudo) {
+	private int vagaPremio(){
+        if(mochila!=null) for(int i=0;i<BackpackGrid.COLUNAS*BackpackGrid.LINHAS;i++)
+            if(mochila.getItem(i)==null)return i;
+        return -1;
+    }
+    public boolean cabePremio(ItemStack pilha){
+        return pilha.getTipo()==TipoItem.PROJETO_LENHADOR ? podeReceberColeta(pilha) : vagaPremio()>=0;
+    }
+    public boolean receberPremio(ItemStack pilha){
+        if(pilha.getTipo()==TipoItem.PROJETO_LENHADOR)return receberColeta(pilha);
+        int vaga=vagaPremio();
+        if(vaga<0)return false;
+        pilha.definirFerramentaNova(true);
+        mochila.setItem(vaga,pilha);
+        return true;
+    }
+
+    private final long[] coleta=new long[TOTAL_SLOTS];
+
+    public boolean podeReceberColeta(ItemStack conteudo) {
 		if (!conteudo.getTipo().podeEquiparNaLateral()) {
 			return podeReceberColeta(conteudo.getTipo());
 		}
@@ -221,10 +240,11 @@ public class Hotbar {
 	}
 
 	public boolean receberColeta(ItemStack conteudo) {
-		if (conteudo.getMetaEstudo() > 0) {
+		if (conteudo.livroDeLeitura()) {
 			int destino = encontrarSlotDisponivel(conteudo.getTipo());
 			if (destino != -1) {
 				slots[destino] = conteudo.copiar(1);
+            coleta[destino]=System.nanoTime();
 				return true;
 			}
 			if (mochila != null) for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
@@ -243,6 +263,7 @@ public class Hotbar {
 
 		if (destino != -1) {
 			slots[destino] = conteudo.copiar(1);
+            coleta[destino]=System.nanoTime();
 			return true;
 		}
 
@@ -396,6 +417,7 @@ public class Hotbar {
 			pilha.setQuantidade(pilha.getQuantidade() + 1);
 		}
 
+        coleta[destino]=System.nanoTime();
 		return destino;
 	}
 
@@ -501,10 +523,45 @@ public class Hotbar {
 
 	public void render(Graphics g) {
 		if (Game.inventoryMenuAtivo != null && Game.inventoryMenuAtivo.estaComBauAberto()) return;
-		desenharBarra(g, xCenario(), Y_CENARIO);
+		int x=xCenario(), y=Y_CENARIO;
+        desenharBarra(g, x, y);
+        Graphics dicas=g.create();
+        try {
+            tecla(dicas,"Q",x-5,y+2);
+            tecla(dicas,"O",x+larguraCenario()+5,y+2);
+            tecla(dicas,"U",x-5,y+alturaCenario()-9);
+            tecla(dicas,"SPACE",x+16,y+alturaCenario()+1);
+        } finally { dicas.dispose(); }
 	}
 
-	// PRANCHAS DE VERIFICAÇÃO DOS ASSETS. O JOGO USA render() NA CAMADA
+	private void tecla(Graphics g,String texto,int centro,int y) {
+        if(input.Dicas.xbox()){
+            int w=texto.equals("U")?13:18;
+            TeclasMenu.tecla(g,centro-w/2,y-1,w,13,texto);
+            return;
+        }
+        int largura=texto.length()*4+5;
+        int x=centro-largura/2;
+        g.setColor(MenuMissoes.TINTA);
+        TeclasMenu.base(g,x,y,largura,10);
+        for(int i=0;i<texto.length();i++){
+            int pixels=switch(texto.charAt(i)){
+                case 'Q' -> 0b010_101_101_111_011;
+                case 'O' -> 0b111_101_101_101_111;
+                case 'U' -> 0b101_101_101_101_111;
+                case 'S' -> 0b111_100_111_001_111;
+                case 'P' -> 0b111_101_111_100_100;
+                case 'A' -> 0b010_101_111_101_101;
+                case 'C' -> 0b111_100_100_100_111;
+                case 'E' -> 0b111_100_110_100_111;
+                default -> 0;
+            };
+            for(int bit=0;bit<15;bit++) if((pixels & (1<<(14-bit)))!=0)
+                g.fillRect(x+3+i*4+bit%3,y+2+bit/3,1,1);
+        }
+    }
+
+    // PRANCHAS DE VERIFICAÇÃO DOS ASSETS. O JOGO USA render() NA CAMADA
 	// COMPARTILHADA.
 	public void renderNaTela(Graphics g, int x, int y, int largura, int altura, double escalaCena) {
 		int escala = Math.max(1, Math.min((int) Math.ceil(escalaCena),
@@ -549,13 +606,16 @@ public class Hotbar {
 			int imagemX = slotX + (32 - imagem.getWidth()) / 2;
 			boolean lingote = graficos.ArteForja.iconeLingoteInventario(pilha.getTipo()) != null;
 			int imagemY = y + (lingote ? Math.max(0, 26 - imagem.getHeight()) : 2 + (24 - imagem.getHeight()) / 2);
-			g.drawImage(imagem, imagemX, imagemY, null);
+			double t=(System.nanoTime()-coleta[i])/240_000_000.0;
+            if(coleta[i]!=0 && t>=0 && t<1){
+                double escala=1+0.32*Math.sin(2*Math.PI*t)*(1-t);
+                int w=(int)Math.round(imagem.getWidth()*escala), h=(int)Math.round(imagem.getHeight()*escala);
+                g.drawImage(imagem,slotX+(32-w)/2,imagemY+(imagem.getHeight()-h)/2-(int)(6*Math.sin(Math.PI*t)),w,h,null);
+            } else g.drawImage(imagem, imagemX, imagemY, null);
 
-			if (pilha.getMetaEstudo() > 0)
+            if (pilha.getMetaEstudo() > 0)
 				Experiencia.desenharProgressoLivro(g, pilha, imagemX, imagemY + imagem.getHeight() + 1, imagem.getWidth());
-			else if (pilha.getTipo().temDurabilidade())
-				pilha.desenharDurabilidade(g, slotX + 5, y + 25, 22);
-			else
+			else if (!pilha.getTipo().ehEquipamentoForjavel())
 				graficos.NumerosPixel.desenharQuantidade(g, quantidade, slotX + 29, y + 30);
 		}
 

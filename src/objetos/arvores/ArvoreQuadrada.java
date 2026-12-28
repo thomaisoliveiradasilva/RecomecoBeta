@@ -27,22 +27,25 @@ public class ArvoreQuadrada extends Objeto {
 	private int frameAtualQueda;
 	private static final int MACHADADAS_POR_MADEIRA_ANTIGO = 20;
 	private static final int SERRADAS_POR_TRONCO_CORTADO = 8;
-	private static final int MACHADADAS_PARA_DERRUBAR = 20;
-	private static final int SERRADAS_PARA_DERRUBAR = 60;
-	private static final int SERRADAS_POR_MACHADADA = SERRADAS_PARA_DERRUBAR / MACHADADAS_PARA_DERRUBAR;
-	private static final int MADEIRAS_POR_TRONCO = 4;
-	private static final int RENDIMENTO_ANTERIOR = 8;
+	private static final int MACHADADAS_PARA_DERRUBAR = 10;
+
+
+	private static final int MADEIRAS_POR_TRONCO = 10;
+	private static final int RENDIMENTO_ANTERIOR = 10;
 	private static final int RENDIMENTO_ANTIGO = 40;
 	private static final int INICIO_TRONCO_SPRITE = 66;
 	private static final int LARGURA_TRONCO_SPRITE = 43;
 	private static final int LARGURA_PONTA_TRONCO_SPRITE = 7;
 	private static final BufferedImage SPRITE_TRONCO =
 			FRAMES[20].getSubimage(INICIO_TRONCO_SPRITE, 96, LARGURA_TRONCO_SPRITE, 16);
-	private int larguraRestanteSprite = LARGURA_TRONCO_SPRITE;
+	public static void desenharTroncoNoMapa(java.awt.Graphics g,int x,int y) {
+        g.drawImage(SPRITE_TRONCO,x,y,18,6,null);
+    }
+    private int larguraRestanteSprite = LARGURA_TRONCO_SPRITE;
 
 	private int madeirasExtraidas;
 
-	private int serradasEmPe;
+	
 
 	// TEMPOS POR FRAME A 60 TICKS/S: A QUICADA E O BALANCO DA ARVORE AINDA EM PE.
 	// PROLONGA OS FRAMES 6 A 11; DEPOIS A ARVORE TOMBA SEM PAUSA LONGA NO CHAO.
@@ -332,7 +335,7 @@ public class ArvoreQuadrada extends Objeto {
 
 	@Override
 	public boolean podeReceberGolpe(ItemStack ferramenta) {
-		return ferramenta != null && !ferramenta.estaSemDurabilidade() && switch (ferramenta.getTipo()) {
+		return ferramenta != null && switch (ferramenta.getTipo()) {
 			case SERROTE -> podeSerrar();
 			case MACHADO -> podeSerCortada();
 			default -> false;
@@ -367,12 +370,9 @@ public class ArvoreQuadrada extends Objeto {
 		multiplicador = multiplicador * nivel + ferramenta.bonusDeGume();
 
 		if (estado == Estado.EM_PE) {
-			if (ferramenta.getTipo() == TipoItem.SERROTE) {
-				serradasEmPe = Math.min(MACHADADAS_PARA_DERRUBAR * SERRADAS_POR_MACHADADA, serradasEmPe + nivel);
-			}
-			else golpes = Math.min(MACHADADAS_PARA_DERRUBAR, golpes + multiplicador);
-			if (golpes * SERRADAS_POR_MACHADADA + serradasEmPe
-					>= MACHADADAS_PARA_DERRUBAR * SERRADAS_POR_MACHADADA) {
+			// O serrote apenas encosta no caule. Só o machado derruba a árvore.
+            if (ferramenta.getTipo() == TipoItem.SERROTE) return false;
+            if (++golpes >= MACHADADAS_PARA_DERRUBAR) {
 				estado = Estado.CAINDO;
 				tempoQueda = 0;
 				frameAtualQueda = 0;
@@ -427,7 +427,8 @@ public class ArvoreQuadrada extends Objeto {
 			sprite = FRAMES[frameAtualQueda];
 
 			if (frame == FRAMES_QUEDA) {
-				estado = Estado.NO_CHAO;
+				estado = Estado.SEPARANDO;
+                tempoSeparacao = 0;
 				int offsetChaoX = cairParaEsquerda ? (int) (112 * Game.WORLD_SCALE) - 132 - 80 : 132;
 				configurarHitbox(offsetChaoX, 192, 80, 32);
 				// O TOCO FOI CRIADO NO INICIO; NAO O RECRIA SE JA TIVER SIDO CORTADO.
@@ -461,7 +462,7 @@ public class ArvoreQuadrada extends Objeto {
 
 		d.texto(c + ".estado", estado.name());
 		d.inteiro(c + ".golpes", golpes);
-		d.inteiro(c + ".serradasEmPe", serradasEmPe);
+		
 		d.inteiro(c + ".tempoQueda", tempoQueda);
 		d.inteiro(c + ".golpesNoChao", golpesNoChao);
 		d.inteiro(c + ".tempoSeparacao", tempoSeparacao);
@@ -481,10 +482,8 @@ public class ArvoreQuadrada extends Objeto {
 		super.carregarEstado(d, c, cena, contexto);
 
 		estado = Estado.valueOf(d.texto(c + ".estado"));
-		golpes = d.intervalo(c + ".golpes", 0, MACHADADAS_PARA_DERRUBAR);
-		serradasEmPe = d.contem(c + ".serradasEmPe")
-				? d.intervalo(c + ".serradasEmPe", 0, MACHADADAS_PARA_DERRUBAR * SERRADAS_POR_MACHADADA)
-				: 0;
+		golpes = Math.min(MACHADADAS_PARA_DERRUBAR, d.intervalo(c + ".golpes", 0, MACHADADAS_POR_MADEIRA_ANTIGO));
+		
 		tempoQueda = d.intervalo(c + ".tempoQueda", 0, 200);
 		golpesNoChao = d.intervalo(c + ".golpesNoChao", 0, 5);
 		tempoSeparacao = d.intervalo(c + ".tempoSeparacao", 0, 20);

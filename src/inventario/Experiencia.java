@@ -146,7 +146,11 @@ public final class Experiencia {
 		return estudoItemConcluido(tipo) ? metaEstudoItem(tipo) : progressoItens.getOrDefault(tipo, 0);
 	}
 
-	synchronized boolean estudoItemConcluido(TipoItem tipo) {
+	synchronized void registrarProjetoLido() {
+        itensEstudados.add(TipoItem.PROJETO_LENHADOR);
+    }
+
+    synchronized boolean estudoItemConcluido(TipoItem tipo) {
 		return itensEstudados.contains(tipo);
 	}
 
@@ -272,18 +276,16 @@ public final class Experiencia {
 		}
 	}
 
-	void renderHud(Graphics g, BufferedImage moldura, int x, int y, int vida) {
+	void renderHud(Graphics g, BufferedImage moldura, int x, int y, int largura) {
 		Graphics desenho = g.create();
 		try {
-			desenho.drawImage(moldura, x, y, null);
-			int larguraVida = 67;
-			int preenchimento = larguraVida * vida / entidades.Player.VIDA_MAXIMA;
-			desenho.setColor(new Color(0x283c40));
-			desenho.fillRect(x + 3, y + 3, larguraVida, 13);
-			desenho.setColor(new Color(0x72a2a4));
-			desenho.fillRect(x + 3, y + 3, preenchimento, 13);
-			desenharTextoHud(desenho, Integer.toString(vida), x + 3, y + 3, larguraVida, 13);
-			desenharReserva(desenho, getTotal(), x + 3, y + 19, 48, 7, x + 54, y + 19, 16);
+			int extra = largura - moldura.getWidth();
+			int h = moldura.getHeight();
+			// Alonga só o miolo da barra para preservar a borda e o contador.
+			desenho.drawImage(moldura, x, y, x + 3, y + h, 0, 0, 3, h, null);
+			desenho.drawImage(moldura, x + 3, y, x + 51 + extra, y + h, 3, 0, 51, h, null);
+			desenho.drawImage(moldura, x + 51 + extra, y, x + largura, y + h, 51, 0, moldura.getWidth(), h, null);
+			desenharReserva(desenho, getTotal(), x + 3, y + 3, 48 + extra, 7, x + 54 + extra, y + 3, 16);
 		} finally {
 			desenho.dispose();
 		}
@@ -292,9 +294,9 @@ public final class Experiencia {
 	void renderInventario(Graphics g, BufferedImage moldura, int x, int y) {
 		Graphics desenho = g.create();
 		try {
-			int topo = y - 2;
-			graficos.SpritePixel.desenhar(desenho, moldura, x, topo, 94, 20, null);
-			desenharReserva(desenho, getTotal(), x + 21, topo + 3, 49, 11, x + 71, topo + 3, 19, 11);
+			int topo = y;
+            graficos.SpritePixel.desenhar(desenho, moldura, x, topo, 73, 14, null);
+			desenharReserva(desenho, getTotal(), x + 16, topo + 2, 38, 9, x + 55, topo + 2, 15, 9);
 		} finally {
 			desenho.dispose();
 		}
@@ -321,9 +323,6 @@ public final class Experiencia {
 		desenharTextoHud(g, Long.toString(xp / XP_POR_BARRA), contadorX, contadorY, larguraContador, altura, tamanhoFonte);
 	}
 
-	private static void desenharTextoHud(Graphics g, String texto, int x, int y, int largura, int altura) {
-		desenharTextoHud(g, texto, x, y, largura, altura, 9);
-	}
 
 	private static void desenharTextoHud(Graphics g, String texto, int x, int y, int largura, int altura, int tamanhoFonte) {
 		Font fonte = new Font(Font.SANS_SERIF, Font.BOLD, Math.min(tamanhoFonte, altura));

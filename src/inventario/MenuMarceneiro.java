@@ -25,7 +25,7 @@ public final class MenuMarceneiro {
     private volatile long inicioRevelacao;
     private int nivelParaRevelar;
     private boolean tocouQuebra;
-    private final BufferedImage fundo = new Spritsheet("/res/menus/inventario.png")
+    private final BufferedImage fundo = Spritsheet.inventario()
             .getSprite(560, 0, LARGURA, ALTURA);
     private MesaMarceneiro bancada;
     private Scene cena;
@@ -115,9 +115,7 @@ public final class MenuMarceneiro {
             return;
         }
         if (!MenuInventarioEstudar.receitaAprendida(receitas.getIdConstrutorSelecionado())) {
-            int nivel = MenuInventarioEstudar.nivelReceita(receitas.getIdConstrutorSelecionado());
-            aviso = nivel == Integer.MAX_VALUE ? "Receita ainda bloqueada."
-                    : "Requer Marcenaria nível " + nivel + ".";
+            aviso = "Faça os pedidos do lenhador no Vilarejo.";
             return;
         }
         if (emRevelacao(receitas.getIndice(), dono.getInventory().getExperiencia())) return;
@@ -202,7 +200,7 @@ public final class MenuMarceneiro {
                 if (icone != null) {
                     int exigido = MenuInventarioEstudar.nivelReceita(receitas.getIdConstrutor(i));
                     RevelacaoReceita.desenhar(desenho, slot(i), i, icone, silhuetas[i],
-                            nivel >= exigido, emRevelacao(i, xp) ? fase : -1);
+                            MenuInventarioEstudar.receitaAprendida(receitas.getIdConstrutor(i)), emRevelacao(i, xp) ? fase : -1);
                 }
             }
             graficos.SeletorAnimado.desenhar(desenho, slot(receitas.getIndice()), Color.YELLOW);
@@ -210,7 +208,7 @@ public final class MenuMarceneiro {
             desenharNomeCentralizado(desenho, nome == null ? "Espaço reservado." : nome, y() + 54);
             BufferedImage previa = receitas.getPreviaSelecionada();
             int indice = receitas.getIndice();
-            if (previasBloqueadas[indice] != null && (nivel < MenuInventarioEstudar.nivelReceita(receitas.getIdConstrutor(indice))
+            if (previasBloqueadas[indice] != null && (!MenuInventarioEstudar.receitaAprendida(receitas.getIdConstrutor(indice))
                     || RevelacaoReceita.vibrando(fase) && emRevelacao(indice, xp)))
                 previa = previasBloqueadas[indice];
             if (previa != null) {
@@ -235,7 +233,7 @@ public final class MenuMarceneiro {
             }
             desenho.setColor(new Color(60, 40, 25));
             desenho.drawString(aviso.isEmpty()
-                    ? "WASD: receitas | J: posicionar projeto | K: fechar" : aviso, x() + 20, y() + 310);
+                    ? input.Dicas.texto("WASD: receitas | J: posicionar projeto | K: fechar") : aviso, x() + 20, y() + 310);
         } finally {
             desenho.dispose();
         }

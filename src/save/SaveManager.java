@@ -45,6 +45,7 @@ public final class SaveManager {
 			dados.inteiro("jogador.y", Game.player.getY());
 			dados.inteiro("jogador.direcao", Game.player.direcaoAtualTop);
 			dados.inteiro("jogador.vida", Game.player.getVida());
+			dados.inteiro("jogador.vidaMaxima", entidades.Player.VIDA_MAXIMA);
 
 			dados.inteiro("mundo.tempo", Game.cicloDiaNoite.getTempoSalvo());
 			dados.inteiro("mundo.ticksPorDia", world.CicloDiaNoite.TICKS_POR_DIA);
@@ -107,8 +108,7 @@ public final class SaveManager {
 			Game.inventoryMenuAtivo.getInventory().carregarDados(dados);
 
 			Game.player.direcaoAtualTop = dados.inteiro("jogador.direcao");
-			Game.player.setVida(dados.contem("jogador.vida") ? dados.inteiro("jogador.vida")
-					: entidades.Player.VIDA_MAXIMA);
+			Game.player.setVida(vidaSalva(dados));
 
 			if (dados.contem("mundo.sementeChuva")) {
 				Game.cicloDiaNoite.restaurarCalendario(tempoSalvo(dados), diaSalvo(dados), dados.inteiro("mundo.sementeChuva"));
@@ -155,6 +155,14 @@ public final class SaveManager {
 		return (int) ((long) tempo * world.CicloDiaNoite.TICKS_POR_DIA / ticksPorDiaSalvo);
 	}
 
+	static int vidaSalva(DadosSave dados) {
+		int maximo = entidades.Player.VIDA_MAXIMA;
+		if (!dados.contem("jogador.vida")) return maximo;
+		// A escala antiga era de 100 pontos. Arredondar para cima preserva o último ponto.
+		int anterior = dados.contem("jogador.vidaMaxima") ? dados.intervalo("jogador.vidaMaxima", 1, 100) : 100;
+		return Math.ceilDiv(dados.intervalo("jogador.vida", 0, anterior) * maximo, anterior);
+	}
+
 	private void validar(DadosSave dados) {
 		if (!FORMATO.equals(dados.texto("partida.formato"))
                 && !"checkpoint-mapa-2".equals(dados.texto("partida.formato"))) {
@@ -162,7 +170,7 @@ public final class SaveManager {
 		}
 
 		int direcao = dados.inteiro("jogador.direcao");
-		if (dados.contem("jogador.vida")) dados.intervalo("jogador.vida", 0, entidades.Player.VIDA_MAXIMA);
+		vidaSalva(dados);
 
 		Game.sceneManager.validarLocal(dados);
 

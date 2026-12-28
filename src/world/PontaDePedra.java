@@ -17,6 +17,10 @@ import plataformas.PlataformaInclinada;
 import objetos.Objeto;
 import objetos.Pedra;
 public class PontaDePedra extends SceneRecursos {
+    @Override public boolean usaSomDePassoNaMadeira(){
+        var pes=player.getHitbox();
+        return Math.abs(pes.getMaxY()-PISO)<=3 && pes.getCenterX()>=PIER_X && pes.getCenterX()<=PIER_X+PIER_LARGURA;
+    }
 	private static final int ACESSO_ROCHA_X = 585;
 	private static final int PISO = 295;
 	private static final int LARGURA_CENARIO = 3200;
@@ -35,7 +39,8 @@ public class PontaDePedra extends SceneRecursos {
 
 	public List<Objeto> objeto = objetos;
 	private final BufferedImage praiaPequena;
-	private final PlataformaInclinada solo = new PlataformaInclinada(RELEVO);
+	@Override int fundoLixo(int x){return solo.alturaEm(x);}
+    private final PlataformaInclinada solo = new PlataformaInclinada(RELEVO);
 	private final CostaPontaDePedra costa;
 	private final NadoCosteiro nado = new NadoCosteiro();
 	@Override NadoCosteiro nadoParaSave() { return nado; }
@@ -64,6 +69,7 @@ public class PontaDePedra extends SceneRecursos {
 		plataformas.add(new PlataformaAtravessavel(PIER_X, PISO, PIER_LARGURA));
 		costa = new CostaPontaDePedra(relevoEspelhado(), SUPERFICIE, PIER_X_NA_ARTE, PISO, PIER_LARGURA);
 		renovarPedras();
+        espalharLixo();
 	}
 
 	@Override protected int getLimiteInferiorVisivel() { return 558; }
@@ -129,8 +135,7 @@ public class PontaDePedra extends SceneRecursos {
 		objetos.removeIf(obj -> obj instanceof Pedra && !player.transportaObjeto(obj));
 		var sorteio = java.util.concurrent.ThreadLocalRandom.current();
 		List<Pedra.Veio> veios = new ArrayList<>();
-		for (Pedra.Veio veio : Pedra.Veio.values()) {
-			if (veio == Pedra.Veio.SAL_GEMA) continue;
+		for (var veio : List.of(Pedra.Veio.COMUM, Pedra.Veio.FERRO, Pedra.Veio.COBRE)) {
 			int quantidade = sorteio.nextInt(4, 9);
 			for (int i = 0; i < quantidade; i++) veios.add(veio);
 		}
@@ -212,7 +217,6 @@ public class PontaDePedra extends SceneRecursos {
         // Ordem visual: carroças, escadas e jogador com sua carga.
 
 		player.renderTroncos(g);
-		renderizarItensNoChao(g);
 		if (nado.ativo()) nado.render(g, player);
 		else player.render(g);
         renderizarCarrocasNaFrente(g);
@@ -224,6 +228,7 @@ public class PontaDePedra extends SceneRecursos {
 			efeito.render(g);
 		// A ESCADA JÁ É DESENHADA NO OMBRO PELO PLAYER.
 		// IMPEDE QUE ELA TAMBÉM APAREÇA NA POSIÇÃO ANTIGA DO CENÁRIO.
+		renderizarItensNoChao(g);
 		player.renderObjetoNasMaos(g);
 		if (nado.mergulhando())
 			costa.renderBolhas(g, player.getX() + 16, player.getY() + 18, tempoAgua);

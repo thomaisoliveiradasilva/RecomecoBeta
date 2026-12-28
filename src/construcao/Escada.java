@@ -15,7 +15,6 @@ import java.awt.Font;
 
 public class Escada extends MoverConstrucao {
 	public static final int MATERIAL_NECESSARIO = 10;
-	public static final int LINGOTES_NECESSARIOS = 1;
 	// 16X32 NA ARTE; PRESERVA A ESCALA ATUAL DO MUNDO.
 	public static final int LARGURA = (int) (16 * Game.WORLD_SCALE);
 	public static final int ALTURA = (int) (32 * Game.WORLD_SCALE);
@@ -28,8 +27,8 @@ public class Escada extends MoverConstrucao {
 	private static final BufferedImage OMBRO = FOLHA.getSprite(176, 432, 32, 16);
 
 	private int materiaisRecebidos;
+	// Apenas para devolver o ferro investido em escadas de partidas antigas.
 	private int lingotesRecebidos;
-	private boolean prontaAntesDaReceitaComFerro;
 
 	public Escada(int x, int y) {
 		super(x, y, LARGURA, ALTURA, PROJETO);
@@ -46,14 +45,12 @@ public class Escada extends MoverConstrucao {
 	public static Escada criarPronta(int x, int y) {
 		Escada escada = new Escada(x, y);
 		escada.materiaisRecebidos = MATERIAL_NECESSARIO;
-		escada.lingotesRecebidos = LINGOTES_NECESSARIOS;
 		escada.sprite = PRONTA;
 		return escada;
 	}
 
 	public boolean estaPronta() {
-		return materiaisRecebidos == custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO)
-				&& (prontaAntesDaReceitaComFerro || lingotesRecebidos == LINGOTES_NECESSARIOS);
+		return materiaisRecebidos == custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO);
 	}
 
 	public int getLingotesRecebidos() { return lingotesRecebidos; }
@@ -97,7 +94,6 @@ public class Escada extends MoverConstrucao {
 	public int getQuantidadeFaltante(TipoItem tipo) {
 		return switch (tipo) {
 			case MADEIRA_FINA -> custoMaterial(tipo, MATERIAL_NECESSARIO) - materiaisRecebidos;
-			case BARRA_FERRO_REFORCADO -> prontaAntesDaReceitaComFerro ? 0 : LINGOTES_NECESSARIOS - lingotesRecebidos;
 			default -> -1;
 		};
 	}
@@ -107,12 +103,9 @@ public class Escada extends MoverConstrucao {
 			return;
 		int recebidos = coletor.entregarMateriais(getHitbox(), TipoItem.MADEIRA_FINA,
 				custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO) - materiaisRecebidos);
-		int ferro = coletor.entregarMateriais(getHitbox(), TipoItem.BARRA_FERRO_REFORCADO,
-				LINGOTES_NECESSARIOS - lingotesRecebidos);
-		if (recebidos == 0 && ferro == 0)
+		if (recebidos == 0)
 			return;
 		materiaisRecebidos += recebidos;
-		lingotesRecebidos += ferro;
 		Audio.tocarConfirmarMaterial();
 		if (estaPronta()) {
 			sprite = PRONTA;
@@ -137,17 +130,15 @@ public class Escada extends MoverConstrucao {
 		}
 
 		// CENTRALIZA O QUADRO ACIMA DA ESCADA.
-		int ix = getX() + LARGURA / 2 - 36;
 		int iy = getY() - 35;
 		String madeira = materiaisRecebidos + "/" + custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO);
-		String ferro = lingotesRecebidos + "/" + LINGOTES_NECESSARIOS;
 
 		Graphics desenho = g.create();
 
 		try {
 			desenho.setFont(new Font(Font.SANS_SERIF, Font.BOLD, 10));
+			int ix = getX() + (LARGURA - 16 - desenho.getFontMetrics().stringWidth(madeira)) / 2;
 			desenharProgresso(desenho, TipoItem.MADEIRA_FINA, madeira, ix, iy);
-			desenharProgresso(desenho, TipoItem.BARRA_FERRO_REFORCADO, ferro, ix + 40, iy);
 		} finally {
 			desenho.dispose();
 		}
@@ -188,16 +179,12 @@ public class Escada extends MoverConstrucao {
     }
 
 	private void salvarFerro(save.DadosSave dados, String chave) {
-		dados.inteiro(chave + ".lingotesRecebidos", lingotesRecebidos);
-		if (prontaAntesDaReceitaComFerro) dados.logico(chave + ".prontaAntesDaReceitaComFerro", true);
+		if (lingotesRecebidos > 0) dados.inteiro(chave + ".lingotesRecebidos", lingotesRecebidos);
 	}
 
 	private void carregarFerro(save.DadosSave dados, String chave) {
 		boolean temFerro = dados.contem(chave + ".lingotesRecebidos");
-		lingotesRecebidos = temFerro ? dados.intervalo(chave + ".lingotesRecebidos", 0, LINGOTES_NECESSARIOS) : 0;
-		prontaAntesDaReceitaComFerro = temFerro
-				? dados.contem(chave + ".prontaAntesDaReceitaComFerro") && dados.logico(chave + ".prontaAntesDaReceitaComFerro")
-				: materiaisRecebidos == custoMaterial(TipoItem.MADEIRA_FINA, MATERIAL_NECESSARIO);
+		lingotesRecebidos = temFerro ? dados.intervalo(chave + ".lingotesRecebidos", 0, 1) : 0;
 	}
 
 

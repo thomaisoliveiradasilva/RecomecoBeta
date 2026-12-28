@@ -67,7 +67,6 @@ public abstract class PlataformaTiles extends MoverConstrucao {
                 || getQuantidadeFaltante(tipo) <= 0 || !getHitbox().intersects(peca.getHitbox())) return false;
         materiaisRecebidos++;
         tocarEntrega();
-        inventario.Experiencia.conceder(1);
         return true;
     }
     protected final void tocarEntrega() {

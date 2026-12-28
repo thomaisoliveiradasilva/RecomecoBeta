@@ -18,7 +18,7 @@ import main.Game;
 final class MenuLojaVovo {
     private static final List<TipoItem> PRODUTOS = Arrays.stream(TipoItem.values())
             .filter(tipo -> Inventory.precoDeCompraNaLoja(tipo) > 0).toList();
-    static final BufferedImage FUNDO = new Spritsheet("/res/menus/inventario.png")
+    static final BufferedImage FUNDO = Spritsheet.inventario()
             .getSprite(2308, 352, 560, 336);
     private static final int LINHAS = 6;
     private static final Rectangle TRILHO = new Rectangle(344, 34, 9, 188);
@@ -51,17 +51,29 @@ final class MenuLojaVovo {
     private volatile Entrega entrega;
     private Entrega ultimaEntregaComSom;
 
-    MenuLojaVovo(InventoryMenu menu) {
+    private final boolean ferroVelho;
+    private boolean alugada;
+    private static final int ALUGUEL = 30;
+    private int precoVenda(TipoItem item) {
+        return ferroVelho ? Inventory.valorReciclagem(item) : item.getValorVenda();
+    }
+    MenuLojaVovo(InventoryMenu menu) {this(menu,false);}
+    MenuLojaVovo(InventoryMenu menu, boolean ferroVelho) {
+        this.ferroVelho=ferroVelho;
+        vendendo=ferroVelho;
+        alugada=ferroVelho && Game.sceneManager.temAluguel();
         this.menu = menu;
         this.inventario = menu.getInventory();
         itemHotbar = inventario.getHotbar().getIndice();
     }
 
     private List<TipoItem> itens() {
+        if(ferroVelho) return vendendo ? JornadaLenhador.LIXO.stream()
+                .filter(tipo->inventario.contarItensParaVenda(tipo)>0).toList() : List.of();
         if (!vendendo) return PRODUTOS.stream()
                 .filter(tipo -> tipo.getNivelLivroMarceneiro() == 0 || inventario.getExperiencia().podeLerLivro(tipo))
                 .toList();
-        return Arrays.stream(TipoItem.values()).filter(tipo -> inventario.contarItensParaVenda(tipo) > 0).toList();
+        return Arrays.stream(TipoItem.values()).filter(tipo -> tipo.getValorVenda()>0 && inventario.contarItensParaVenda(tipo) > 0).toList();
     }
 
     private void mudarModo(boolean venda) {
@@ -166,6 +178,17 @@ final class MenuLojaVovo {
     }
 
     private void negociar() {
+        if(ferroVelho && !vendendo && menu.itemNoCursor()==null) {
+            var economia=inventario.getEconomia();
+            synchronized(economia){
+                aviso=Game.sceneManager.negociarCarroca(economia.saldo()>=ALUGUEL);
+                boolean agora=Game.sceneManager.temAluguel();
+                if(!alugada && agora) economia.debitar(ALUGUEL);
+                if(agora!=alugada) Audio.tocarConfirmar();
+                alugada=agora;
+            }
+            return;
+        }
         List<TipoItem> lista = itens();
         if (menu.itemNoCursor() != null || lista.isEmpty()) return;
         TipoItem tipo = lista.get(selecao);
@@ -180,7 +203,7 @@ final class MenuLojaVovo {
                 Audio.tocarSim();
             }
         } else {
-            String resultado = inventario.vender(tipo, quantidade);
+            String resultado = inventario.vender(tipo, quantidade, ferroVelho);
             selecionar(selecao, itens().size());
             quantidade = 1;
             aviso = resultado;
@@ -211,7 +234,8 @@ final class MenuLojaVovo {
         return new Rectangle(29 + i * PASSO_HOTBAR, 223, PASSO_HOTBAR, 31);
     }
 
-    private static Rectangle slotProduto(int linha) {
+    private Rectangle slotProduto(int linha) {
+        if(ferroVelho)return new Rectangle(201,34+linha*33,139,31);
         return new Rectangle(189, 34 + linha * 33, 152, linha == LINHAS - 1 ? 23 : 32);
     }
 
@@ -305,7 +329,12 @@ final class MenuLojaVovo {
             SpritePixel.desenhar(desenho, FUNDO, 0, 0, null);
             desenho.setColor(MenuMissoes.TINTA);
             desenho.setFont(ROTULO);
-            centralizar(desenho, "Loja da Vovó", 186, 17);
+            if(ferroVelho){
+                desenho.setColor(new Color(0x432129));
+                desenho.fillRoundRect(143,1,100,19,6,6);
+                desenho.setColor(MenuMissoes.OURO);
+                centralizar(desenho,"Ferro-velho",193,15);
+            }else centralizar(desenho,"Loja da Vovó",186,17);
             desenho.setColor(MenuMissoes.OURO);
             desenho.drawString("Mochila", 40, 43);
             desenho.setColor(MenuMissoes.TINTA);
@@ -361,17 +390,27 @@ final class MenuLojaVovo {
     }
 
     private void desenharCatalogo(Graphics g, List<TipoItem> lista) {
+        if(ferroVelho && !vendendo){
+            var linha=slotProduto(0);
+            if(foco==Foco.CATALOGO) graficos.SeletorAnimado.desenhar(g,linha,SELECAO);
+            MenuMissoes.desenharImagem(g,veiculos.Carroca.icone(),206,37,45,24);
+            g.setColor(MenuMissoes.OURO);
+            g.setFont(ROTULO);
+            g.drawString("Carroça",258,48);
+            g.setFont(TEXTO);
+            g.drawString(alugada?"Em uso":Economia.formatarMoedas(ALUGUEL),258,60);
+        }
         for (int i = 0; i < LINHAS && i + inicio < lista.size(); i++) {
             Rectangle linha = slotProduto(i);
             TipoItem tipo = lista.get(i + inicio);
             if (foco == Foco.CATALOGO && i + inicio == selecao)
                 graficos.SeletorAnimado.desenhar(g, linha, SELECAO);
-            int ajuste = linha.height < 32 ? -3 : 0;
+            int ajuste = linha.height < 30 ? -3 : 0;
             MenuMissoes.desenharImagem(g, tipo.getSprite(), linha.x + 6, linha.y + 5 + ajuste, 20, 19);
             g.setColor(MenuMissoes.OURO);
-            desenharNome(g, tipo.getNome(), linha.x + 31, linha.y + 13 + ajuste, 113);
+            desenharNome(g, tipo.getNome(), linha.x + 31, linha.y + 13 + ajuste, ferroVelho?104:113);
             g.setFont(TEXTO);
-            int preco = vendendo ? tipo.getValorVenda() : Inventory.precoDeCompraNaLoja(tipo);
+            int preco = vendendo ? precoVenda(tipo) : Inventory.precoDeCompraNaLoja(tipo);
             g.drawString(Economia.formatarMoedas(preco), linha.x + 31, linha.y + 25 + ajuste * 2);
         }
         g.setColor(new Color(0x59423b));
@@ -389,8 +428,19 @@ final class MenuLojaVovo {
         g.setColor(MenuMissoes.TINTA);
         g.setFont(ROTULO);
         g.drawString("Saldo  " + inventario.getEconomia().saldo(), 396, 27);
-        desenharBotao(g, ABA_COMPRA, "Comprar", !vendendo);
+        desenharBotao(g, ABA_COMPRA, ferroVelho?"Aluguel":"Comprar", !vendendo);
         desenharBotao(g, ABA_VENDA, "Vender", vendendo);
+        if(ferroVelho && !vendendo){
+            g.setColor(MenuMissoes.TINTA);
+            MenuMissoes.desenharImagem(g,veiculos.Carroca.icone(),398,78,128,55);
+            g.drawString("Carroça de madeira",396,147);
+            g.setFont(TEXTO);
+            g.drawString(alugada?"Aluguel ativo":Economia.formatarMoedas(ALUGUEL)+" por aluguel",396,166);
+            g.drawString("Devolva vazia junto",396,184);
+            g.drawString("ao ferro-velho.",396,198);
+            desenharBotao(g,BOTAO_NEGOCIAR,alugada?"J / A  Devolver":"J / A  Alugar",true);
+            return;
+        }
         if (tipo == null) {
             g.setColor(MenuMissoes.TINTA);
             g.drawString("Sem itens para vender.", 396, 88);
@@ -402,8 +452,8 @@ final class MenuLojaVovo {
         g.setFont(TEXTO);
         if (vendendo) {
             g.drawString("No inventário  " + inventario.contarItensParaVenda(tipo), 396, 164);
-            g.drawString("Quantidade  " + quantidade + "  ·  U/Y altera", 396, 181);
-            g.drawString("Total  " + Economia.formatarMoedas(quantidade * tipo.getValorVenda()), 396, 198);
+            g.drawString("Quantidade  " + quantidade + input.Dicas.texto("  ·  U/Y altera"), 396, 181);
+            g.drawString("Total  " + Economia.formatarMoedas(quantidade * precoVenda(tipo)), 396, 198);
         } else {
             g.drawString("Preço  " + Economia.formatarMoedas(Inventory.precoDeCompraNaLoja(tipo)), 396, 164);
             if (tipo.getNivelLivroMarceneiro() > 0 && inventario.temExemplar(tipo)) {
@@ -421,20 +471,24 @@ final class MenuLojaVovo {
         if (foco != Foco.CATALOGO) {
             ItemStack pilha = foco == Foco.MOCHILA ? inventario.getCursor().getMochila().getItem(itemMochila)
                     : inventario.getHotbar().getItem(itemHotbar);
-            if (pilha != null) InventoryMenu.desenharDescricaoItem(g, pilha.getTipo(), pilha.getTipo().getDescricao(), 12, 290);
-            else g.drawString("J pega ou move  ·  I/U ou clique direito pega uma unidade", 12, 302);
+            if (pilha != null) InventoryMenu.desenharDescricaoItem(g, pilha.getTipo(), InventoryMenu.descricaoConhecida(pilha.getTipo()), 12, 290);
+            else TeclasMenu.linha(g,"J pega ou move  ·  I/U ou clique direito pega uma unidade", 12, 302);
         } else if (!aviso.isEmpty()) {
             g.drawString(aviso, 12, 303);
+        } else if(ferroVelho) {
+            g.drawString(vendendo?"Venda vidro, latas, plástico e papelão. Conta para Maré limpa."
+                    :"O aluguel vale até a devolução. Retire a carroça do lado de fora.",12,303);
         } else if (tipo != null) {
-            InventoryMenu.desenharDescricaoItem(g, tipo, tipo.getDescricao(), 12, 290);
+            InventoryMenu.desenharDescricaoItem(g, tipo, InventoryMenu.descricaoConhecida(tipo), 12, 290);
         }
         g.setFont(TEXTO);
         g.setColor(MenuMissoes.TINTA);
-        g.drawString(foco == Foco.CATALOGO ? "↑ ↓ ou roda: percorrer  ·  ← mochila  ·  → comprar/vender"
+        TeclasMenu.linha(g,ferroVelho && foco==Foco.CATALOGO ? "↑ ↓ item  ·  → aba  ·  U quantidade  ·  J confirmar" : foco == Foco.CATALOGO ? "↑ ↓ ou roda: percorrer  ·  ← mochila  ·  → comprar/vender"
                 : "J move  ·  I/U divide  ·  Tab troca de lado  ·  K volta", 29, 263);
     }
 
     private static void desenharBotao(Graphics g, Rectangle area, String rotulo, boolean ativo) {
+        rotulo=input.Dicas.texto(rotulo);
         g.setColor(ativo ? new Color(0x49634d) : new Color(0x775849));
         g.fillRect(area.x, area.y, area.width, area.height);
         g.setColor(MenuMissoes.TINTA);

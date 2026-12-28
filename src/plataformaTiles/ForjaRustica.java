@@ -57,7 +57,8 @@ public final class ForjaRustica extends PlataformaTiles {
     private int brilho;
     private static final int TICKS_IMPACTO = 12;
     private int efeitoImpacto;
-    private ItemColetavel arco;
+    private int lote = 1;
+    private static final int INTERVALO_LINGOTES = 3;
     private BufferedImage spriteQuente;
     private BufferedImage spriteImpacto;
 
@@ -79,15 +80,34 @@ public final class ForjaRustica extends PlataformaTiles {
     public boolean temPecasForjadas() { return !pontasForjadas.isEmpty(); }
 
     private void guardarPontaForjada(LigaForja material, TipoItem ferramenta) {
-        if (LigaForja.paraNivel(material.nivelDeEquipamento()) != material || !ferramenta.temDurabilidade())
+        if (LigaForja.paraNivel(material.nivelDeEquipamento()) != material || !ferramenta.ehEquipamentoForjavel())
             throw new IllegalArgumentException("Peça de forja inválida.");
         pontasForjadas.computeIfAbsent(material, chave -> java.util.EnumSet.noneOf(TipoItem.class)).add(ferramenta);
     }
 
-    public boolean iniciarPeca(LigaForja material, TipoItem peca, int lingotes, inventario.Inventory inventario) {
-        if (!operacional() || lingoteNaForja() || !peca.ehPecaForjada() || material.nivelDeEquipamento() == 0)
+    public boolean iniciarRefino(LigaForja receita, inventario.Inventory inventario) {
+        return iniciarRefino(receita, inventario, 1);
+    }
+
+    public boolean iniciarRefino(LigaForja receita, inventario.Inventory inventario, int quantidade) {
+        if (!operacional() || lingoteNaForja() || !receita.podeRefinar(inventario, quantidade)) return false;
+        // Os aditivos são entregues na bigorna depois da primeira rodada de golpes.
+        if (!inventario.consumirMateriais(new ItemStack[]{new ItemStack(receita.base(), receita.custoBase() * quantidade)}))
             return false;
-        ItemStack projeto = new ItemStack(peca, 1);
+        lote = quantidade;
+        liga = receita;
+        base = receita.base();
+        etapa = Etapa.AQUECENDO;
+        tempoForja = SEGUNDOS_AQUECIMENTO * GameLoop.FREQUENCIA;
+        return true;
+    }
+
+    public boolean iniciarEquipamento(LigaForja material, TipoItem equipamento, inventario.Inventory inventario) {
+        if (!inventario.jornada().podeForjar() || !operacional() || lingoteNaForja() || !equipamento.ehEquipamentoForjavel()
+                || material.nivelDeEquipamento() == 0)
+            return false;
+        int lingotes = material.custoEquipamento(equipamento);
+        ItemStack projeto = new ItemStack(equipamento, 1);
         projeto.setNivelFerramenta(material.nivelDeEquipamento());
         if (!inventario.consumirMateriais(new ItemStack[] { new ItemStack(material.produto(), lingotes) })) return false;
         projetoPeca = projeto;
@@ -149,7 +169,7 @@ public final class ForjaRustica extends PlataformaTiles {
         if (!moldandoPeca && etapa != Etapa.PRIMEIROS_GOLPES && etapa != Etapa.ULTIMOS_GOLPES) return false;
         audios.Audio.tocarImpactoFerramenta(TipoItem.MARRETA);
         efeitoImpacto = TICKS_IMPACTO;
-        if (++golpesNaBigorna == (moldandoPeca ? GOLPES_POR_PECA : GOLPES_POR_ETAPA)) {
+        if (++golpesNaBigorna == (moldandoPeca ? GOLPES_POR_PECA : GOLPES_POR_ETAPA * lote)) {
             golpesNaBigorna = 0;
             if (moldandoPeca || etapa == Etapa.ULTIMOS_GOLPES || liga != null && liga.quantidadeDeAditivos() == 0) {
                 etapa = Etapa.BRILHANDO;
@@ -165,7 +185,7 @@ public final class ForjaRustica extends PlataformaTiles {
         liga = null;
         projetoPeca = null;
         aditivo = recebido = golpesNaBigorna = tempoForja = brilho = 0;
-        arco = null;
+        lote = 1;
         spriteQuente = spriteImpacto = null;
         efeitoImpacto = 0;
     }
@@ -175,20 +195,17 @@ public final class ForjaRustica extends PlataformaTiles {
         if (efeitoImpacto > 0) efeitoImpacto--;
         if (etapa == Etapa.AQUECENDO && --tempoForja == 0) {
             etapa = Etapa.EM_ARCO;
-            tempoForja = TICKS_ARCO;
-            prepararArco();
+            tempoForja = duracaoArcos();
             audios.Audio.tocarDescartar();
         } else if (etapa == Etapa.EM_ARCO) {
-            arco.tick();
             if (--tempoForja == 0) {
-                arco = null;
                 etapa = projetoPeca == null ? Etapa.PRIMEIROS_GOLPES : Etapa.MOLDANDO_PECA;
                 brilho = 10;
                 audios.Audio.tocarColocarObjeto();
                 audios.Audio.tocarLingoteNaBigorna();
             }
         } else if (etapa == Etapa.BRILHANDO && --tempoForja == 0) {
-            ItemStack produto = projetoPeca == null ? new ItemStack(liga.produto(), 1) : projetoPeca;
+            ItemStack produto = projetoPeca == null ? new ItemStack(liga.produto(), lote) : projetoPeca;
             soltarProduto(coletor, produto);
             audios.Audio.tocarConstrucaoConcluida();
             limparBigorna();
@@ -213,10 +230,13 @@ public final class ForjaRustica extends PlataformaTiles {
                 if (candidata.base() != base || liga != null && candidata != liga
                         || candidata.quantidadeDeAditivos() <= aditivo) continue;
                 var material = candidata.aditivo(aditivo);
-                if (!coletor.receberNaForja(areaBigorna(), material.getTipo())) continue;
+                int necessario = material.getQuantidade() * lote;
+                int entregues = coletor.receberNaForja(areaBigorna(), material.getTipo(), necessario - recebido);
+                if (entregues == 0) continue;
                 liga = candidata;
                 brilho = 12;
-                if (++recebido == material.getQuantidade()) {
+                recebido += entregues;
+                if (recebido == necessario) {
                     recebido = 0;
                     if (++aditivo == liga.quantidadeDeAditivos()) etapa = Etapa.ULTIMOS_GOLPES;
                 }
@@ -290,12 +310,21 @@ public final class ForjaRustica extends PlataformaTiles {
         return null;
     }
 
-    private void prepararArco() {
-        arco = new ItemColetavel(0, 0, base);
-        Rectangle boca = bocaFornalha(), bigorna = areaBigorna();
-        arco.iniciarLancamento((int) boca.getCenterX() - getX(), (int) boca.getCenterY() - getY(),
-                (int) bigorna.getCenterX() - getX(), bigorna.y + 8 - getY(), TICKS_ARCO, 48);
-        for (int i = tempoForja; i < TICKS_ARCO; i++) arco.tick();
+    private int duracaoArcos() {
+        return TICKS_ARCO + (lote - 1) * INTERVALO_LINGOTES;
+    }
+
+    private void desenharArcos(Graphics g, int x, int y) {
+        int tempo = duracaoArcos() - tempoForja;
+        Rectangle boca = bocaFornalha();
+        int chegaram = Math.max(0, (tempo - TICKS_ARCO + INTERVALO_LINGOTES) / INTERVALO_LINGOTES);
+        if (chegaram > 0) desenharLingoteNoCenario(g, spriteQuente(), x, y + 9);
+        for (int i = chegaram; i < lote && i * INTERVALO_LINGOTES <= tempo; i++) {
+            double t = (tempo - i * INTERVALO_LINGOTES) / (double) TICKS_ARCO;
+            int px = (int) Math.round(boca.getCenterX() * (1 - t) + x * t);
+            int py = (int) Math.round(boca.getCenterY() * (1 - t) + y * t - 192 * t * (1 - t));
+            desenharLingoteNoCenario(g, spriteQuente(), px, py + 9);
+        }
     }
 
     private BufferedImage spriteQuente() {
@@ -351,7 +380,7 @@ public final class ForjaRustica extends PlataformaTiles {
         Rectangle area = areaBigorna();
         int x = (int) area.getCenterX(), y = area.y + 8;
         if (etapa == Etapa.EM_ARCO) {
-            desenharLingoteNoCenario(g, spriteQuente(), getX() + arco.getX(), getY() + arco.getY() + 9);
+            desenharArcos(g, x, y);
             return;
         }
         if (etapa == Etapa.FRIA) desenharLingoteNoCenario(g, base.getSpriteColetavel(), x, y + 9);
@@ -381,20 +410,20 @@ public final class ForjaRustica extends PlataformaTiles {
                 case FRIA -> {
                     SpritePixel.desenhar(indicador, ARTE, x - 33, topo + 3, 25, 13, null);
                     indicador.drawString("Aquecer", x - 3, topo + 13);
-                    indicador.drawString("J recolher", x - 23, topo + 24);
+                    indicador.drawString(input.Dicas.texto("J recolher"), x - 23, topo + 24);
                 }
                 case PRIMEIROS_GOLPES, ULTIMOS_GOLPES -> {
                     SpritePixel.desenhar(indicador, iconeMarreta(), x - 30, topo + 4, null);
-                    indicador.drawString((GOLPES_POR_ETAPA - golpesNaBigorna) + " golpes", x - 8, topo + 13);
-                    indicador.drawString("↓ + U", x - 8, topo + 24);
+                    desenharGolpes(indicador, GOLPES_POR_ETAPA * lote - golpesNaBigorna, x - 8, topo + 13);
+                    indicador.drawString(input.Dicas.texto("↓ + U"), x - 8, topo + 24);
                 }
                 case MOLDANDO_PECA -> {
                     BufferedImage peca = projetoPeca.getIcone();
                     int largura = ArteForja.larguraItemNoCenario(projetoPeca.getTipo(), peca);
                     int altura = ArteForja.alturaItemNoCenario(projetoPeca.getTipo(), peca);
                     SpritePixel.desenhar(indicador, peca, x - largura / 2, topo + 5 - altura, largura, altura, null);
-                    indicador.drawString((GOLPES_POR_PECA - golpesNaBigorna) + " golpes", x - 22, topo + 16);
-                    indicador.drawString("↓ + U", x - 13, topo + 27);
+                    desenharGolpes(indicador, GOLPES_POR_PECA - golpesNaBigorna, x - 28, topo + 16);
+                    indicador.drawString(input.Dicas.texto("↓ + U"), x - 13, topo + 27);
                 }
                 case ADITIVOS -> {
                     TipoItem tipo = aditivoIndicado();
@@ -405,6 +434,11 @@ public final class ForjaRustica extends PlataformaTiles {
                         int altura = ArteForja.alturaItemNoCenario(tipo, icone);
                         SpritePixel.desenhar(indicador, icone, x - largura / 2,
                                 topo + 14 - altura / 2, largura, altura, null);
+                        if (liga != null) {
+                            indicador.setColor(Color.WHITE);
+                            indicador.drawString(recebido + "/" + (liga.aditivo(aditivo).getQuantidade() * lote),
+                                    x + largura / 2 + 3, topo + 17);
+                        }
                     }
                 }
                 case BRILHANDO -> indicador.drawString("Finalizando", x - 23, topo + 18);
@@ -412,6 +446,20 @@ public final class ForjaRustica extends PlataformaTiles {
             }
         } finally {
             indicador.dispose();
+        }
+    }
+
+    private static void desenharGolpes(Graphics g, int restantes, int x, int y) {
+        Graphics texto = g.create();
+        try {
+            String rotulo = restantes + (restantes == 1 ? " golpe" : " golpes");
+            texto.setFont(g.getFont().deriveFont(11f));
+            texto.setColor(Color.BLACK);
+            texto.drawString(rotulo, x + 1, y + 1);
+            texto.setColor(Color.WHITE);
+            texto.drawString(rotulo, x, y);
+        } finally {
+            texto.dispose();
         }
     }
 
@@ -442,7 +490,7 @@ public final class ForjaRustica extends PlataformaTiles {
         if (operacional()) {
             if (temPecasForjadas()) {
                 pontasForjadas.forEach((metal, ferramentas) -> ferramentas.forEach(ferramenta -> {
-                    ItemStack peca = new ItemStack(TipoItem.pontaDe(ferramenta), 1);
+                    ItemStack peca = new ItemStack(ferramenta, 1);
                     peca.setNivelFerramenta(metal.nivelDeEquipamento());
                     soltarProduto(coletor, peca);
                 }));
@@ -520,6 +568,7 @@ public final class ForjaRustica extends PlataformaTiles {
         dados.inteiro(chave + ".carvoes", carvoes);
         dados.inteiro(chave + ".ferroAntigo", ferroAntigo);
         dados.texto(chave + ".etapaForja", etapa.name());
+        dados.inteiro(chave + ".loteForja", lote);
         if (base != null) dados.texto(chave + ".baseForja", base.name());
         if (liga != null) dados.texto(chave + ".ligaForja", liga.name());
         if (projetoPeca != null) dados.item(chave + ".projetoPeca", projetoPeca);
@@ -572,18 +621,30 @@ public final class ForjaRustica extends PlataformaTiles {
         if (dados.contem(chave + ".ligaForja")) liga = LigaForja.valueOf(dados.texto(chave + ".ligaForja"));
         if (dados.contem(chave + ".projetoPeca.tipo")) {
             projetoPeca = dados.item(chave + ".projetoPeca");
-            if (projetoPeca == null || !projetoPeca.getTipo().ehPecaForjada()
+            // Um cabo antigo em andamento devolve o metal na próxima atualização.
+            if (projetoPeca != null && projetoPeca.getTipo() == base
+                    && (dados.texto(chave + ".projetoPeca.tipo").equals(TipoItem.CABO_FORJADO.name())
+                        || etapa == Etapa.BRILHANDO && liga == null && projetoPeca.getQuantidade() <= 2)) {
+                etapa = Etapa.BRILHANDO;
+                tempoForja = 1;
+                return;
+            }
+            if (projetoPeca == null || !projetoPeca.getTipo().ehEquipamentoForjavel()
+                    || LigaForja.paraNivel(projetoPeca.getNivelFerramenta()) == null
                     || LigaForja.paraNivel(projetoPeca.getNivelFerramenta()).produto() != base)
                 throw new IllegalArgumentException("Projeto de forja inválido.");
         }
         if (etapa == Etapa.MOLDANDO_PECA && projetoPeca == null)
             throw new IllegalArgumentException("Projeto de forja ausente.");
+        int maximo = liga == null || projetoPeca != null ? 1 : liga.produto().getLimitePilha();
+        lote = dados.contem(chave + ".loteForja") ? dados.intervalo(chave + ".loteForja", 1, maximo) : 1;
         golpesNaBigorna = dados.intervalo(chave + ".golpesNaBigorna", 0,
-                (etapa == Etapa.MOLDANDO_PECA ? GOLPES_POR_PECA : GOLPES_POR_ETAPA) - 1);
+                (etapa == Etapa.MOLDANDO_PECA ? GOLPES_POR_PECA : GOLPES_POR_ETAPA * lote) - 1);
         aditivo = dados.intervalo(chave + ".aditivoForja", 0, liga == null ? 0 : liga.quantidadeDeAditivos());
-        recebido = dados.intervalo(chave + ".recebidoForja", 0, 2);
+        int limite = liga != null && aditivo < liga.quantidadeDeAditivos()
+                ? liga.aditivo(aditivo).getQuantidade() * lote - 1 : 0;
+        recebido = dados.intervalo(chave + ".recebidoForja", 0, limite);
         tempoForja = dados.intervalo(chave + ".tempoForja", etapa == Etapa.EM_ARCO ? 1 : 0,
-                etapa == Etapa.EM_ARCO ? TICKS_ARCO : 2 * GameLoop.FREQUENCIA);
-        if (etapa == Etapa.EM_ARCO) prepararArco();
+                etapa == Etapa.EM_ARCO ? duracaoArcos() : 2 * GameLoop.FREQUENCIA);
     }
 }

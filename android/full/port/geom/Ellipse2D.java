@@ -1,0 +1,2 @@
+package port.geom;
+public class Ellipse2D extends Area {public static class Double extends Ellipse2D {public Double(double x,double y,double w,double h){p.addOval((float)x,(float)y,(float)(x+w),(float)(y+h),android.graphics.Path.Direction.CW);}}}

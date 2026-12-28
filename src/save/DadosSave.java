@@ -75,9 +75,9 @@ public final class DadosSave {
         texto(chave + ".tipo", item.getTipo().name());
         inteiro(chave + ".quantidade", item.getQuantidade());
         inteiro(chave + ".nivel", item.getNivelFerramenta());
-        if (item.getTipo().temDurabilidade()) {
-            inteiro(chave + ".durabilidade", item.getDurabilidade());
-            inteiro(chave + ".durabilidadeMaxima", item.getDurabilidadeMaxima());
+        logico(chave + ".nova", item.ferramentaNova());
+        if (!item.idProjeto().isEmpty()) texto(chave + ".projeto", item.idProjeto());
+        if (item.getTipo().ehEquipamentoForjavel()) {
             inteiro(chave + ".impactosNaPedra", item.getImpactosNaPedra());
             logico(chave + ".afiado", item.estaAfiado());
         }
@@ -125,20 +125,23 @@ public final class DadosSave {
                     "Nível inválido para material: " + chave);
         }
 
-        if (tipo.temDurabilidade() && contem(chave + ".durabilidade")) {
-            int maximoSalvo = contem(chave + ".durabilidadeMaxima")
-                    ? intervalo(chave + ".durabilidadeMaxima", 1, ItemStack.durabilidadePorNivel(6))
-                    : ItemStack.DURABILIDADE_MAXIMA;
-            int valor = intervalo(chave + ".durabilidade", 0, maximoSalvo);
-            item.restaurarDurabilidade(Math.round((float) valor * item.getDurabilidadeMaxima() / maximoSalvo));
-        }
-        if (tipo.temDurabilidade() && contem(chave + ".impactosNaPedra"))
+        if (tipo == TipoItem.PROJETO_LENHADOR && contem(chave + ".projeto")) item.definirProjeto(texto(chave + ".projeto"));
+        if (contem(chave + ".nova")) item.definirFerramentaNova(logico(chave + ".nova"));
+        if (tipo.ehEquipamentoForjavel() && contem(chave + ".impactosNaPedra"))
             item.restaurarGume(inteiro(chave + ".impactosNaPedra"), logico(chave + ".afiado"));
 
         if (item.getMetaEstudo() > 0 && contem(chave + ".xpEstudo"))
             item.restaurarEstudo(inteiro(chave + ".xpEstudo"), logico(chave + ".estudoConcluido"));
         if (tipo == TipoItem.TOCHA && contem(chave + ".tochaApagada"))
             item.definirTochaApagada(logico(chave + ".tochaApagada"));
+        // Nas partidas antigas, a ponta já custava o valor do equipamento atual.
+        if (tipo.ehPecaForjada()) {
+            if (tipo == TipoItem.CABO_FORJADO)
+                return new ItemStack(inventario.LigaForja.paraNivel(nivel).produto(), nivel >= 3 ? 2 : 1);
+            ItemStack equipamento = new ItemStack(tipo.ferramentaDaPonta(), 1);
+            equipamento.setNivelFerramenta(nivel);
+            return equipamento;
+        }
         return item;
     }
 

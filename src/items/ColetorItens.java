@@ -124,6 +124,7 @@ public class ColetorItens {
 		atualizarItens(player, hotbar, cena);
         for (ItemColetavel item : itens) {
             if (item == itemEmColeta || coletasRapidas.contains(item)) continue;
+            if(item.atualizarCosta())continue;
             Rectangle antes = anteriores.get(item);
             if (!item.estaEmLancamento()) {
                 if (cena != null && cena.objetoNaAgua(item.getHitbox())) world.Gravity.aplicarNaAgua(item);
@@ -137,7 +138,34 @@ public class ColetorItens {
         }
 	}
 
-	public boolean temItensSoltos() {
+	public void recolherFlutuante(ItemColetavel item,Hotbar barra){
+        if(!itens.contains(item) || !item.flutuando())return;
+        if(!barra.podeReceberColeta(item.getPilha())){avisarInventarioCheio(item);return;}
+        concluirColeta(item,barra);
+    }
+
+    public int lixoRestante(){
+        int n=0;
+        for(var item:itens)if(inventario.JornadaLenhador.LIXO.contains(item.getTipo()))n+=item.getQuantidade();
+        return n;
+    }
+
+    public java.util.List<ItemColetavel> lixoCosteiro(){
+        return itens.stream().filter(i->!i.foiDescartadoPeloJogador() && inventario.JornadaLenhador.LIXO.contains(i.getTipo())).toList();
+    }
+
+    public boolean temPremio(){
+        for(var i:itens)if(i.premio())return true;
+        return false;
+    }
+    private boolean ferramentaNova(ItemColetavel item) {
+        return !item.foiDescartadoPeloJogador() && item.getQuantidade()==1 && item.getTipo().podeEquiparNaLateral();
+    }
+    private boolean cabeNaColeta(Hotbar barra,ItemColetavel item){
+        return (item.premio() || ferramentaNova(item))?barra.cabePremio(item.getPilha()):barra.podeReceberColeta(item.getPilha());
+    }
+
+    public boolean temItensSoltos() {
 		return !itens.isEmpty();
 	}
 
@@ -204,13 +232,11 @@ public class ColetorItens {
 			if (!cenaAtual.colocarTocha(player)) return false;
 			hotbar.removerUmaUnidade(slot);
 			if (hotbar.getItem(slot) != null) hotbar.getItem(slot).definirTochaApagada(false);
-			inventario.Experiencia.conceder(1);
 			return true;
 		}
 		if (funil == null && pilha.getTipo() == TipoItem.ESCADA) {
 			if (!cenaAtual.colocarEscadaDaHotbar(player)) return false;
 			hotbar.removerUmaUnidade(slot);
-			inventario.Experiencia.conceder(1);
 			return true;
 		}
 
@@ -223,9 +249,9 @@ public class ColetorItens {
 		for (Plataforma plataforma : plataformas) {
 			limiteDireito = Math.max(limiteDireito, plataforma.getX() + plataforma.getWidth());
 		}
-		int distanciaExtra = 8;
+		int distanciaExtra = (int) (8 * Game.WORLD_SCALE);
 		int x = paraDireita ? player.getX() + larguraVisualPlayer + distanciaExtra
-				: player.getX() - item.getWidth() + distanciaExtra;
+				: player.getX() - item.getWidth() - distanciaExtra;
 		x = Math.max(0, Math.min(x, limiteDireito - item.getWidth()));
 		int pes = player.getHitbox().y + player.getHitbox().height;
 
@@ -475,20 +501,25 @@ public class ColetorItens {
 			}
 		}
 
-		inventario.Experiencia.conceder(entregues);
 		return entregues;
 	}
 
 	public boolean receberNaForja(Rectangle area, TipoItem tipo) {
+		return receberNaForja(area, tipo, 1) > 0;
+	}
+
+	public int receberNaForja(Rectangle area, TipoItem tipo, int limite) {
+		int total = 0;
 		var iterator = itens.iterator();
-		while (iterator.hasNext()) {
+		while (iterator.hasNext() && total < limite) {
 			ItemColetavel item = iterator.next();
 			if (item == itemEmColeta || !item.foiDescartadoPeloJogador() || !item.permiteEntregaAutomatica()
 					|| item.getTipo() != tipo || item.getVy() < 0 || !area.intersects(item.getHitbox())) continue;
-			if (item.retirarQuantidade(1)) iterator.remove();
-			return true;
+			int retirar = Math.min(limite - total, item.getQuantidade());
+			if (item.retirarQuantidade(retirar)) iterator.remove();
+			total += retirar;
 		}
-		return false;
+		return total;
 	}
 
 	public void adicionar(ItemColetavel item) {
@@ -539,7 +570,9 @@ public class ColetorItens {
 		atualizarItens(player, hotbar, null);
 	}
 
-	private void atualizarItens(Player player, Hotbar hotbar, world.Scene cena) {
+	private int esperaGraveto;
+
+    private void atualizarItens(Player player, Hotbar hotbar, world.Scene cena) {
 		avancarLancamentosNaAgua = !avancarLancamentosNaAgua;
 		if (itemEmColeta != null) {
 			itemEmColeta.atualizarDestinoColeta(maoX(player, itemEmColeta), maoY(player, itemEmColeta));
@@ -575,7 +608,23 @@ public class ColetorItens {
 			return true;
 		});
 
-		// CONSOME O PEDIDO UMA ÚNICA VEZ.
+		// Escalone as chegadas para cada graveto ter seu próprio som.
+        if (esperaGraveto > 0) esperaGraveto--;
+        else {
+            Rectangle alcance = new Rectangle(player.getHitbox());
+            alcance.grow((int)(80*Game.WORLD_SCALE), (int)(40*Game.WORLD_SCALE));
+            for (var graveto : itens) {
+                if (graveto.getTipo()!=TipoItem.MADEIRA_FINA || graveto==itemEmColeta
+                        || graveto.estaEmLancamento() || coletasRapidas.contains(graveto)
+                        || !alcance.intersects(graveto.getHitbox()) || !cabeNaColeta(hotbar,graveto)) continue;
+                graveto.iniciarColeta(maoX(player,graveto),maoY(player,graveto),16);
+                coletasRapidas.add(graveto);
+                esperaGraveto=6;
+                break;
+            }
+        }
+
+        // CONSOME O PEDIDO UMA ÚNICA VEZ.
 		boolean solicitou = coletaSolicitada.getAndSet(false);
 
 		if (itemEmColeta != null) {
@@ -604,13 +653,22 @@ public class ColetorItens {
 			return;
 		}
 
-		if (coletaContinua.get() && itensColetadosContinuamente.get() >= 15) {
+		if(cena!=null && cena.jogadorEstaNaAgua()){
+            var alvo=encontrarMaisProximo(player);
+            if(alvo!=null && alvo.naCosta()){
+                if(!hotbar.podeReceberColeta(alvo.getPilha())){avisarInventarioCheio(alvo);return;}
+                alvo.iniciarColeta(maoX(player,alvo),maoY(player,alvo),6);
+                coletasRapidas.add(alvo);
+                return;
+            }
+        }
+        if (coletaContinua.get() && itensColetadosContinuamente.get() >= 15) {
 			int quantidade = unidadesPorAtualizacao(itensColetadosContinuamente.get());
 			boolean iniciou = false;
 			for (int i = 0; i < quantidade && coletaContinua.get(); i++) {
 				ItemColetavel item = encontrarMaisProximo(player);
 				if (item == null) break;
-				if (!hotbar.podeReceberColeta(item.getPilha())) {
+				if (!cabeNaColeta(hotbar,item)) {
 					avisarInventarioCheio(item);
 					break;
 				}
@@ -619,8 +677,7 @@ public class ColetorItens {
 				iniciou = true;
 			}
 			if (iniciou) {
-				player.iniciarAnimacaoPegarItem(1);
-				Audio.tocarColeta();
+				player.iniciarAnimacaoPegarItem(1);
 			}
 			return;
 		}
@@ -633,7 +690,7 @@ public class ColetorItens {
 		}
 
 		// INICIA A COLETA SE HOUVER ESPAÇO NA HOTBAR OU NA MOCHILA.
-		if (!hotbar.podeReceberColeta(candidato.getPilha())) {
+		if (!cabeNaColeta(hotbar,candidato)) {
 			avisarInventarioCheio(candidato);
 			return;
 		}
@@ -647,8 +704,7 @@ public class ColetorItens {
 		if (player.pegandoItem) {
 			itemEmColeta = candidato;
 			int duracao = framesPorSprite * player.pegarItemRight.length;
-			candidato.iniciarColeta(maoX(player, candidato), maoY(player, candidato), duracao);
-			Audio.tocarColeta(); // TOCA NO INÍCIO DA AÇÃO, SEM ESPERAR A ANIMAÇÃO.
+			candidato.iniciarColeta(maoX(player, candidato), maoY(player, candidato), duracao);
 		}
 	}
 
@@ -659,9 +715,24 @@ public class ColetorItens {
 	}
 
 	private void concluirColeta(ItemColetavel item, Hotbar hotbar) {
-		int recebidos = hotbar.receberPilhaColetada(item.getPilha());
+		if(item.premio()){
+            var jornada=Game.inventoryMenuAtivo.getInventory().jornada();
+            if(!jornada.premioPendente() || !hotbar.receberPremio(jornada.premio())){
+                item.devolverAoChao();
+                return;
+            }
+            itens.remove(item);
+            setColetaContinua(false);
+            Audio.tocarColeta();
+            Game.player.celebrarPremio(item.getPilha().getIcone(),jornada.nomePremio());
+            jornada.recolherPremio();
+            Game.inventoryMenuAtivo.avisarPresente();
+            return;
+        }
+        int recebidos = ferramentaNova(item) ? (hotbar.receberPremio(item.getPilha()) ? 1 : 0)
+                : hotbar.receberPilhaColetada(item.getPilha());
 		if (recebidos > 0) {
-			if (item.concedeXpNaColeta()) inventario.Experiencia.conceder(recebidos);
+            Audio.tocarColeta();
 			Game.avisoColeta.mostrar(item.getTipo(), recebidos);
 			if (coletaContinua.get()) itensColetadosContinuamente.addAndGet(recebidos);
 			if (item.retirarQuantidade(recebidos)) {
@@ -703,7 +774,9 @@ public class ColetorItens {
 	private ItemColetavel encontrarMaisProximo(Player player) {
 		if (player.estaEmPosturaBaixa()) return null;
 		Rectangle corpo = player.getHitbox();
-		int pes = corpo.y + corpo.height;
+		var alcanceCosta=new Rectangle(corpo);
+        alcanceCosta.grow(16,18);
+        int pes = corpo.y + corpo.height;
 		int alcance = (int) Math.ceil(8 * Game.WORLD_SCALE);
 		Rectangle alcanceColeta = new Rectangle(corpo.x - alcance, pes - 2 * alcance,
 				corpo.width + 2 * alcance, 2 * alcance + 4);
@@ -713,7 +786,8 @@ public class ColetorItens {
 
 		for (ItemColetavel item : itens) {
 
-			if (item.estaEmLancamento() || !alcanceColeta.intersects(item.getHitbox())) {
+			if (item.estaEmLancamento() || (!alcanceColeta.intersects(item.getHitbox())
+                    && !(item.naCosta() && alcanceCosta.intersects(item.getHitbox())))) {
 				continue;
 			}
 
@@ -730,11 +804,31 @@ public class ColetorItens {
 
 	}
 
+	public void renderCamada(Graphics g, boolean atrasDoJogador) {
+		for (ItemColetavel item : itens) {
+			boolean madeiraNoChao = item instanceof LenhaAnimada || !item.estaEmLancamento() && switch (item.getTipo()) {
+				case MADEIRA, MADEIRA_FINA, LENHA, BAMBU, BARROTE_PEQUENO, BARROTE, BARROTE_GRANDE,
+						TABUA, LINHA, COLUNA -> true;
+				default -> false;
+			};
+			if (madeiraNoChao == atrasDoJogador) item.render(g);
+		}
+	}
+
 	public void render(Graphics g) {
 
 		// O ITEM CONTINUA VISíVEL DURANTE A ANIMAÇÃO.
 		for (ItemColetavel item : itens) {
 			item.render(g);
+		}
+	}
+
+	public void apoiarNoPisoDaMina(int piso) {
+		for (var item : itens) {
+			int x = item.getX();
+			item.devolverAoChao();
+			item.setX(x);
+			item.setY(item.getY() + piso - (int) item.getCorpoParaApoio().getMaxY());
 		}
 	}
 

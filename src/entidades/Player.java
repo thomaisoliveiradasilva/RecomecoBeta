@@ -44,7 +44,9 @@ public class Player extends Entity {
 		setUsoFerramentaContinuo(false);
 		bombaEmUso = bomba;
 	}
-	public static final int VIDA_MAXIMA = 100;
+	public static final int CORACOES = 5;
+	public static final int VIDA_POR_CORACAO = 4;
+	public static final int VIDA_MAXIMA = CORACOES * VIDA_POR_CORACAO;
 	private static final int TEMPO_PINGANDO = 3 * engine.GameLoop.FREQUENCIA;
 	private int umidadeDaChuva;
 	private int vida = VIDA_MAXIMA;
@@ -340,55 +342,23 @@ public class Player extends Entity {
 
 	// ANIMAÇÃO DO CORPO USANDO FERRAMENTAS OU ARMAS
 	private final BufferedImage[] ataqueCorpo = new BufferedImage[4];
-	private final BufferedImage[][] ataqueHorizontalSprites = new BufferedImage[3][6];
-	private boolean ataqueDirecional;
-	private boolean ataqueHorizontal;
 	private static final int INTERVALO_VERTICAL_TICKS = 3;
-	private static final int JANELA_COMBO_TICKS = 45;
 	private int intervaloVertical;
-	private int tempoCombo;
-	private TipoItem ferramentaCombo;
-	private boolean ultimoGolpeHorizontal;
-	private boolean ultimoGolpeFechouPar;
-	private boolean golpeFechaPar;
-	private int multiplicadorGolpe = 1;
-	private static final int FRAME_IMPACTO_HORIZONTAL = 3;
-	private static final int LARGURA_ATAQUE_HORIZONTAL = 48;
-	private static final int MARGEM_CORPO_ATAQUE_HORIZONTAL = 16;
-	private static final int[] LINHAS_ATAQUE_HORIZONTAL = { 64, 160, 112 }; // Machado, picareta e marreta.
-	private static final Rectangle AREA_IMPACTO_HORIZONTAL = new Rectangle(24, 15, 8, 12);
-
 	// LINHAS: MACHADO, PICARETA, MARETA E ENXADA
 	private final BufferedImage[][] ataqueFerramentas = new BufferedImage[4][4];
 	private final java.awt.geom.Area[] cabecasFerramentas = new java.awt.geom.Area[4];
 	private final java.awt.geom.Area[][] cabecasArco = new java.awt.geom.Area[3][4];
 	private boolean golpeAcertou;
 	public void confirmarImpactoFerramenta() {
-		if (!golpeAcertou && ferramentaDoGolpe != null) ferramentaDoGolpe.desgastar();
 		golpeAcertou = true;
-		if (usandoFerramenta && ataqueDirecional && linhaFerramentas < 3
-				&& estaNoFrameImpacto()) {
-			ferramentaCombo = ferramentaDoGolpe.getTipo();
-			ultimoGolpeHorizontal = ataqueHorizontal;
-			ultimoGolpeFechouPar = golpeFechaPar;
-			tempoCombo = JANELA_COMBO_TICKS;
-		}
-	}
-
-	public int getMultiplicadorGolpe() {
-		return multiplicadorGolpe;
-	}
-
-	public int getDanoParaDerrubarArvore() {
-		return golpeFechaPar ? 3 : 1;
 	}
 
 	public boolean estaNoImpactoVertical() {
 		return usandoFerramenta && linhaFerramentas < ataqueFerramentas.length
-				&& !ataqueHorizontal && estaNoFrameImpacto();
+				&& estaNoFrameImpacto();
 	}
 	public boolean estaNoFrameImpacto() {
-		return ataqueIndex == (ataqueHorizontal ? FRAME_IMPACTO_HORIZONTAL : FRAME_IMPACTO);
+		return ataqueIndex == FRAME_IMPACTO;
 	}
 	public boolean deveTocarImpactoNoChao() {
 		return linhaFerramentas >= 3 || (estaNoFrameImpacto() && ataqueFrames == 0 && !golpeAcertou);
@@ -483,10 +453,6 @@ public class Player extends Entity {
 			transformacao.translate(16, 0);
 			transformacao.scale(-1, 1);
 		}
-		if (ataqueHorizontal) {
-			return usandoFerramenta && estaNoFrameImpacto()
-					? transformacao.createTransformedShape(AREA_IMPACTO_HORIZONTAL) : new java.awt.geom.Area();
-		}
 		int frame = linhaFerramentas < 3 ? Math.min(ataqueIndex, 3) : FRAME_IMPACTO;
 		transformacao.concatenate(transformacaoFerramentaVertical(frame));
 		return transformacao.createTransformedShape(linhaFerramentas < 3
@@ -511,7 +477,7 @@ public class Player extends Entity {
 	private int linhaFerramentas;
 	private int direcaoAtaque;
 
-	private static final int TICKS_POR_FRAME_ATAQUE = 3;
+	private static final int TICKS_POR_FRAME_ATAQUE = 5;
 
 	// CONTROLE DE ANIMAÇÃO IDLE TOPDOWN
 	public int idleMapaIndex = 0;
@@ -991,14 +957,6 @@ public class Player extends Entity {
 
 	// PULO VARIAVEL: VALORES EM PIXELS/TICK (60 TICKS POR SEGUNDO).
 	private final BufferedImage[] puloSprites = new BufferedImage[3];
-	private final BufferedImage[] deslizeParedeSprites = new BufferedImage[4];
-	private static final int TICKS_POR_QUADRO_DESLIZE_PAREDE = 4;
-	private static final int[] ANCORA_MAO_DESLIZE = {26, 25, 26, 25};
-	private static final int APROXIMACAO_VISUAL_DA_PAREDE = (int) (2 * Game.WORLD_SCALE);
-	private int ladoDeslizeParede;
-	private int faceDeslizeParede;
-	private int quadroDeslizeParede;
-	private int ticksDeslizeParede;
 	private final BufferedImage[] flutuacaoSprites = new BufferedImage[4];
 	private final BufferedImage[] flutuacaoSubmersaSprites = new BufferedImage[6];
 	private final BufferedImage[] nadoLateralSprites = new BufferedImage[4];
@@ -1389,9 +1347,6 @@ public class Player extends Entity {
 		for (int i = 0; i < flutuacaoSubmersaSprites.length; i++) {
 			flutuacaoSubmersaSprites[i] = Game.sprite.getSprite(640 + i * 32, 144, 32, 48);
 		}
-		for (int i = 0; i < deslizeParedeSprites.length; i++) {
-			deslizeParedeSprites[i] = Game.sprite.getSprite(1120 + i * 32, 0, 32, 32);
-		}
 		this.animationMap();
 		this.carregarAnimacoesFerramentas();
 		// NOVOS SPRITES: SETE FRAMES EM X=576..672 E DOIS PARA EMPILHAR EM X=688..704.
@@ -1419,6 +1374,7 @@ public class Player extends Entity {
 
 	// REINICIA A ANIMAÇÃO AO ENTRAR EM UM CENÁRIO.
 	public void iniciarIdleAoEntrar() {
+        tempoPremio=0;
 		ticksSaidaDaAgua = 0;
 		definirBombeamentoContinuo(false);
 		bombaEmUso = null;
@@ -1429,9 +1385,7 @@ public class Player extends Entity {
 		entradaAjoelhada = false;
 		toquesBaixo.set(0);
 		tempoSegundoToqueBaixo = 0;
-		intervaloVertical = tempoCombo = 0;
-		multiplicadorGolpe = 1;
-		golpeFechaPar = false;
+		intervaloVertical = 0;
 		naEscada = false;
 		frameEscada = tempoEscada = 0;
 
@@ -1474,7 +1428,6 @@ public class Player extends Entity {
 		pulando = false;
 		pedidoPulo = false;
 		tempoAterrissagem = 0;
-		atualizarDeslizeNaParede(0, 0);
 		vy = 0;
 		setPuloPressionado(false);
 		cancelarDescidaApoio();
@@ -1579,14 +1532,6 @@ public class Player extends Entity {
 	// ANIMAÇÕES DAS FERRAMENTAS
 	private void carregarAnimacoesFerramentas() {
 		Spritsheet folha = new Spritsheet("/res/animação das armas/aninFerramentas.png");
-
-		for (int linha = 0; linha < ataqueHorizontalSprites.length; linha++) {
-			for (int frame = 0; frame < ataqueHorizontalSprites[linha].length; frame++) {
-				ataqueHorizontalSprites[linha][frame] = Game.sprite.getSprite(
-						912 + frame * LARGURA_ATAQUE_HORIZONTAL, LINHAS_ATAQUE_HORIZONTAL[linha],
-						LARGURA_ATAQUE_HORIZONTAL, 32);
-			}
-		}
 
 		for (int frame = 0; frame < 5; frame++) {
 			corpoSerrote[frame] = Game.sprite.getSprite(480 + frame * 16, 64, 16, 32);
@@ -1754,6 +1699,7 @@ public class Player extends Entity {
 				case FERRO -> "PEDRA DE FERRO";
 				case COBRE -> "PEDRA DE COBRE";
 				case SAL_GEMA -> "PEDRA DE SAL-GEMA";
+				default -> "PEDRA COM " + pedra.getMinerio().getNome();
 			};
 			case objetos.Balde balde -> balde.getNome();
 			case objetos.Caixa caixa -> "CAIXA";
@@ -1795,34 +1741,21 @@ public class Player extends Entity {
 
 	// METODO QUE INICIA USO DAS FERRAMENTAS
 	public void iniciarUsoFerramenta() {
-		iniciarUsoFerramenta(false);
+		tentarUsarFerramenta();
 	}
 
 	public boolean iniciarGolpeParaBaixo() {
 		var ferramenta = hotbar == null ? null : hotbar.getItem(0);
 		if (ferramenta == null) return false;
 		return switch (ferramenta.getTipo()) {
-			case MACHADO, ESPADA, PICARRETA, MARRETA, MACA_DE_GUERRA -> iniciarUsoFerramenta(true);
+			case MACHADO, ESPADA, PICARRETA, MARRETA, MACA_DE_GUERRA -> tentarUsarFerramenta();
 			default -> false;
 		};
 	}
 
 	public boolean estaNoChao() { return noChao; }
 
-	public void atualizarDeslizeNaParede(int lado, int face) {
-		faceDeslizeParede = face;
-		if (lado != ladoDeslizeParede || lado == 0) {
-			ladoDeslizeParede = lado;
-			quadroDeslizeParede = ticksDeslizeParede = 0;
-		} else if (quadroDeslizeParede < deslizeParedeSprites.length - 1
-				&& ++ticksDeslizeParede >= TICKS_POR_QUADRO_DESLIZE_PAREDE) {
-			ticksDeslizeParede = 0;
-			quadroDeslizeParede++;
-		}
-	}
-
 	public void saltarDaParede(int direcao) {
-		atualizarDeslizeNaParede(0, 0);
 		noChao = apoioAtravessavel = descendoDoApoio = false;
 		pulando = true;
 		tempoPulo = tempoAterrissagem = 0;
@@ -1833,10 +1766,10 @@ public class Player extends Entity {
 	}
 
 	public boolean iniciarUsoFerramentaDirecional() {
-		return iniciarUsoFerramenta(true);
+		return tentarUsarFerramenta();
 	}
 
-	private boolean iniciarUsoFerramenta(boolean direcional) {
+	private boolean tentarUsarFerramenta() {
 		if (naEscada || estaEmPosturaBaixa())
 			return false;
 
@@ -1857,7 +1790,7 @@ public class Player extends Entity {
 
 		ItemStack equipamento = hotbar.getItem(0);
 
-		if (equipamento == null || equipamento.estaSemDurabilidade()) {
+		if (equipamento == null) {
 			return false;
 		}
 
@@ -1889,16 +1822,7 @@ public class Player extends Entity {
 		}
 
 		// GUARDA A DIREÇÃO E A FERRAMENTA ATÉ TERMINAR O GOLPE
-		boolean golpeDirecional = direcional && linhaFerramentas < 3;
-		boolean horizontal = golpeDirecional && !down;
-		if (golpeDirecional && !horizontal && intervaloVertical > 0) return true;
-		multiplicadorGolpe = golpeDirecional && tempoCombo > 0 && ferramentaCombo == equipamento.getTipo()
-				&& horizontal != ultimoGolpeHorizontal ? 3 : 1;
-		golpeFechaPar = multiplicadorGolpe == 3 && !ultimoGolpeFechouPar;
-		tempoCombo = 0;
-		intervaloVertical = 0;
-		ataqueDirecional = direcional;
-		ataqueHorizontal = horizontal;
+		if (linhaFerramentas < 3 && intervaloVertical > 0) return true;
 		direcaoAtaque = direcaoAtual;
 		ferramentaDoGolpe = equipamento;
 		golpeAcertou = false;
@@ -1989,7 +1913,7 @@ public class Player extends Entity {
 		int destinoX = getX() + offsetXObjetoNasMaos(objeto);
 		int movimentoY = idleCarregandoIndex == 2 ? 2
 				: (idleCarregandoIndex == 1 || idleCarregandoIndex == 3 ? 1 : (idleCarregandoIndex == 5 ? -1 : 0));
-		int destinoY = getY() + OFFSET_Y_OBJETO_NA_MAO + movimentoY;
+		int destinoY = getY() + offsetYObjetoNasMaos(objeto) + movimentoY;
 		double progresso = Math.min(1.0, (pegarIndex + pegarFrames / (double) pegarMaxFrames) / 4.0);
 		moverObjetoEmArco(objeto, objetoPegarX, objetoPegarY, destinoX, destinoY, progresso, 8.0);
 	}
@@ -2025,16 +1949,29 @@ public class Player extends Entity {
 			movimentoY = -1;
 		}
 
-		int offsetY = OFFSET_Y_OBJETO_NA_MAO + (objeto instanceof objetos.Pedra ? 0 : movimentoY);
+		int offsetY = offsetYObjetoNasMaos(objeto) + (objeto instanceof objetos.Pedra ? 0 : movimentoY);
 
 		objeto.setX(getX() + offsetX);
 		objeto.setY(getY() + offsetY);
 
 	}
 
+	private int offsetYObjetoNasMaos(Entity objeto) {
+		// Mantém a base do triturador acima dos pés, inclusive durante a caminhada.
+		if (objeto instanceof construcao.Triturador)
+			return hitboxOffsetY + hitboxHeight - objeto.getHeight() - (int) (4 * Game.WORLD_SCALE);
+		return OFFSET_Y_OBJETO_NA_MAO;
+	}
+
 	private int offsetXObjetoNasMaos(Entity objeto) {
-		if (direcaoAtual == direita) return 28;
-		return objeto instanceof construcao.Triturador ? 4 - objeto.getWidth() : -28;
+		int largura = objeto instanceof construcao.Triturador ? objeto.getWidth() : objeto.getLarguraVisual();
+		return offsetXNaMao(23, largura);
+	}
+
+	private int offsetXNaMao(int xDireita, int larguraObjeto) {
+		// Espelha o espaço ocupado pelo objeto em torno do centro do jogador.
+		int larguraJogador = (int) (16 * Game.WORLD_SCALE);
+		return direcaoAtual == direita ? xDireita : larguraJogador - xDireita - larguraObjeto;
 	}
 
 	// ATUALIZA A APOSIÇÃO DO OBJETO SENDO COLOCADO NO CHÃO
@@ -2276,7 +2213,7 @@ public class Player extends Entity {
 		if (linhaFerramentas == LINHA_PEDERNEIRA) {
 			tempoSerroteMs += 1000.0 / engine.GameLoop.FREQUENCIA;
 			while (tempoSerroteMs >= 80.0) {
-				tempoSerroteMs -= 80.0;
+                tempoSerroteMs -= 80.0;
 				ataqueIndex++;
 				if (ataqueIndex == FRAME_IMPACTO) {
 					if (++batidasPederneira == BATIDAS_POR_FAGULHA) {
@@ -2313,7 +2250,7 @@ public class Player extends Entity {
 					usandoFerramenta = false;
 
 					if (usoFerramentaContinuo) {
-						iniciarUsoFerramenta(ataqueDirecional);
+						tentarUsarFerramenta();
 					}
 
 					break;
@@ -2323,7 +2260,7 @@ public class Player extends Entity {
 			return;
 		}
 
-		int totalFrames = ataqueHorizontal ? ataqueHorizontalSprites[linhaFerramentas].length : ataqueCorpo.length;
+		int totalFrames = ataqueCorpo.length;
 		if (ataqueFrames >= TICKS_POR_FRAME_ATAQUE) {
 			ataqueFrames = 0;
 			ataqueIndex++;
@@ -2333,10 +2270,10 @@ public class Player extends Entity {
 			if (ataqueIndex >= totalFrames) {
 				ataqueIndex = 0;
 				usandoFerramenta = false;
-				if (ataqueDirecional && !ataqueHorizontal && linhaFerramentas < 3)
+				if (linhaFerramentas < 3)
 					intervaloVertical = INTERVALO_VERTICAL_TICKS;
 				if (usoFerramentaContinuo)
-					iniciarUsoFerramenta(ataqueDirecional);
+					tentarUsarFerramenta();
 			}
 		}
 	}
@@ -2444,7 +2381,6 @@ public class Player extends Entity {
 	}
 
 	private void atualizarIntervalosFerramenta() {
-		if (tempoCombo > 0) tempoCombo--;
 		if (intervaloVertical > 0) {
 			intervaloVertical--;
 			if (usoFerramentaContinuo && !usandoFerramenta) iniciarUsoFerramentaDirecional();
@@ -2671,13 +2607,14 @@ public class Player extends Entity {
 		java.awt.Graphics2D desenho = criarDesenhoPreciso(g);
 		try {
 			desenho.drawImage(imagemAtual, getX(), getY(), null);
-		} finally {
-			desenho.dispose();
-		}
+            for(int i=0;i<getQuantidadeTroncos();i++)
+                ArvoreQuadrada.desenharTroncoNoMapa(desenho,getX()-1,getY()-4-i*4);
+        } finally {
+            desenho.dispose();
+        }
+    }
 
-	}
-
-	private int limitarXObjeto(Entity objeto, int destinoX) {
+    private int limitarXObjeto(Entity objeto, int destinoX) {
 		Scene cena = Game.sceneManager.getCurrentScene();
 		if (objeto instanceof construcao.Triturador) return cena.limitarXConstrucao(destinoX, objeto.getWidth());
 		int larguraCenario = cena.getLarguraCenario();
@@ -2697,10 +2634,6 @@ public class Player extends Entity {
 		double visualX = Game.getJogadorVisualX(this), visualY = Game.getJogadorVisualY(this);
 		double ajusteX = visualX - getX();
 		double ajusteY = visualY - getY();
-		if (ladoDeslizeParede != 0) {
-			visualX = faceDeslizeParede;
-			ajusteX = 0;
-		}
 		java.awt.geom.AffineTransform transformacao = desenho.getTransform();
 		double escalaX = transformacao.getScaleX();
 		double escalaY = transformacao.getScaleY();
@@ -2716,13 +2649,51 @@ public class Player extends Entity {
 		return desenho;
 	}
 
-	@Override
-	public void render(Graphics g) {
-		var bomba = bombaEmUso;
+	private BufferedImage premioErguido;
+    private String nomePremio;
+    private volatile int tempoPremio;
+
+    public void celebrarPremio(BufferedImage icone,String nome){
+        iniciarIdleAoEntrar();
+        premioErguido=icone;
+        nomePremio=nome;
+        tempoPremio=96;
+    }
+    public boolean celebrandoPremio(){return tempoPremio>0;}
+    public void avancarPremio(){if(tempoPremio>84)tempoPremio--;}
+
+    private void renderPremio(Graphics2D g){
+        int x=getX(),y=getY();
+        int lado=(int)(16*Game.WORLD_SCALE);
+        boolean esq=direcaoAtual==esquerda;
+        g.drawImage(ataqueCorpo[0],esq?x+lado:x,y,esq?-lado:lado,lado*2,null);
+        int centro=x+lado/2;
+        int topo=y-34+Math.max(0,tempoPremio-84);
+        graficos.BrilhoPremio.desenhar(g,centro,topo+16,48);
+        g.drawImage(premioErguido,centro-16,topo,32,32,null);
+        g.setFont(new java.awt.Font("SansSerif",java.awt.Font.BOLD,16));
+        String titulo=input.Dicas.texto("Pressione BACKSPACE para ver no inventário");
+        String texto=nomePremio+switch(nomePremio){
+            case "Machado","Serrote" -> " adquirido!";
+            case "Marreta","Picareta","Fornalha" -> " adquirida!";
+            default -> "";
+        };
+        int largura=Math.max(352,g.getFontMetrics().stringWidth(texto)+40);
+        int alto=y-100;
+        Hotbar.desenharFundoPainel(g,centro-largura/2,alto,largura,54);
+        g.setColor(new java.awt.Color(60,40,25));
+        g.drawString(texto,centro-g.getFontMetrics().stringWidth(texto)/2,alto+22);
+        g.setFont(g.getFont().deriveFont(13f));
+        g.drawString(titulo,centro-g.getFontMetrics().stringWidth(titulo)/2,alto+39);
+    }
+
+    @Override public void render(Graphics g) {
+        var bomba = bombaEmUso;
 		if (bomba != null && bomba.desenharJogador(g)) return;
 		java.awt.Graphics2D desenho = criarDesenhoPreciso(g);
 		try {
-			renderCorpo(desenho);
+			if(celebrandoPremio()){renderPremio(desenho);return;}
+            renderCorpo(desenho);
 			renderPingosDoCorpo(desenho);
 		} finally {
 			desenho.dispose();
@@ -2784,13 +2755,13 @@ public class Player extends Entity {
 				|| !(objetoSegurando instanceof objetos.Objeto objeto))
 			return;
 
-		if (!segurando) {
-			objeto.render(g);
-			return;
-		}
 		// A mesma interpolação e o mesmo alinhamento em pixels usados pelo corpo.
-		Graphics desenho = criarDesenhoPreciso(g);
+		Graphics2D desenho = segurando ? criarDesenhoPreciso(g) : (Graphics2D) g.create();
 		try {
+			if (objeto instanceof construcao.Triturador && direcaoAtual == esquerda) {
+				desenho.translate(2 * objeto.getX() + objeto.getWidth(), 0);
+				desenho.scale(-1, 1);
+			}
 			objeto.render(desenho);
 		} finally {
 			desenho.dispose();
@@ -2825,24 +2796,6 @@ public class Player extends Entity {
 		boolean espelhar = direcaoAtual == esquerda;
 		g.drawImage(frame, espelhar ? x + largura : x, piso - altura,
 				espelhar ? -largura : largura, altura, null);
-	}
-
-	private void renderDeslizeNaParede(Graphics g) {
-		BufferedImage quadro = deslizeParedeSprites[quadroDeslizeParede];
-		Rectangle corpo = getCorpoParaParede();
-		int largura = (int) (quadro.getWidth() * Game.WORLD_SCALE);
-		int altura = (int) (quadro.getHeight() * Game.WORLD_SCALE);
-		int ancoraMao = (int) (ANCORA_MAO_DESLIZE[quadroDeslizeParede] * Game.WORLD_SCALE);
-		boolean paredeADireita = ladoDeslizeParede > 0;
-		int x = faceDeslizeParede - ladoDeslizeParede * (ancoraMao - APROXIMACAO_VISUAL_DA_PAREDE);
-		int y = corpo.y + corpo.height - altura;
-		Graphics desenho = g.create();
-		try {
-			desenho.clipRect(paredeADireita ? faceDeslizeParede - largura : faceDeslizeParede, y, largura, altura);
-			desenho.drawImage(quadro, x, y, paredeADireita ? largura : -largura, altura, null);
-		} finally {
-			desenho.dispose();
-		}
 	}
 
 	private void renderCorpo(Graphics g, boolean somenteCorpo) {
@@ -2895,11 +2848,6 @@ public class Player extends Entity {
 		if (estaCarregandoEscada()
 				|| (estaComEscadaSelecionada() && !usandoFerramenta && !pegandoItem && !pegando && !colocando)) {
 			renderEscadaNoOmbro(g, somenteCorpo);
-			return;
-		}
-
-		if (ladoDeslizeParede != 0) {
-			renderDeslizeNaParede(g);
 			return;
 		}
 
@@ -3075,11 +3023,6 @@ public class Player extends Entity {
 				return;
 			}
 
-			if (ataqueHorizontal) {
-				desenho.drawImage(ataqueHorizontalSprites[linhaFerramentas][ataqueIndex],
-						-MARGEM_CORPO_ATAQUE_HORIZONTAL, 0, null);
-				return;
-			}
 			desenho.drawImage(ataqueCorpo[ataqueIndex], 0, 0, null);
 
 			desenho.drawImage(ataqueFerramentas[linhaFerramentas][ataqueIndex],
@@ -3113,7 +3056,7 @@ public class Player extends Entity {
 
 		// MESMA BASE USADA NO INÍCIO DO ARCO DE DESCARTE.
 		int larguraVisualPlayer = (int) (16 * Game.WORLD_SCALE);
-		int itemX = getX() + larguraVisualPlayer / 2 - largura / 2 + (direcaoAtual == direita ? 22 : -18);
+		int itemX = getX() + offsetXNaMao(larguraVisualPlayer / 2 - largura / 2 + 22, largura);
 		int itemY = getHitbox().y + getHitbox().height - altura - 24 + movimentoY;
 		g.drawImage(imagem, itemX, itemY, largura, altura, null);
 	}
@@ -3125,7 +3068,7 @@ public class Player extends Entity {
 	}
 
 	public Rectangle getAreaChamaNaMao() {
-		int x = getX() + (int) (8 * Game.WORLD_SCALE) + (direcaoAtual == direita ? 22 : -18);
+		int x = getX() + offsetXNaMao((int) (8 * Game.WORLD_SCALE) + 22, 0);
 		int y = (int) getHitbox().getMaxY() - (int) (12 * Game.WORLD_SCALE) - 24;
 		return new Rectangle(x - 4, y - 4, 8, 8);
 	}

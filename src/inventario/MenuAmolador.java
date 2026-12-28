@@ -218,8 +218,8 @@ final class MenuAmolador {
             desenharFerramenta(p);
             p.setColor(TINTA);
             p.setFont(TEXTO);
-            p.drawString(aviso.isEmpty() ? "J move  ·  I divide  ·  Tab troca de lado  ·  K volta" : aviso, 12, 302);
-            p.drawString("Segure U / Y e acerte a direção quando a seta chegar à faixa.", 12, 322);
+            TeclasMenu.linha(p,aviso.isEmpty() ? input.Dicas.texto("J move  ·  I divide  ·  Tab troca de lado  ·  K volta") : aviso, 12, 302);
+            TeclasMenu.linha(p,input.Dicas.texto("Segure U / Y e acerte a direção quando a seta chegar à faixa."), 12, 322);
             if (!girando()) {
                 Rectangle selecao = foco == InventoryArea.AMOLADOR ? ENCAIXE
                         : foco == InventoryArea.MOCHILA ? MenuLojaVovo.slotMochila(indice) : MenuLojaVovo.slotHotbar(indice);
@@ -296,8 +296,8 @@ final class MenuAmolador {
         if (item == null) centralizar(g, "Encaixe uma ferramenta", 462, 225);
         else if (acertos == Amolador.META) {
             centralizar(g, "Ferramenta afiada", 462, 225);
-            centralizar(g, "Retire com J ou clique", 462, 243);
-        } else centralizar(g, girando() ? "Acerte as setas na faixa" : "Segure U / Y para girar", 462, 225);
+            centralizar(g, input.Dicas.texto("Retire com J ou clique"), 462, 243);
+        } else centralizar(g, girando() ? "Acerte as setas na faixa" : input.Dicas.texto("Segure U / Y para girar"), 462, 225);
     }
 
     private static void centralizar(Graphics g, String texto, int x, int y) {

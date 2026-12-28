@@ -15,6 +15,10 @@ import plataformas.PlataformaAtravessavel;
 import plataformas.PlataformaInclinada;
 
 public class SobAPonte extends CenarioDoAbrigo {
+    @Override public boolean usaSomDePassoNaMadeira(){
+        var pes=player.getHitbox();
+        return Math.abs(pes.getMaxY()-PISO)<=3 && pes.getCenterX()>=INICIO_LADEIRA && pes.getCenterX()<=FIM_LADEIRA;
+    }
     private static final BufferedImage ARTE = new Spritsheet("/res/cenarios para o jogo/adebaixo da ponte.png").spritsheet;
     private static final int ESCALA = 2;
     private static final int LARGURA_ARTE = ARTE.getWidth() * ESCALA;

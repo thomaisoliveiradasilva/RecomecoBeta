@@ -4,7 +4,7 @@ public class Marreta extends Ferramenta{
 
 	public Marreta() {
 		
-		super("Marreta", 3 , 150);
+		super("Marreta", 3);
 
 	}
 
