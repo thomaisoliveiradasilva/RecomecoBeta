@@ -459,7 +459,15 @@ public class Player extends Entity {
 				? cabecasArco[linhaFerramentas][frame] : cabecasFerramentas[linhaFerramentas]);
 	}
 
-	private java.awt.geom.AffineTransform transformacaoFerramentaVertical(int frame) {
+	public void desenharMarretaFerreiro(java.awt.Graphics2D g,int frame) {
+        g.drawImage(ataqueFerramentas[2][frame],transformacaoFerramentaVertical(frame,2),null);
+    }
+
+    private java.awt.geom.AffineTransform transformacaoFerramentaVertical(int frame) {
+        return transformacaoFerramentaVertical(frame,linhaFerramentas);
+    }
+
+    private java.awt.geom.AffineTransform transformacaoFerramentaVertical(int frame, int linhaFerramentas) {
 		if (linhaFerramentas >= EMPUNHADURAS_VERTICAIS.length) {
 			return java.awt.geom.AffineTransform.getTranslateInstance(
 					-16 + AJUSTES_X_ENXADA[frame], -16 + AJUSTES_Y_ENXADA[frame]);

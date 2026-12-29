@@ -42,7 +42,7 @@ public enum TipoItem {
 
 	// FERRAMENTAS
 	PICARRETA("PICARETA", "Recompensa do lenhador. Quebre rochas na mina para extrair minérios.", 999, 496, 0),
-	MACHADO("MACHADO", "Recompensa do lenhador. Use o machado para derrubar árvores e cortar lenha.", 999, 528, 0),
+	MACHADO("MACHADO", "Compre no lenhador após a limpeza de Nico. Use o machado para derrubar árvores e cortar lenha.", 999, 528, 0),
 	MARRETA("MARRETA", "Recompensa do lenhador. Finalize construções ou quebre pedras com cinco golpes.", 999, 512, 0),
 	ENXADA("ENXADA", "Recompensa do lenhador. Prepare a terra dos canteiros para plantar.", 999, 544, 0),
 	SERROTE("SERROTE", "Recompensa do lenhador. Serre o toco ou o tronco caído para obter troncos cortados.", 999, 560, 0),
@@ -129,11 +129,62 @@ public enum TipoItem {
 	PONTA_ESPADA("LÂMINA DE ESPADA"),
 	PONTA_MACA_DE_GUERRA("CABEÇA DE MAÇA"),
 	CABO_FORJADO("CABO FORJADO"),
-	GARRAFA_VIDRO("GARRAFA DE VIDRO", "Recolha na areia ou no mar. Entregue ao lenhador na missão Maré limpa.", 999, 128, 168, 16, 24),
-	LATINHA("LATINHA", "Recolha na areia ou no mar. Entregue ao lenhador na missão Maré limpa.", 999, 80, 160),
-	GARRAFA_PLASTICA("GARRAFA DE PLÁSTICO", "Recolha na areia ou no mar. Entregue ao lenhador na missão Maré limpa.", 999, 144, 176),
-	CAIXA_PAPELAO("CAIXA DE PAPELÃO", "Recolha na areia ou no mar. Entregue ao lenhador na missão Maré limpa.", 999, 96, 144, 32, 16),
-    PROJETO_LENHADOR("PROJETO DO LENHADOR", "Recompensa dos pedidos do lenhador. Leia na aba Ler para desbloquear receitas de construção.", 1, Imagens.ICONE_LIVRO, 0);
+	GARRAFA_VIDRO("GARRAFA DE VIDRO", "Recolha na areia ou no mar. Venda ao Nico no ferro-velho para a missão Maré limpa.", 999, 128, 168, 16, 24),
+	LATINHA("LATINHA", "Recolha na areia ou no mar. Venda ao Nico no ferro-velho para a missão Maré limpa.", 999, 80, 160),
+	GARRAFA_PLASTICA("GARRAFA DE PLÁSTICO", "Recolha na areia ou no mar. Venda ao Nico no ferro-velho para a missão Maré limpa.", 999, 144, 176),
+	CAIXA_PAPELAO("CAIXA DE PAPELÃO", "Recolha na areia ou no mar. Venda ao Nico no ferro-velho para a missão Maré limpa.", 999, 96, 144, 32, 16),
+    PROJETO_LENHADOR("PROJETO DO LENHADOR", "Recompensa dos pedidos do lenhador. Leia na aba Ler para desbloquear receitas de construção.", 1, Imagens.ICONE_LIVRO, 0),
+    BANANA("BANANA",2,new java.awt.Color(0xffd333)),
+    LARANJA("LARANJA",4,new java.awt.Color(0xff8626)),
+    MACA("MAÇÃ",6,new java.awt.Color(0xea3142)),
+    UVA("UVA",8,new java.awt.Color(0xb34fd2));
+
+    public static final java.util.List<TipoItem> FRUTAS=java.util.List.of(BANANA,LARANJA,MACA,UVA);
+    private int cura;
+    public int cura(){return cura;}
+
+    TipoItem(String nome,int vida,java.awt.Color cor){
+        this(nome,"Use U na hotbar para recuperar "+vida+" de vida.",99,iconeFruta(vida,cor.getRGB()));
+        cura=vida;
+    }
+
+    private static BufferedImage iconeFruta(int vida,int cor){
+        var img=new BufferedImage(16,16,BufferedImage.TYPE_INT_ARGB);
+        var g=img.createGraphics();
+        try{
+            var borda=new java.awt.Color(0x341828);
+            g.setColor(borda);
+            g.fillRect(7,1,2,5);
+            g.fillRect(9,0,5,4);
+            g.setColor(new java.awt.Color(0x76b727));
+            g.fillRect(9,1,4,2);
+            if(vida==2){
+                g.setComposite(java.awt.AlphaComposite.Clear);
+                g.fillRect(0,0,16,16);
+                g.setComposite(java.awt.AlphaComposite.SrcOver);
+                g.setColor(borda);
+                g.fillRect(12,3,3,6);
+                g.fillArc(0,0,16,15,172,184);
+                g.setColor(new java.awt.Color(cor));
+                g.fillArc(1,0,14,13,175,180);
+                g.fillRect(12,6,2,4);
+                g.setComposite(java.awt.AlphaComposite.Clear);
+                g.fillOval(0,-2,12,12);
+            }else if(vida==8){
+                for(int i=0;i<3;i++)for(int j=0;j<3-i;j++){
+                    int x=2*i+4*j+1,y=4+3*i;
+                    g.setColor(borda);g.fillOval(x,y,6,6);
+                    g.setColor(new java.awt.Color(cor));g.fillOval(x+1,y+1,4,4);
+                    g.setColor(java.awt.Color.PINK);g.fillRect(x+2,y+2,1,1);
+                }
+            }else{
+                g.setColor(borda);g.fillRoundRect(1,4,14,12,9,9);
+                g.setColor(new java.awt.Color(cor));g.fillRoundRect(2,5,12,10,8,8);
+                g.setColor(new java.awt.Color(0xffdf98));g.fillRect(4,7,2,3);
+            }
+        }finally{g.dispose();}
+        return img;
+    }
 
 	TipoItem(String nomePeca) {
 		this(nomePeca, "Peça de uma versão anterior da forja.", 1, Lingote.FERRO.sprite());
@@ -171,7 +222,7 @@ public enum TipoItem {
 			case SUPREMO -> 180;
 			case LENDARIO_DOS_DEUSES -> 320;
 			case ESPADA, MACA_DE_GUERRA -> 22;
-			case BALDE_DAGUA, GARRAFA_VIDRO, LATINHA, GARRAFA_PLASTICA, CAIXA_PAPELAO, PROJETO_LENHADOR -> 0;
+			case BALDE_DAGUA, GARRAFA_VIDRO, LATINHA, GARRAFA_PLASTICA, CAIXA_PAPELAO, PROJETO_LENHADOR, BANANA, LARANJA, MACA, UVA -> 0;
 			case BALDE_MADEIRA -> 6;
 			case BALDE_METAL -> 20;
 			case PEDRA, TERRA, MADEIRA_FINA, BAMBU, LENHA, PO_DE_PEDRA, PO_DE_CARVAO, SERRAGEM -> 1;

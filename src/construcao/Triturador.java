@@ -192,7 +192,7 @@ public final class Triturador extends MoverConstrucao {
 
     private static TipoItem produtoDe(TipoItem tipo) {
         return switch (tipo) {
-            case GARRAFA_VIDRO, LATINHA, GARRAFA_PLASTICA, CAIXA_PAPELAO, PROJETO_LENHADOR -> null;
+            case GARRAFA_VIDRO, LATINHA, GARRAFA_PLASTICA, CAIXA_PAPELAO, PROJETO_LENHADOR, BANANA, LARANJA, MACA, UVA -> null;
             case PEDRA -> TipoItem.PO_DE_PEDRA;
             case CARVAO -> TipoItem.PO_DE_CARVAO;
             case MINERIO_COBRE -> TipoItem.PO_DE_COBRE;

@@ -16,7 +16,8 @@ public class Audio {
 	private static final EfeitoSonoro VOZ_LENHADOR = new EfeitoSonoro("/audios/efeitos/xp.wav", 44, 0.82f, 1250, 2, 1.5f);
     public static void tocarPalavraLenhador() { if (!pausado) VOZ_LENHADOR.tocar(); }
     private static final EfeitoSonoro XP_ESTUDO = new EfeitoSonoro("/audios/efeitos/xp.wav", 38, 1f, 2_500);
-	private static final EfeitoSonoro RECOMPENSA = new EfeitoSonoro("/audios/efeitos/recompensa.wav");
+	private static final EfeitoSonoro MOEDA = new EfeitoSonoro("/audios/efeitos/coinBuy.wav",420,1f,180,5);
+    private static final EfeitoSonoro RECOMPENSA = new EfeitoSonoro("/audios/efeitos/recompensa.wav");
     private static final EfeitoSonoro CONCLUIR_ESTUDO = new EfeitoSonoro("/audios/efeitos/concluiestudo.wav");
 	private static final EfeitoSonoro CONCLUIR_FABRICACAO = new EfeitoSonoro("/audios/efeitos/concluiestudo.wav");
 
@@ -28,7 +29,8 @@ public class Audio {
 
 	// EFEITO TOCANDO QUANDO O ITEM É LANÇADO PARA O CENÁRIO.
 	private static final EfeitoSonoro TRITURAR = new EfeitoSonoro("/audios/efeitos/triturar.wav");
-	private static final EfeitoSonoro LINGOTE_NA_BIGORNA = new EfeitoSonoro("/audios/efeitos/metalAgudo.wav");
+	private static final EfeitoSonoro BENTO = new EfeitoSonoro("/audios/efeitos/metalAgudo.wav",440,0.94f,0,2,0.24f);
+    private static final EfeitoSonoro LINGOTE_NA_BIGORNA = new EfeitoSonoro("/audios/efeitos/metalAgudo.wav");
 	private static final EfeitoSonoro JOGAR = new EfeitoSonoro("/audios/efeitos/jogandoItens.wav");
 
 	private static final EfeitoSonoro MARRETA_NO_CHAO = new EfeitoSonoro("/audios/efeitos/batendo-na-areia.wav");
@@ -302,6 +304,7 @@ public class Audio {
         CORTE_LENHA.definirPausado(pausar);
 		PICARETA_NA_PEDRA.definirPausado(pausar);
 		MARRETA_NA_PEDRA.definirPausado(pausar);
+        BENTO.definirPausado(pausar);
 		ARVORE_CAINDO.definirPausado(pausar);
 		PICARETA_NO_CHAO.definirPausado(pausar);
 		MARRETA_NO_CHAO.definirPausado(pausar);
@@ -392,6 +395,7 @@ public class Audio {
 		XP_ESTUDO.fechar();
         VOZ_LENHADOR.fechar();
 		RECOMPENSA.fechar();
+        MOEDA.fechar();
         CONCLUIR_ESTUDO.fechar();
 		CONCLUIR_FABRICACAO.fechar();
 		COLOCAR_NO_SLOT.fechar();
@@ -403,6 +407,7 @@ public class Audio {
         CORTE_LENHA.fechar();
 		PICARETA_NA_PEDRA.fechar();
 		MARRETA_NA_PEDRA.fechar();
+        BENTO.fechar();
 		ARVORE_CAINDO.fechar();
 		MARRETA_NO_CHAO.fechar();
 		PICARETA_NO_CHAO.fechar();
@@ -476,7 +481,8 @@ public class Audio {
 		XP_ESTUDO.tocar();
 	}
 
-	public static void tocarRecompensa() { if (!pausado) RECOMPENSA.tocar(); }
+	public static void tocarMoeda(){ MOEDA.tocar(); }
+    public static void tocarRecompensa() { if (!pausado) RECOMPENSA.tocar(); }
 
     public static void tocarConcluirEstudo() {
 		CONCLUIR_ESTUDO.tocar();
@@ -497,7 +503,8 @@ public class Audio {
 		TRITURAR.atualizarLoop(ativo);
 	}
 
-	public static void tocarLingoteNaBigorna() { LINGOTE_NA_BIGORNA.tocar(); }
+	public static void tocarMarteloBento(){if(!pausado)BENTO.tocar();}
+    public static void tocarLingoteNaBigorna() { LINGOTE_NA_BIGORNA.tocar(); }
 
 	public static void tocarDescartar() {
 		JOGAR.tocar();

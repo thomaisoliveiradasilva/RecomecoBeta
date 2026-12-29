@@ -344,7 +344,7 @@ public class InventoryMenu {
 		menuForja.atualizarEntrega(agora);
 		if (estaComPainelConstrucaoAberto()) painelConstrucao.atualizarFabricacao(agora);
 		var loja = menuLojaVovo;
-		if (loja != null) loja.atualizarEntrega(agora);
+		if (loja != null && lojaVovoAberta) loja.atualizarEntrega(agora);
 		menuAmolador.tick();
 	}
 
@@ -812,18 +812,32 @@ public class InventoryMenu {
 		return lojaVovoAberta;
 	}
 
-	public boolean abrirLojaVovo() { return abrirLoja(false); }
-    public boolean abrirFerroVelho() { return abrirLoja(true); }
-    private boolean abrirLoja(boolean ferroVelho) {
+	public boolean abrirLojaVovo() { return abrirLoja(false,false); }
+    public boolean abrirFerroVelho() { return abrirLoja(true,false); }
+    public boolean abrirLojaLenhador(){return abrirLoja(false,true);}
+    public boolean abrirFrutaria(){return abrirLoja(false,false,true);}
+    private boolean abrirLoja(boolean ferroVelho,boolean lenhador) {
+        return abrirLoja(ferroVelho,lenhador,false);
+    }
+    public boolean abrirLojaFerreiro(){return abrirLoja(false,false,false,true);}
+    private boolean abrirLoja(boolean ferroVelho,boolean lenhador,boolean frutas) {
+        return abrirLoja(ferroVelho,lenhador,frutas,false);
+    }
+    private boolean abrirLoja(boolean ferroVelho,boolean lenhador,boolean frutas,boolean ferreiro) {
 		if (estaAberto() || itemNaMao != null) return false;
 		alternar();
-		menuLojaVovo = new MenuLojaVovo(this,ferroVelho);
+		menuLojaVovo = new MenuLojaVovo(this,ferroVelho,lenhador,frutas,ferreiro);
 		lojaVovoAberta = true;
 		Audio.tocarConfirmar();
 		return true;
 	}
 
-	public void receberTeclaLojaVovo(int tecla) {
+	public void soltarVenda(){
+        var loja=menuLojaVovo;
+        if(loja!=null)loja.soltarVenda();
+    }
+
+    public void receberTeclaLojaVovo(int tecla) {
 		switch (tecla) {
 			case java.awt.event.KeyEvent.VK_K, java.awt.event.KeyEvent.VK_ESCAPE,
 					java.awt.event.KeyEvent.VK_BACK_SPACE -> {
@@ -834,7 +848,11 @@ public class InventoryMenu {
 		}
 	}
 
-	public boolean clicarLojaVovo(int mouseX, int mouseY) {
+	public void apontarLoja(int x,int y) {
+        if(lojaVovoAberta)menuLojaVovo.apontar(x,y);
+    }
+
+    public boolean clicarLojaVovo(int mouseX, int mouseY) {
 		if (!lojaVovoAberta) return false;
 		menuLojaVovo.clicar(mouseX, mouseY);
 		return true;
@@ -924,7 +942,7 @@ public class InventoryMenu {
             boolean extra=jornada.agenda() || jornada.fogoAtivo() || jornada.servico()!=null;
             if (abrirMenu || pronta || extra || mapa && jornada.temPedido()) {
                 String titulo = abrirMenu ? "Ver inventário - Pressione Backspace" : inventory.jornada().premioPendente()
-                        ? "Pegue o prêmio [M]" : pronta ? "Volte ao lenhador [M]" : (jornada.atual()==null?"":jornada.atual().titulo)+" [M]";
+                        ? "Pegue o prêmio [M]" : jornada.faltaMachado() ? "Compre o machado [M]" : pronta ? (jornada.procuraNico()?"Venda ao Nico [M]":"Volte ao lenhador [M]") : (jornada.atual()==null?"":jornada.atual().titulo)+" [M]";
                 if(!abrirMenu && !pronta && extra){
                     titulo=jornada.agenda()?"Ferreiro · Domingo 10h [M]":jornada.fogoAtivo()?
                         (jornada.lareira()==1?"Lareira do lenhador [M]":"Lareira da vovó [M]"):"Serviço pago [M]";
@@ -1000,6 +1018,7 @@ public class InventoryMenu {
 	public synchronized void alternar() {
 		missoesAbertas = focoMissoes = false;
 		lojaVovoAberta = false;
+        soltarVenda();
 		entradaMenu.reiniciar();
 
 		menuMarceneiro.fechar();
@@ -1650,7 +1669,7 @@ public class InventoryMenu {
 				desenho.setColor(new Color(92, 51, 37));
 			}
 			if (destacado == null) TeclasMenu.linha(desenho,instrucao, x + 12, y + 314);
-			else desenharDescricaoItem(desenho, destacado.getNome(), descricaoConhecida(destacado.getTipo()), x + 12, y + 292, 344);
+			else BalaoItem.desenhar(desenho,getRetanguloCursor(),destacado,descricaoConhecida(destacado.getTipo()),null,0,0);
 
 			Rectangle cursor = getCursorBau();
 
@@ -2330,11 +2349,11 @@ public class InventoryMenu {
 			renderHotbar(g);
 		} else {
 			inventory.getExperiencia().renderInventario(g, arteExperiencia, x + 206, y + 128);
-			renderDescricao(g);
 			renderMochila(g);
 			renderHotbar(g);
 			renderItensLateral(g);
             desenharDestaque(g);
+            renderDescricao(g);
 		}
 		// O ICON EM MOVIMENTO FICA SOBRE OS ITENS NO MENU.
 		desenharItemEmMovimento(g);
@@ -2612,7 +2631,7 @@ public class InventoryMenu {
 
 		items.TipoItem tipo = item.getTipo();
 		descricao.definir(item.getNome(), descricaoConhecida(tipo));
-		desenharDescricaoItem(g, item.getNome(), descricao.getDescricao(), x + 12, y + 292, 344);
+		BalaoItem.desenhar(g,getRetanguloCursor(),item,descricao.getDescricao(),null,0,0);
 	}
 
 	static String descricaoConhecida(items.TipoItem tipo) {
@@ -2726,6 +2745,7 @@ public class InventoryMenu {
 		painelConstrucao.reiniciar();
 		menuMissoes = new MenuMissoes(inventory);
 		missoesAbertas = focoMissoes = lojaVovoAberta = false;
+        soltarVenda();
 		menuSerra = new MenuSerraCircular(this);
 
 		indiceHotbarCenario = inventory.getHotbar().getIndice();

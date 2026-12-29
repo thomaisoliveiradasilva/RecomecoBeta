@@ -6,8 +6,8 @@ import entidades.Player;
 import inventario.Hotbar;
 
 public final class GalpaoInterior extends CasaInterior {
-    private static final BufferedImage ARTE = new graficos.Spritsheet(
-            "/res/construções/interior das casas/interirogalpao.png").spritsheet;
+    private static final BufferedImage ARTE = ArteCasas.decorar(new graficos.Spritsheet(
+            "/res/construções/interior das casas/interirogalpao.png").spritsheet,161,true);
 
     public GalpaoInterior(Player jogador, Hotbar barra, Scene exterior) {
         super(jogador, barra, exterior, null, exterior.getLarguraCenario() + 2 * ESPESSURA_COLUNA);

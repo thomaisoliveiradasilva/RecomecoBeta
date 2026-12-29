@@ -179,13 +179,13 @@ final class MenuAmolador {
             return;
         }
         for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
-            if (!MenuLojaVovo.slotMochila(i).contains(x, y)) continue;
+            if (!MenuLojaVovo.slotMochilaAmolador(i).contains(x, y)) continue;
             selecionar(InventoryArea.MOCHILA, i);
             tocarSlot(dividir);
             return;
         }
         for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
-            if (!MenuLojaVovo.slotHotbar(i).contains(x, y)) continue;
+            if (!MenuLojaVovo.slotHotbarAmolador(i).contains(x, y)) continue;
             selecionar(InventoryArea.HOTBAR, i);
             tocarSlot(dividir);
             return;
@@ -222,7 +222,7 @@ final class MenuAmolador {
             TeclasMenu.linha(p,input.Dicas.texto("Segure U / Y e acerte a direção quando a seta chegar à faixa."), 12, 322);
             if (!girando()) {
                 Rectangle selecao = foco == InventoryArea.AMOLADOR ? ENCAIXE
-                        : foco == InventoryArea.MOCHILA ? MenuLojaVovo.slotMochila(indice) : MenuLojaVovo.slotHotbar(indice);
+                        : foco == InventoryArea.MOCHILA ? MenuLojaVovo.slotMochilaAmolador(indice) : MenuLojaVovo.slotHotbarAmolador(indice);
                 SeletorAnimado.desenhar(p, selecao, OURO);
                 menu.desenharItemEmMovimento(p, selecao);
             }
@@ -234,11 +234,11 @@ final class MenuAmolador {
     private void desenharInventario(Graphics g) {
         var mochila = menu.getInventory().getCursor().getMochila();
         for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++) {
-            Rectangle slot = MenuLojaVovo.slotMochila(i);
+            Rectangle slot = MenuLojaVovo.slotMochilaAmolador(i);
             menu.desenharItemMochila(g, mochila.getItem(i), slot.x, slot.y);
         }
         for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
-            Rectangle slot = MenuLojaVovo.slotHotbar(i);
+            Rectangle slot = MenuLojaVovo.slotHotbarAmolador(i);
             menu.desenharItemHotbar(g, menu.getHotbar().getItem(i), slot.x, slot.y);
         }
     }

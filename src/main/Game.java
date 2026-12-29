@@ -533,6 +533,11 @@ public class Game extends Canvas {
 
 			@Override
 			public void mouseMoved(java.awt.event.MouseEvent evento) {
+                if(inventoryMenu.estaComLojaVovoAberta()){
+                    var ponto=converterMouseParaTela(evento);
+                    if(ponto!=null) inventoryMenu.apontarLoja(ponto.x,ponto.y);
+                    return;
+                }
 
 				if (inventoryMenu.estaComFornalhaAberta() || inventoryMenu.estaComSerraAberta()) {
 					java.awt.Point ponto = converterMouseParaTela(evento);

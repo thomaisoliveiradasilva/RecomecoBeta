@@ -13,8 +13,8 @@ import items.TipoItem;
 import main.Game;
 
 final class CasaFarol extends CenarioDoAbrigo {
-    private static final BufferedImage INTERIOR = new Spritsheet(
-            "/res/construções/interior das casas/Interirofaroldavovo.png").spritsheet;
+    private static final BufferedImage INTERIOR = ArteCasas.decorar(new Spritsheet(
+            "/res/construções/interior das casas/Interirofaroldavovo.png").spritsheet,161,false);
     private static final int LARGURA = CasaInterior.escala(INTERIOR.getWidth());
     private static final int ALTURA = CasaInterior.escala(INTERIOR.getHeight());
     private static final int PISO = CasaInterior.escala(161);
@@ -61,6 +61,7 @@ final class CasaFarol extends CenarioDoAbrigo {
         return perto(jogador, SAIDA, PISO, 24) && pier.voltarDoFarol(jogador);
     }
 
+    @Override public double getZoom() { return 1.0; }
     @Override public boolean ambienteFechado() { return true; }
     @Override public boolean usaSomDePassoNaMadeira() { return true; }
     @Override public boolean permiteConstrucao() { return false; }

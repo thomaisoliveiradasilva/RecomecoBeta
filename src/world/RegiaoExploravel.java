@@ -34,6 +34,10 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     RegiaoExploravel(Player jogador, Hotbar hotbar, RegiaoMapa regiao) {
         super(jogador, hotbar, regiao.largura, PISO);
         this.regiao = regiao;
+        if(regiao==RegiaoMapa.VILAREJO){
+            plataformas.set(0,ArteVilarejo.SOLO);
+            plataformas.add(ArteVilarejo.MORRO);
+        }
         rio = regiao == RegiaoMapa.LAGOA_DO_RIO || regiao == RegiaoMapa.PONTE_DO_VILAREJO
                 ? new RioLateral(regiao.largura, regiao == RegiaoMapa.PONTE_DO_VILAREJO) : null;
         if (rio != null) {
@@ -68,6 +72,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         if (regiao != RegiaoMapa.VILAREJO) return restaurar;
         return () -> {
             restaurar.run();
+            coletorItens.retirarPremioAntigo();
             var sorteio = new SplittableRandom(7429L + regiao.ordinal());
             garantirLongarinaLenhador(LONGARINA_X,PISO);
             objetos.removeIf(o -> o instanceof objetos.arvores.Toco
@@ -204,6 +209,12 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         if (rio != null) rio.renderHud(g, player);
     }
 
+    private final OficinaFerreiro ferreiro = new OficinaFerreiro();
+    private boolean pertoFerreiro(Player p){
+        return regiao==RegiaoMapa.VILAREJO && p.getHitbox().intersects(OficinaFerreiro.X-50,ArteVilarejo.ALTO-84,100,84)
+                && podeInteragir(p) && !p.estaPuxandoCarroca() && !p.celebrandoPremio()
+                && !p.segurando && !p.temTransporteTroncos() && !temItemColetavel(p);
+    }
     private static final int LENHADOR_X = 608;
     private static final int LONGARINA_X = LENHADOR_X + 72;
     private boolean aulaNaFloresta() {
@@ -235,6 +246,10 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         return regiao == RegiaoMapa.VILAREJO && p.getHitbox().intersects(426, PISO-84, 40, 84);
     }
 
+    @Override public boolean temPortaEmContato(Player p){
+        return naPortaLenhador(p) || super.temPortaEmContato(p);
+    }
+
     @Override public boolean interagirPorta(Player p) {
         boolean loja=regiao==RegiaoMapa.VILAREJO && p.getHitbox().intersects(FerroVelho.PORTA-42,PISO-84,84,84);
         if (!loja && !naPortaLenhador(p)) return super.interagirPorta(p);
@@ -243,20 +258,63 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     }
 
     private volatile boolean conversaSolicitada;
+    @Override List<Rectangle> coberturasDaChuva(){
+        var coberturas=super.coberturasDaChuva();
+        if(regiao==RegiaoMapa.VILAREJO)coberturas.add(ArteVilarejo.TOLDO);
+        return coberturas;
+    }
+
+    @Override java.awt.geom.Area recorteVisualDaChuva(){
+        var area=super.recorteVisualDaChuva();
+        if(regiao==RegiaoMapa.VILAREJO){
+            var teto=ArteVilarejo.TOLDO;
+            double z=getZoom();
+            area.add(new java.awt.geom.Area(new java.awt.geom.Rectangle2D.Double(
+                (teto.x-getCameraRenderX())*z,(teto.y-getCameraRenderY())*z,
+                teto.width*z,(PISO-teto.y)*z)));
+        }
+        return area;
+    }
+
+    private int tempoFeirante;
+    private boolean pertoFeirante(Player p){
+        return regiao==RegiaoMapa.VILAREJO && p.getHitbox().intersects(ArteVilarejo.FEIRANTE-76,PISO-70,152,70)
+            && podeInteragir(p) && !p.estaPuxandoCarroca() && !p.segurando && !p.temTransporteTroncos();
+    }
+    boolean interagirFeirante(Player p,inventario.InventoryMenu menu){
+        return pertoFeirante(p) && menu.abrirFrutaria();
+    }
+
+    private boolean comNico;
+    private boolean pertoNico(Player p){
+        return regiao==RegiaoMapa.VILAREJO && p.getHitbox().intersects(FerroVelho.NICO-42,PISO-82,84,82)
+                && podeInteragir(p) && !p.estaPuxandoCarroca() && !p.segurando
+                && !p.temTransporteTroncos() && !p.celebrandoPremio() && !temItemColetavel(p);
+    }
 
     @Override public boolean falarComLenhador(Player jogador) {
         if (Game.inventoryMenuAtivo == null || (regiao!=RegiaoMapa.VILAREJO && !aulaNaFloresta())) return false;
-        if (!Game.inventoryMenuAtivo.getInventory().jornada().falando() && !podeFalar(jogador)) return false;
+        if (!Game.inventoryMenuAtivo.getInventory().jornada().falando() && !podeFalar(jogador) && !pertoFerreiro(jogador) && !pertoNico(jogador)) return false;
         conversaSolicitada = true;
         return true;
     }
 
     @Override public void tick() {
+        if(regiao==RegiaoMapa.VILAREJO){ferreiro.tick(player);tempoFeirante=(tempoFeirante+1)%720;}
         if ((regiao==RegiaoMapa.VILAREJO || aulaNaFloresta()) && Game.inventoryMenuAtivo!=null) {
             var jornada=Game.inventoryMenuAtivo.getInventory().jornada();
             if(player.celebrandoPremio()){player.avancarPremio();return;}
             jornada.orientarAposPremio();
             jornada.atualizarFala();
+            if(comNico){
+                if(conversaSolicitada && jornada.falando())jornada.avancarFala();
+                conversaSolicitada=false;
+                if(!jornada.falando()){
+                    comNico=false;
+                    Game.inventoryMenuAtivo.abrirFerroVelho();
+                }
+                return;
+            }
             if (jornada.falando()) {
                 if (conversaSolicitada) {
                     conversaSolicitada=false;
@@ -265,13 +323,24 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
                 return;
             }
             lancarPremio(jornada);
-            if (jornada.menu()!=null && !CORPO_LENHADOR.intersects(player.getHitbox())) jornada.fechar();
+            if (jornada.menu()!=null && (jornada.menu().doBento() ? !pertoFerreiro(player) : !CORPO_LENHADOR.intersects(player.getHitbox()))) jornada.fechar();
             var menu=jornada.menu();
             if (menu!=null) { menu.tick(); return; }
             
         }
         if (conversaSolicitada) {
             conversaSolicitada = false;
+            if(pertoNico(player)){
+                player.iniciarIdleAoEntrar();
+                comNico=true;
+                Game.sceneManager.conversarComNico();
+                return;
+            }
+            if(pertoFerreiro(player)){
+                player.iniciarIdleAoEntrar();
+                Game.inventoryMenuAtivo.getInventory().jornada().conversarBento();
+                return;
+            }
             if (podeFalar(player)) {
                 player.iniciarIdleAoEntrar();
                 var jornada=Game.inventoryMenuAtivo.getInventory().jornada();
@@ -310,7 +379,19 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
 
     @Override protected boolean permiteSaidaPelasBordas() { return true; }
     @Override protected int getLimiteInferiorVisivel() { return rio == null ? BASE : RioLateral.FUNDO + 53; }
+    @Override public int getLimiteSuperiorVisivel(){
+        return super.getLimiteSuperiorVisivel()-(regiao==RegiaoMapa.VILAREJO?PISO-ArteVilarejo.CUME:0);
+    }
     @Override protected double getTopoCameraDesejado(Player jogador, double alturaVisivel) {
+        if(regiao==RegiaoMapa.VILAREJO){
+            var corpo=jogador.getHitbox();
+            int x=(int)corpo.getCenterX();
+            int solo=ArteVilarejo.SOLO.alturaEm(x);
+            double alvo=solo;
+            if(x>=ArteVilarejo.MORRO.getX() && x<ArteVilarejo.MORRO.getX()+ArteVilarejo.MORRO.getWidth())
+                alvo=Math.min(solo,Math.max(ArteVilarejo.MORRO.alturaEm(x),corpo.getMaxY()+12));
+            return super.getLimiteSuperiorVisivel()+alvo-PISO;
+        }
         if (rio == null) return super.getTopoCameraDesejado(jogador, alturaVisivel);
         return Math.max(0, jogador.getYPreciso() + 48 - alturaVisivel * .65);
     }
@@ -323,10 +404,16 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     @Override protected void renderizarCenario(Graphics g) {
         preencherFundoDaCamera(g, ceu);
         if (regiao == RegiaoMapa.VILAREJO) renderizarAstros(g, PISO - 114);
-        SpritePixel.desenhar(g, arte, 0, 0, regiao.largura, BASE, null);
+        SpritePixel.desenhar(g, arte, 0, BASE-arte.getHeight()*ESCALA, regiao.largura, arte.getHeight()*ESCALA, null);
         if (regiao == RegiaoMapa.VILAREJO) {
+            ferreiro.desenhar(g,ArteVilarejo.ALTO,player,pertoFerreiro(player) && Game.inventoryMenuAtivo!=null
+                    && !Game.inventoryMenuAtivo.getInventory().jornada().falando());
             FerroVelho.fachada(g,PISO);
-            if (naPortaLenhador(player)) inventario.DialogoLenhador.desenharInterrogacao(g,446,PISO-100);
+            ArteVilarejo.acessos(g,player);
+            ArteVilarejo.animarFeirante(g,tempoFeirante);
+            if(pertoFeirante(player))placa(g,"J  Frutas",ArteVilarejo.FEIRANTE,158);
+            if(pertoNico(player) && !comNico)inventario.DialogoLenhador.conversa(g,FerroVelho.NICO,PISO-98);
+            if (naPortaLenhador(player)) placa(g,"J  Casa do lenhador",446,PISO-100);
             inventario.DialogoLenhador.personagem(g, LENHADOR_X, PISO);
         }
         else renderizarAstros(g, PISO - 114);

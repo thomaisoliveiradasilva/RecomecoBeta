@@ -15,16 +15,26 @@ public final class MenuEntrega {
     private final long abertura=System.nanoTime();
     private String aviso="";
 
-    MenuEntrega(JornadaLenhador j,Inventory inv){
+    private final PedidosBento bento;
+    public boolean doBento(){return bento!=null;}
+    private int linhas(){return doBento()?bento.atual().materiais().size():jornada.linhas();}
+    private int meta(int i){return doBento()?bento.material(i).meta():jornada.atual().meta;}
+    private int entregue(int i){return doBento()?bento.entregues[i]:jornada.entregue(i);}
+    private items.TipoItem item(int i){return doBento()?bento.material(i).tipo():jornada.item(i);}
+    private boolean troncos(){return !doBento() && jornada.atual().troncos();}
+
+    MenuEntrega(JornadaLenhador j,Inventory inv){this(j,inv,null);}
+    MenuEntrega(JornadaLenhador j,Inventory inv,PedidosBento bento){
+        this.bento=bento;
         jornada=j; this.inv=inv;
         audios.Audio.tocarConfirmar();
         foco=primeiro();
     }
     private int destino(int slot){
-        if(slot==30 || jornada.atual().troncos())return -1;
+        if(slot==30 || troncos())return -1;
         var p=inv.pilhaEntrega(slot);
-        for(int i=0;p!=null && i<jornada.linhas();i++)
-            if(p.getTipo()==jornada.item(i) && jornada.entregue(i)<jornada.atual().meta)return 40+i;
+        for(int i=0;p!=null && i<linhas();i++)
+            if(p.getTipo()==item(i) && entregue(i)<meta(i))return 40+i;
         return -1;
     }
     private int primeiro(){
@@ -45,7 +55,7 @@ public final class MenuEntrega {
     }
     public void clicar(int x,int y){
         comandos.add(()->{
-            for(int i=0;i<40+jornada.linhas();i++)
+            for(int i=0;i<40+linhas();i++)
                 if(area(i).contains(x-MenuMissoes.x(),y-MenuMissoes.y())){int anterior=foco; foco=i; if(i<40) confirmar(); if(anterior!=i || foco!=i)audios.Audio.tocarDirecional(); return;}
         });
     }
@@ -59,7 +69,7 @@ public final class MenuEntrega {
                 case KeyEvent.VK_A,KeyEvent.VK_LEFT -> foco=foco>=40?4+(foco-40)*5:Math.max(0,foco-1);
                 case KeyEvent.VK_D,KeyEvent.VK_RIGHT -> {if(foco<40)foco=foco<30 && foco%5==4?40: foco+1;}
                 case KeyEvent.VK_W,KeyEvent.VK_UP -> foco=foco>=40?Math.max(40,foco-1):foco>=30?25+(foco-30)/2:Math.max(0,foco-5);
-                case KeyEvent.VK_S,KeyEvent.VK_DOWN -> foco=foco>=40?Math.min(39+jornada.linhas(),foco+1):foco<30?foco+5:foco;
+                case KeyEvent.VK_S,KeyEvent.VK_DOWN -> foco=foco>=40?Math.min(39+linhas(),foco+1):foco<30?foco+5:foco;
             }
             if(antes!=foco)audios.Audio.tocarDirecional();
         });
@@ -73,18 +83,25 @@ public final class MenuEntrega {
             origem=foco; foco=alvo; return;
         }
         int linha=foco-40;
-        if(jornada.entregue(linha)==jornada.atual().meta){
-            for(int i=0;i<jornada.linhas();i++)if(jornada.entregue(i)<jornada.atual().meta){
+        if(entregue(linha)==meta(linha)){
+            for(int i=0;i<linhas();i++)if(entregue(i)<meta(i)){
                 aviso="Esse espaço já está completo.";return;
             }
         }else{
-            if(jornada.atual().troncos()){
+            if(troncos()){
                 aviso="Leve os troncos até a longarina e pressione J.";return;
             }else if(origem<0 || destino(origem)!=foco){
                 aviso="Escolha primeiro o item correspondente na mochila ou na barra.";return;
             }
         }
-        jornada.entregar(linha,origem);
+        if(doBento()){
+            int pago=bento.entregar(inv,linha,origem);
+            if(pago>0){
+                jornada.fechar();
+                jornada.iniciarConversa("Bento • Ferreiro","Recebi tudo! Aqui estão suas "+pago+" moedas.");
+                return;
+            }
+        }else jornada.entregar(linha,origem);
         origem=-1;
         if(jornada.menu()==this)foco=primeiro();
     }
@@ -106,25 +123,26 @@ public final class MenuEntrega {
                 MenuMissoes.desenharImagem(d,p.getIcone(),r.x+2,r.y+1,r.width-4,r.height-6);
                 if(p.getQuantidade()>1)graficos.NumerosPixel.desenharQuantidade(d,p.getQuantidade(),r.x+r.width-1,r.y+r.height-1);
             }
-            for(int i=0;i<jornada.linhas();i++){
+            for(int i=0;i<linhas();i++){
                 var r=area(40+i);
-                var t=jornada.item(i);
-                var icone=m.troncos()?MenuSerraCircular.TRONCO_GRANDE:t.getSprite();
-                int n=jornada.entregue(i);
+                var t=item(i);
+                var icone=troncos()?MenuSerraCircular.TRONCO_GRANDE:t.getSprite();
+                int n=entregue(i);
                 d.setColor(MenuMissoes.TINTA);
                 d.fillRect(208,r.y,95,31);
                 d.fillRect(r.x,r.y,31,31);
                 d.setColor(new Color(0x93544b));
                 d.fillRect(210,r.y+2,91,27);
-                d.setColor(n==m.meta?new Color(51,108,68):new Color(0x693f39));
+                d.setColor(n==meta(i)?new Color(51,108,68):new Color(0x693f39));
                 d.fillRect(r.x+2,r.y+2,27,27);
                 MenuMissoes.desenharImagem(d,icone,211,r.y+3,24,24);
                 d.setColor(Color.WHITE);
-                String nome=m.troncos()?"TRONCO":t.getNome().replace("GARRAFA DE ","").replace("CAIXA DE ","");
+                String nome=troncos()?"TRONCO":t.getNome().replace("GARRAFA DE ","").replace("CAIXA DE ","");
                 d.setFont(d.getFont().deriveFont(9f));
+                nome=nome.replace("MINÉRIO DE ","");
                 if(d.getFontMetrics().stringWidth(nome)>63)nome=nome.split(" ")[0];
                 d.drawString(nome,237,r.y+12);
-                d.drawString(n+" / "+m.meta,237,r.y+24);
+                d.drawString(n+" / "+meta(i),237,r.y+24);
                 if(n>0)MenuMissoes.desenharImagem(d,icone,r.x+3,r.y+3,25,25);
             }
             var r=area(foco);
@@ -139,6 +157,18 @@ public final class MenuEntrega {
             d.setColor(Color.YELLOW);d.drawRect(r.x,r.y,r.width-1,r.height-1);
             d.drawRect(r.x+1,r.y+1,r.width-3,r.height-3);
             d.setColor(MenuMissoes.TINTA);
+            if(doBento()){
+                var p=bento.atual();
+                d.drawString("Bento • Ferreiro",401,38);
+                d.drawString("Pedido "+(bento.etapa+1)+" de "+PedidosBento.LISTA.size(),401,65);
+                d.drawString(p.nome(),401,86);
+                d.drawString("Pagamento",401,135);
+                d.drawString(p.pagamento()+" moedas",401,153);
+                TeclasMenu.linha(d,"J  Selecionar / entregar",401,239);
+                TeclasMenu.linha(d,"K  Voltar",401,255);
+                d.drawString(aviso.isEmpty()?"Pode entregar aos poucos. O pagamento sai ao completar o pedido.":aviso,13,306);
+                return;
+            }
             d.drawString("Velho lenhador",401,38);
             d.setFont(d.getFont().deriveFont(9f));
             d.drawString("Opa, você me trouxe algo?",401,59);
@@ -148,11 +178,12 @@ public final class MenuEntrega {
             d.drawString("Recompensa",401,143);
             MenuMissoes.desenharImagem(d,m.recompensa().getIcone(),445,151,38,38);
             d.setFont(d.getFont().deriveFont(10f));d.drawString(m.premio,401,205);
+            if(m.pagamento()>0)d.drawString("+"+m.pagamento()+" moedas",401,220);
             TeclasMenu.linha(d,"J  Selecionar / entregar",401,239);
             TeclasMenu.linha(d,"K  Voltar",401,255);
             String dica=m==Missao.LIMPEZA?jornada.dicaLimpeza():m.dica;
             d.drawString(input.Dicas.texto(aviso.isEmpty()?dica:aviso),13,306);
-            TeclasMenu.linha(d,m.troncos()?"K para fechar. Use J na longarina do lenhador.":origem<0?
+            TeclasMenu.linha(d,troncos()?"K para fechar. Use J na longarina do lenhador.":origem<0?
                 "Escolha uma pilha na mochila ou na barra.":"Confirme no espaço correspondente para entregar.",13,322);
         }finally{d.dispose();}
     }

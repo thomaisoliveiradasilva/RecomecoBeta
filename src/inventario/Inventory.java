@@ -139,9 +139,23 @@ public class Inventory {
 		Compra(String aviso) { this(aviso, null); }
 	}
 
-	synchronized Compra comprarNaLoja(TipoItem tipo) {
+	static final int PRECO_MACHADO=50;
+
+    synchronized Compra comprarMachado(){
+        if(!jornada.faltaMachado())return new Compra("Machado indisponível.");
+        if(economia.saldo()<PRECO_MACHADO)return new Compra("Moedas insuficientes.");
+        var machado=new ItemStack(TipoItem.MACHADO,1);
+        if(!hotbar.receberPremio(machado))return new Compra("Abra espaço na mochila.");
+        economia.debitar(PRECO_MACHADO);
+        jornada.comprouMachado();
+        for(int i=0;i<30;i++)if(mochila.getItem(i)==machado)
+            return new Compra("Machado adquirido! Fale com o lenhador.",new DestinoFabricacao(InventoryArea.MOCHILA,i));
+        throw new IllegalStateException("Machado sem destino");
+    }
+
+    synchronized Compra comprarNaLoja(TipoItem tipo) {
 		boolean livro = tipo.getNivelLivroMarceneiro() > 0;
-		int preco = precoDeCompraNaLoja(tipo);
+		int preco = tipo.cura()>0 ? tipo.cura() : precoDeCompraNaLoja(tipo);
 		if (preco <= 0 || livro && !experiencia.podeLerLivro(tipo)) return new Compra("Produto indisponível.");
 		if (livro && temExemplar(tipo)) return new Compra("Você já tem um exemplar deste volume.");
 		if (economia.saldo() < preco) return new Compra("Moedas insuficientes.");
@@ -165,6 +179,18 @@ public class Inventory {
     }
 
     synchronized String vender(TipoItem tipo, int quantidade) { return vender(tipo,quantidade,false); }
+
+    synchronized String venderSlot(int slot,int n,boolean reciclar){
+        if(slot<0 || slot>=40 || slot==30)return "Escolha um material.";
+        var pilha=pilhaEntrega(slot);
+        if(pilha==null || n<1 || n>pilha.getQuantidade())return "Quantidade indisponível.";
+        var tipo=pilha.getTipo();
+        int valor=reciclar?valorReciclagem(tipo):tipo.getValorVenda();
+        if(valor<=0)return "Este item não é comprado aqui.";
+        if((long)economia.saldo()+(long)n*valor>Integer.MAX_VALUE)return "Limite de moedas atingido.";
+        retirarEntrega(slot,n);
+        return pagarVenda(tipo,n,reciclar,n*valor);
+    }
 
     synchronized String vender(TipoItem tipo, int quantidade, boolean reciclar) {
         int preco = reciclar ? valorReciclagem(tipo) : tipo.getValorVenda();
@@ -190,8 +216,12 @@ public class Inventory {
 			else item.setQuantidade(item.getQuantidade() - retirar);
 			restante -= retirar;
 		}
-		economia.creditar(valor);
-        if(reciclar) jornada().reciclar(tipo,quantidade);
+		return pagarVenda(tipo,quantidade,reciclar,valor);
+    }
+
+    private String pagarVenda(TipoItem tipo,int quantidade,boolean reciclar,int valor){
+        economia.creditar(valor);
+        if(reciclar && jornada().reciclar(tipo,quantidade))return "Maré limpa! +100 moedas. Compre o machado do lenhador.";
 		return "Venda concluída. +" + Economia.formatarMoedas(valor) + ".";
 	}
 
@@ -510,6 +540,7 @@ public class Inventory {
 	    experiencia.carregar(dados);
 
 	    economia = economiaSalva;
+        jornada.pagarLimpeza();
 	    for (int i = 0; i < mochilaSalva.length; i++) {
 	        mochila.setItem(i, mochilaSalva[i]);
 	    }

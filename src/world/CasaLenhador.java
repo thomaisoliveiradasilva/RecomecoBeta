@@ -16,27 +16,18 @@ final class CasaLenhador extends CasaInterior {
         lareira=new Lareira(1,222,PISO_Y);
         var g = oficina.createGraphics();
         try {
-            super.desenharFundo(g);
+            g.drawImage(ArteCasas.oficinaLenhador(),0,0,LARGURA,ALTURA,null);
             // A decoração pertence ao fundo, sem criar itens coletáveis ou liberar receitas.
             g.scale(2,2);
-            viga(g,16,114,336,7);
-            for (int x : new int[]{148,276}) viga(g,x,16,9,176);
+            ArteCasas.chamine(g,111,192);
             viga(g,162,151,101,5);
-            viga(g,290,150,56,5);
-            for (int x : new int[]{76,262,314}) {
-                g.setColor(new Color(0x241920));
-                g.fillRect(x,120,2,11);
-                g.drawImage(TipoItem.LAMPIAO.getSpriteColetavel(),x-7,128,16,16,null);
-            }
             int x=176;
             for (var tipo : new TipoItem[]{TipoItem.SERROTE,TipoItem.MACHADO,TipoItem.MARRETA}) {
                 g.drawImage(new ItemStack(tipo,1).getIcone(),x,134,16,16,null);
                 x+=27;
             }
             g.drawImage(construcao.MesaMarceneiro.getPrevia(),188,160,48,32,null);
-            for(int fila=0;fila<3;fila++)
-                for(int i=0;i<4-fila;i++)
-                    g.drawImage(TipoItem.LENHA.getSpriteColetavel(),288+14*i+7*fila,180-6*fila,16,16,null);
+
         } finally { g.dispose(); }
     }
 

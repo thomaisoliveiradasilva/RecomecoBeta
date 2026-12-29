@@ -68,6 +68,10 @@ public class CasaInterior extends SceneRecursos {
 	}
 
     private static BufferedImage criarFundo(boolean vazio) {
+        return ArteCasas.decorar(parede(vazio),192,false);
+    }
+
+    static BufferedImage parede(boolean vazio) {
         var fundo = new BufferedImage(BACKGROUND.getWidth(),BACKGROUND.getHeight(),BufferedImage.TYPE_INT_ARGB);
         Graphics g = fundo.createGraphics();
         try {
@@ -138,7 +142,7 @@ public class CasaInterior extends SceneRecursos {
 		// SEM PLATAFORMA, USA A ALTURA DOS PÉS COMO REFERÊNCIA.
 		int alturaReferencia = pisoExterior != null ? pisoExterior : pesJogador;
 
-		// ALINHA OS PISOS NA TELA, PRESERVANDO O MESMO ZOOM.
+		// REFERÊNCIA DO PISO EXTERNO ANTES DE LIMITAR O ENQUADRAMENTO.
 		cameraVertical = PISO_Y - (alturaReferencia - exterior.getCameraY());
 	}
 
@@ -156,8 +160,11 @@ public class CasaInterior extends SceneRecursos {
         return -Game.alinharPixelDaTela(camera);
     }
 
-	protected double getTelaY() {
-        return Game.alinharPixelDaTela(-cameraVertical * getZoom());
+	@Override public double getZoom() { return 1.0; }
+
+    protected double getTelaY() {
+        int limite=Game.CANVASHEIGHT-PISO_Y;
+        return Game.alinharPixelDaTela(Math.clamp(-cameraVertical,limite-32,limite-24));
     }
 
 	@Override
@@ -210,7 +217,7 @@ public class CasaInterior extends SceneRecursos {
 
 	@Override
 	public int getLimiteSuperiorVisivel() {
-		return cameraVertical;
+		return getCameraY();
 	}
 
 	public int getEntradaX() {

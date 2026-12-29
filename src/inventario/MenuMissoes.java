@@ -23,7 +23,7 @@ final class MenuMissoes {
             .getSprite(2304, 352, LARGURA, ALTURA);
     private static final BufferedImage ATALHO=new Spritsheet("/res/menus/missoes-atalho.png").getSprite(12,6,548,336);
     private long abertura;
-    void abrir(){ abertura=System.nanoTime(); selecionada=0; }
+    void abrir(){ abertura=System.nanoTime(); ferreiro=false; selecionada=0; }
     static void animar(Graphics g,long inicio) {
         if(inicio==0)return;
         long fase=(System.nanoTime()-inicio)/65000000L;
@@ -35,14 +35,27 @@ final class MenuMissoes {
     }
     private final Inventory inventory;
     private int selecionada;
+    private boolean ferreiro;
+    private int linhas(){
+        var j=inventory.jornada();
+        return ferreiro?PedidosBento.LISTA.size():j.linhas();
+    }
+    private void trocarPagina(boolean nova){
+        if(ferreiro==nova)return;
+        ferreiro=nova;
+        selecionada=nova?Math.min(inventory.jornada().bento.etapa,PedidosBento.LISTA.size()-1):0;
+        Audio.tocarDirecional();
+    }
 
     MenuMissoes(Inventory inventory) { this.inventory = inventory; }
 
     void receberTecla(int tecla) {
         int anterior = selecionada;
         switch (tecla) {
+            case KeyEvent.VK_A, KeyEvent.VK_LEFT -> {trocarPagina(false);return;}
+            case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> {trocarPagina(true);return;}
             case KeyEvent.VK_W, KeyEvent.VK_UP -> selecionada = Math.max(0, selecionada-1);
-            case KeyEvent.VK_S, KeyEvent.VK_DOWN -> selecionada = Math.min(inventory.jornada().linhas()-1, selecionada+1);
+            case KeyEvent.VK_S, KeyEvent.VK_DOWN -> selecionada = Math.min(linhas()-1, selecionada+1);
         }
         if (anterior != selecionada) Audio.tocarDirecional();
     }
@@ -50,7 +63,8 @@ final class MenuMissoes {
     double centroDaSelecao() { return slot(0).getCenterX(); }
     boolean estaNaPrimeiraLinha() { return selecionada == 0; }
     boolean clicar(int x, int y) {
-        for(int i=0;i<inventory.jornada().linhas();i++) {
+        if(new Rectangle(x()+239,y()+202,115,19).contains(x,y)){trocarPagina(!ferreiro);return true;}
+        for(int i=0;i<linhas();i++) {
             if (slot(i).contains(x,y)) { if(selecionada!=i)Audio.tocarDirecional(); selecionada=i; return true; }
         }
         return false;
@@ -104,6 +118,35 @@ final class MenuMissoes {
         } finally { icone.dispose(); }
     }
 
+    private void tabelaBento(Graphics d,int painel){
+        var b=inventory.jornada().bento;
+        int escolha=Math.min(selecionada,PedidosBento.LISTA.size()-1);
+        d.drawString("Bento • Ferreiro",painel,y()+31);
+        d.setFont(d.getFont().deriveFont(10f));
+        for(int i=0;i<PedidosBento.LISTA.size();i++){
+            var pedido=PedidosBento.LISTA.get(i);
+            var linha=slot(i);
+            d.setColor(OURO);
+            d.drawString(pedido.nome(),linha.x+6,linha.y+13);
+            d.drawString(pedido.pagamento()+" moedas",linha.x+6,linha.y+25);
+            if(i==escolha)graficos.SeletorAnimado.desenhar(d,linha,OURO);
+            String estado=i<b.etapa?"Concluído":i>b.etapa?"Bloqueado":b.aceito?"Em andamento":"Disponível";
+            d.drawString(estado,slot(i+5).x+7,linha.y+19);
+        }
+        var pedido=PedidosBento.LISTA.get(escolha);
+        d.setColor(TINTA);
+        d.drawString(pedido.nome(),painel,y()+57);
+        for(int i=0;i<pedido.materiais().size();i++){
+            var material=pedido.materiais().get(i);
+            int qtd=escolha<b.etapa?material.meta():escolha==b.etapa?b.entregues[i]:0;
+            int topo=y()+70+i*35;
+            desenharImagem(d,material.tipo().getSprite(),painel,topo,21,21);
+            d.drawString(material.tipo().getNome().replace("MINÉRIO DE ","")+"  "+qtd+"/"+material.meta(),painel+25,topo+15);
+        }
+        d.drawString("Pagamento  "+pedido.pagamento()+" moedas",painel,y()+227);
+        d.drawString("Fale com Bento na bigorna para aceitar o pedido ou entregar materiais.",x()+14,y()+305);
+    }
+
     void render(Graphics g, boolean janelaSeparada, boolean foco) {
         Graphics d = g.create();
         try {
@@ -116,8 +159,8 @@ final class MenuMissoes {
                 d.drawImage(ATALHO,x(),y(),null);
                 d.setFont(new Font(Font.SANS_SERIF,Font.BOLD,13));
                 d.setColor(TINTA);
-                d.drawString("Pedidos do lenhador",x()+117,y()+216);
-            } else desenharFundo(d,"Pedidos do lenhador",false);
+                d.drawString("Trabalhos da vila",x()+117,y()+216);
+            } else desenharFundo(d,"Trabalhos da vila",false);
             d.setColor(TINTA);
             int painel = x()+400;
             for (int i=0;i<Hotbar.TOTAL_SLOTS;i++) {
@@ -128,7 +171,11 @@ final class MenuMissoes {
                 if(pilha.getQuantidade()>1) graficos.NumerosPixel.desenharQuantidade(d,pilha.getQuantidade(),px+27,y()+251);
             }
             d.setFont(new Font(Font.SANS_SERIF,Font.BOLD,12));
-            d.drawString("Velho lenhador",painel,y()+31);
+            d.setFont(d.getFont().deriveFont(10f));
+            d.drawString(ferreiro?"← Outros trabalhos":"Ferreiro →",x()+248,y()+215);
+            d.setFont(d.getFont().deriveFont(12f));
+            if(ferreiro){tabelaBento(d,painel);return;}
+            d.drawString(jornada.procuraNico()?"Nico • Ferro-velho":"Velho lenhador",painel,y()+31);
             var extra=jornada.servico();
             if(extra!=null){
                 d.setFont(new Font(Font.SANS_SERIF,Font.BOLD,9));
@@ -163,9 +210,18 @@ final class MenuMissoes {
                 d.drawString("A vila agradece seu trabalho.",x()+15,y()+307);
                 return;
             }
+            if(jornada.faltaMachado()){
+                d.drawString("Maré limpa!",painel,y()+65);
+                d.drawString("+100 moedas",painel,y()+85);
+                desenharImagem(d,items.TipoItem.MACHADO.getSprite(),painel+35,y()+100,52,52);
+                d.drawString("Machado velho",painel,y()+174);
+                d.drawString("50 moedas",painel,y()+194);
+                d.drawString("Procure o lenhador na casa de telhado laranja.",x()+14,y()+302);
+                return;
+            }
             if (!jornada.temPedido()) {
                 d.drawString("Sem missão ativa",painel,y()+60);
-                d.drawString("Fale com o lenhador no Vilarejo para aceitar um pedido.",x()+15,y()+307);
+                d.drawString(jornada.procuraNico()?"Fale com Nico no ferro-velho, à esquerda da feira.":"Fale com o lenhador no Vilarejo para aceitar um pedido.",x()+15,y()+307);
                 return;
             }
             selecionada=Math.min(selecionada,jornada.linhas()-1);
@@ -175,7 +231,7 @@ final class MenuMissoes {
                 var nome=pedido.troncos() ? "Tronco grande" : jornada.item(i).getNome();
                 var icone=pedido.troncos() ? MenuSerraCircular.TRONCO_GRANDE : jornada.item(i).getSprite();
                 var r=slot(i);
-                int qtd=jornada.progresso(i,Game.player);
+                int qtd=jornada.procuraNico()?jornada.entregue(i):jornada.progresso(i,Game.player);
                 if(foco && i==selecionada) desenharSeta(d,r.x+5,r.y+16);
                 desenharImagem(d,icone,r.x+15,r.y+5,20,22);
                 d.setColor(qtd==pedido.meta ? new Color(166,248,162) : OURO);
@@ -186,22 +242,33 @@ final class MenuMissoes {
                 d.setFont(new Font(Font.SANS_SERIF,Font.BOLD,10));
                 var contador=slot(i+5);
                 d.setFont(d.getFont().deriveFont(9f));
-                d.drawString(qtd+" / "+pedido.meta+"   •   "+jornada.entregue(i)+" entregues",contador.x+6,contador.y+19);
+                d.drawString(qtd+" / "+pedido.meta+"   •   "+(jornada.procuraNico()?jornada.quantidade(i,Game.player)+" na bolsa":jornada.entregue(i)+" entregues"),contador.x+6,contador.y+19);
             }
             d.setColor(TINTA);
             d.setFont(new Font(Font.SANS_SERIF,Font.BOLD,11));
+            if(jornada.procuraNico()){
+                d.drawString("Pagamento",painel,y()+99);
+                d.drawString("1 ou 2 por peça",painel,y()+121);
+                d.drawString("+100 moedas",painel,y()+143);
+                d.drawString("ao concluir",painel,y()+159);
+                TeclasMenu.linha(d,"U  Reciclar com Nico",painel,y()+201);
+                d.drawString("no ferro-velho",painel,y()+218);
+                d.drawString(jornada.dicaLimpeza(),x()+14,y()+300);
+                d.drawString("A meta conta o que você vendeu ao Nico.",x()+14,y()+315);
+                return;
+            }
             d.drawString("Recompensa",painel,y()+99);
             desenharImagem(d,pedido.recompensa().getIcone(),painel+42,y()+108,40,40);
             if (d.getFontMetrics().stringWidth(pedido.premio)>140) d.setFont(d.getFont().deriveFont(9f));
             d.drawString(pedido.premio,painel,y()+164);
+            if(pedido.pagamento()>0)d.drawString("+"+pedido.pagamento()+" moedas",painel,y()+179);
             d.setFont(new Font(Font.SANS_SERIF,Font.BOLD,11));
             TeclasMenu.linha(d,pedido.troncos()?"J na longarina":"Entregue com J",painel,y()+196);
             d.drawString(pedido.troncos()?"do velho lenhador":"ao lado do machado",painel,y()+212);
             d.drawString("no Vilarejo.",painel,y()+228);
             d.drawString(jornada.premioPendente() ? "Pegue o prêmio!" : jornada.pronta(Game.player) ? "Volte ao lenhador!" : "Em andamento",painel,y()+254);
-            d.drawString(pedido==Missao.LIMPEZA && Game.sceneManager!=null ? jornada.dicaLimpeza() : pedido.dica,x()+14,y()+298);
-            d.drawString(pedido==Missao.LIMPEZA ? "O lixo vendido no ferro-velho também conta." :
-                    pedido.troncos() ? "Leve os troncos no ombro até a longarina." : "O lenhador guarda as entregas parciais.",x()+14,y()+315);
+            d.drawString(pedido.dica,x()+14,y()+298);
+            d.drawString(pedido.troncos() ? "Leve os troncos no ombro até a longarina." : "O lenhador guarda as entregas parciais.",x()+14,y()+315);
         } finally { d.dispose(); }
     }
 }

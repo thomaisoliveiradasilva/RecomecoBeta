@@ -391,6 +391,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		jPressionado = false;
 		sPressionado = false;
 		uPressionado = false;
+        inventoryMenu.soltarVenda();
 		backspacePressionado = false;
 		pararComandosDoPlayer();
 		if (Game.construtor != null && Game.construtor.estaPosicionando())
@@ -447,6 +448,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		iPressionado = false;
 		sPressionado = false;
 		uPressionado = false;
+        inventoryMenu.soltarVenda();
 		backspacePressionado = false;
 
 		// J será liberado no keyReleased.
@@ -1559,7 +1561,18 @@ public class Keyboard implements KeyListener, FocusListener {
 				pararColetaContinua();
 				pararDescarteContinuo();
 				player.setAction(false);
-				player.setUsoFerramentaContinuo(player.iniciarUsoFerramentaDirecional());
+				var barra=inventoryMenu.getHotbar();
+                var fruta=barra.getItemSelecionado();
+                if(fruta!=null && fruta.getTipo().cura()>0){
+                    if(player.getVida()>0 && player.getVida()<Player.VIDA_MAXIMA
+                            && !player.segurando && !player.estaUsandoFerramenta()
+                            && barra.retirarDoSlot(barra.getIndice(),fruta.getTipo(),1)==1){
+                        player.setVida(player.getVida()+fruta.getTipo().cura());
+                        audios.Audio.tocarConfirmar();
+                    }
+                    return;
+                }
+                player.setUsoFerramentaContinuo(player.iniciarUsoFerramentaDirecional());
 			}
 
 			return;
@@ -1653,7 +1666,10 @@ public class Keyboard implements KeyListener, FocusListener {
 		if (tecla == KeyEvent.VK_J || tecla == KeyEvent.VK_ENTER) inventoryMenu.soltarTeclaFabricacao(tecla);
 		if (tecla == KeyEvent.VK_U && !comandoAtivo(KeyEvent.VK_U))
 			Game.estudoMesa.soltarTeclaEstudo();
-		if (tecla == KeyEvent.VK_U && !comandoAtivo(KeyEvent.VK_U)) inventoryMenu.soltarUAmolador();
+		if (tecla == KeyEvent.VK_U && !comandoAtivo(KeyEvent.VK_U)) {
+            inventoryMenu.soltarUAmolador();
+            inventoryMenu.soltarVenda();
+        }
 		if (tecla == KeyEvent.VK_PAUSE) tecla = KeyEvent.VK_BACK_SPACE;
 		if (Game.construtor != null && ehDirecionalConstrucao(tecla)) {
 			Game.construtor.definirTecla(tecla, false);

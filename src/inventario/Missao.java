@@ -3,7 +3,7 @@ package inventario;
 import items.TipoItem;
 
 enum Missao {
-    LIMPEZA("Maré limpa", null, 100, "Machado", TipoItem.MACHADO, "Limpe a areia, a superfície e o fundo do mar."),
+    LIMPEZA("Maré limpa", null, 100, "100 moedas", TipoItem.MACHADO, "Limpe a areia, a superfície e o fundo do mar."),
     TRONCOS("Primeiro corte", null, 3, "Serrote", TipoItem.SERROTE, "Leve as toras à longarina ao lado da casa."),
     FOGO("Noites de vigília", TipoItem.LENHA, 100, "Pederneira e tocha", TipoItem.PEDERNEIRA, "Rache troncos cortados com o machado."),
     SERRARIA("Corte preciso", TipoItem.MADEIRA, 3, "Marreta", TipoItem.MARRETA, "Use o serrote nos troncos."),
@@ -53,6 +53,14 @@ enum Missao {
         if(ferramenta!=null && ferramenta.ehEquipamentoForjavel())
             pilha.setNivelFerramenta(LigaForja.ACO.nivelDeEquipamento());
         return pilha;
+    }
+
+    int pagamento(){
+        if(this==LIMPEZA)return 100;
+        if(troncos())return meta*20;
+        if(material==TipoItem.MADEIRA)return meta*4;
+        if(material==TipoItem.LENHA || material==TipoItem.MADEIRA_FINA)return meta;
+        return 0;
     }
 
     boolean troncos() { return this != LIMPEZA && material == null; }

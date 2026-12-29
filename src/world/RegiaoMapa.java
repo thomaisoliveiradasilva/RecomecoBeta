@@ -16,7 +16,7 @@ enum RegiaoMapa {
     PEDREIRA("Pedreira", 205, 173, Paisagem.ROCHA, 1300, 0, 20),
     GRANDE_PONTE("Grande Ponte", 266, 356, Paisagem.PONTE, 1760, 3, 3),
     PEDRA_ANTIGA("Pedra Antiga", 395, 341, Paisagem.RUINAS, 1180, 4, 12),
-    VILAREJO("Vilarejo", 351, 254, Paisagem.VILA, 2400, 5, 5),
+    VILAREJO("Vilarejo", 351, 254, Paisagem.VILA, 5760, 5, 5),
     ILHA_DA_RUINA("Ilha da Ruína", 367, 373, Paisagem.RUINAS, 1240, 5, 8),
     ILHOTA_DO_RIO("Ilhota do Rio", 259, 235, Paisagem.COSTA, 930, 5, 5);
 

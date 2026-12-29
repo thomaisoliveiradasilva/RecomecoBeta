@@ -1,0 +1,2 @@
+import java.awt.image.*;import javax.imageio.*;import java.io.*;
+class VerArte{ public static void main(String[]args)throws Exception{for(String s:args){var b=ImageIO.read(new File(s));System.out.println(s+" "+b.getWidth()+" "+b.getHeight());int w=Math.min(800,b.getWidth());var out=new BufferedImage(w,w*b.getHeight()/b.getWidth(),2);out.createGraphics().drawImage(b,0,0,w,out.getHeight(),null);ImageIO.write(out,"png",new File("../build-check/"+new File(s).getName()));}}}

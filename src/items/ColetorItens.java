@@ -154,6 +154,11 @@ public class ColetorItens {
         return itens.stream().filter(i->!i.foiDescartadoPeloJogador() && inventario.JornadaLenhador.LIXO.contains(i.getTipo())).toList();
     }
 
+    public void retirarPremioAntigo(){
+        // O machado de saves antigos foi substituído pelo pagamento do Nico.
+        itens.removeIf(i->i.premio() && i.getTipo()==TipoItem.MACHADO);
+    }
+
     public boolean temPremio(){
         for(var i:itens)if(i.premio())return true;
         return false;

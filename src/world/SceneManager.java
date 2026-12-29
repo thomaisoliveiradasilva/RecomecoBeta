@@ -349,6 +349,8 @@ public class SceneManager {
         return atravessarPorta(ferroVelho,ferroVelho.getEntradaX(),ferroVelho.getEntradaY());
     }
 
+    void conversarComNico(){ferroVelho.conversar(main.Game.inventoryMenuAtivo);}
+
     public boolean temAluguel() {
         return worldMap.getCarrocasViagem().stream().anyMatch(veiculos.Carroca::alugada)
                 || locaisParaSave().values().stream().flatMap(l->l.getObjetosConstrucao().stream())
@@ -356,7 +358,7 @@ public class SceneManager {
     }
 
     public String negociarCarroca(boolean temSaldo) {
-        if(currentScene!=ferroVelho) return "Visite o ferro-velho.";
+        if(currentScene!=regioes.get(SceneType.VILAREJO)) return "Visite o ferro-velho.";
         var vila=regioes.get(SceneType.VILAREJO);
         for(var local:locaisParaSave().values()){
             for(var objeto:local.getObjetosConstrucao()){
@@ -370,7 +372,7 @@ public class SceneManager {
             }
         }
         if(!temSaldo) return "Moedas insuficientes.";
-        for(int x:new int[]{FerroVelho.PORTA+160,FerroVelho.PORTA-320,FerroVelho.PORTA+300}){
+        for(int x:new int[]{FerroVelho.PORTA+185,FerroVelho.PORTA-386,FerroVelho.PORTA+300}){
             var c=new veiculos.Carroca(x,300+12-(int)(32*main.Game.WORLD_SCALE));
             if(vila.objetos.stream().anyMatch(o->o.getHitbox().intersects(c.getHitbox()))) continue;
             c.marcarAlugada();
@@ -567,7 +569,7 @@ public class SceneManager {
 	CasaFarol getCasaFarol() { return casaFarol; }
 
 	public boolean abrirLojaDaVovo(inventario.InventoryMenu menu) {
-		if(currentScene==ferroVelho) return ferroVelho.atender(player,menu);
+		if(currentScene instanceof RegiaoExploravel regiao)return regiao.interagirFeirante(player,menu);
         return currentScene == casaFarol && casaFarol.interagirVovo(player, menu);
 	}
 	BambuzalProfundo getBambuzalProfundo() { return bambuzalProfundo; }
@@ -590,7 +592,7 @@ public class SceneManager {
             int n=e.getValue().coletorItens.lixoRestante();
             if(n>0)return e.getKey().nomeCais()+" • "+n+" para recolher";
         }
-        return "Confira a mochila e leve o material ao lenhador.";
+        return "Confira a mochila e venda os recicláveis ao Nico.";
     }
 
     public Scene getCurrentScene() {

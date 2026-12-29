@@ -10,6 +10,80 @@ public final class DialogoLenhador {
     private static final BufferedImage FALA = new Spritsheet("/res/menus/dialogo-lenhador.png").getSprite(0,16,368,56);
     private DialogoLenhador() {}
 
+    private static final BufferedImage NICO=criarNico();
+    private static BufferedImage criarNico(){
+        String[] linhas={
+            "....#######.....",
+            "..##hhhhhhh##...",
+            ".#hhaahhhhhh#...",
+            ".#ahhhhhhhhhh#..",
+            "..#hhhhhhhhhh#..",
+            "..#ppppphhhhh#..",
+            "..#pppppphhph#..",
+            "..#p#pp#phppt#..",
+            "..#p#pp#phppt#..",
+            ".#tpppppphht#...",
+            ".#pppppppppt#...",
+            "..#hhhhhhppt#...",
+            ".#hhppphhhpt#...",
+            "..#tttttttt#....",
+            "......##pppp##........",
+            "....##gg#pp#gg###.....",
+            "...#ggggg##gggggg#....",
+            "..#llggglgggggggll#...",
+            "..#ggggglggggggggg#...",
+            ".#gggggglggllllgggg#..",
+            ".#gggggglggddddgggg#..",
+            "#lgggggglggddddgggg#..",
+            "#lgggggglgggggg####...",
+            "#lgggggglgggggg#ppp#..",
+            "#ggggggglgggggd#ppp#..",
+            "#ggggggglggggdd#ppt#..",
+            ".#ddddddddddddd#tt#...",
+            "..#######yy#######....",
+            "...#bbbbbyybbbbb#.....",
+            "....############......",
+            "....#ccccnncccc#......",
+            "....#ccccnncccc#......",
+            "....#cccnnncccn#......",
+            "....#cccn##cccn#......",
+            "....#cccn##cccn#......",
+            "....#nnnn##nnnn#......",
+            "...#############......",
+            "..#bbbyy##bbbyy#......",
+            ".#bbbbbb#bbbbbb#......",
+            ".#bbbbbb#bbbbbb#......",
+            ".###############......"
+        };
+        String paleta="#haptgldbycn";
+        int[] cores={0x201722,0x4a2c24,0x805035,0xffb474,0xbc6644,0x548346,0x9fba55,0x2c5336,0x66361f,0xffc657,0x416584,0x2b374e};
+        var arte=new BufferedImage(22,41,BufferedImage.TYPE_INT_ARGB);
+
+        for(int y=0;y<linhas.length;y++)for(int x=0;x<linhas[y].length();x++){
+            int i=paleta.indexOf(linhas[y].charAt(x));
+            if(i>=0)arte.setRGB(x+(y<14?3:0),y,0xff000000|cores[i]);
+        }
+        return arte;
+    }
+
+    public static void nico(Graphics g,int x,int piso){
+        int dy=System.nanoTime()/750000000L%2==0?0:2;
+        g.drawImage(NICO,x-20,piso-80+dy,x+24,piso-24,0,0,22,28,null);
+        g.drawImage(NICO,x-20,piso-24,x+24,piso+2,0,28,22,41,null);
+    }
+
+    public static void cabecaFerreiro(Graphics g,int x,int y) {
+        g.drawImage(NPC,x,y,x+32,y+34,0,0,16,17,null);
+        g.setColor(new Color(0x342022));
+        g.fillRect(x+8,y+16,24,6);
+        g.setColor(new Color(0xeaa346));
+        g.fillRect(x+10,y+16,8,4);
+        g.fillRect(x+22,y+16,8,4);
+        g.setColor(new Color(0x532d25));
+        g.fillRect(x+10,y+26,20,6);
+        g.fillRect(x+14,y+32,12,4);
+    }
+
     public static void marcador(Graphics g,int x,int y,int tamanho) {
         g.drawImage(NPC,x-tamanho/2,y-tamanho,x-tamanho/2+tamanho,y,0,0,16,17,null);
     }
@@ -136,7 +210,7 @@ public final class DialogoLenhador {
             if (quadro<3) return;
             d.setColor(MenuMissoes.TINTA);
             d.setFont(new Font(Font.SANS_SERIF,Font.BOLD,13));
-            d.drawString("Velho lenhador",x+14,y+21);
+            d.drawString(jornada.nomeInterlocutor(),x+14,y+21);
             for(int i=14;i<352;i+=7) d.fillRect(x+i,y+27,4,1);
             d.setFont(new Font(Font.SANS_SERIF,Font.PLAIN,13));
             String fala=input.Dicas.texto(jornada.resposta());

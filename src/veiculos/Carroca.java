@@ -42,55 +42,92 @@ public class Carroca extends Veiculo {
 	private static final int TICKS_POR_FRAME = 6;
 	private boolean alinhandoPuxada;
     private boolean aluguel, esquerda;
-    private static final int DURACAO_GIRO=14;
+    private static final int DURACAO_GIRO=18;
     private int giro;
 
     // O eixo da virada passa pelas mãos. A fila inteira muda de lado junta.
     private void orientarFila(world.Scene cena,int largura) {
         if(giro>0) giro--;
         if(condutor==null || alinhandoPuxada || condutor.left==condutor.right || condutor.left==esquerda) return;
-        int eixo=getX()+(esquerda?25:largura-25);
+        int eixo=getX()+ancora(esquerda);
+        int destinoFrente=eixo-ancora(!esquerda);
+        int origemFrente=getX();
         var fila=listarFilaViagem();
         for(var c:fila){
-            int destino=2*eixo-c.getX()-largura;
+            int destino=destinoFrente-(c.getX()-origemFrente);
             if(destino<cena.getParedeEsquerdaVeiculos() || destino+largura>cena.getParedeDireitaVeiculos()) return;
         }
         for(var c:fila){
-            c.setX(2*eixo-c.getX()-largura);
+            c.setX(destinoFrente-(c.getX()-origemFrente));
             c.esquerda=!c.esquerda;
         }
         giro=DURACAO_GIRO-giro;
     }
 
-    private void desenharFrente(java.awt.Graphics2D g) {
-        int centro=getX()+getHitbox().width/2;
-        int base=getY()+52;
-        for(int lado:new int[]{-1,1}){
-            g.setColor(new java.awt.Color(0x321f17));
-            g.fillRect(centro+lado*30-5,base-30,10,30);
-            g.setColor(new java.awt.Color(0xa47144));
-            g.fillRect(centro+lado*30-3,base-28,6,26);
+    // Projeta comprimento e largura separadamente, mantendo o cabo nas mãos.
+    private void desenharGiro(java.awt.Graphics2D g, Carroca primeira) {
+        double angulo=Math.PI*primeira.giro/DURACAO_GIRO;
+        double cos=Math.cos(angulo);
+        int eixo=primeira.getX()+ancora(primeira.esquerda);
+        int centro=eixo+(int)Math.round((getAreaCarga().getCenterX()-eixo)*cos);
+        int sentido=(esquerda?-1:1)*(cos<0?-1:1);
+        int metade=(int)Math.round(64*Math.abs(cos));
+        int profundidade=(int)Math.round(32*Math.sin(angulo));
+        int frente=centro+sentido*metade;
+        int y=getY();
+        int base=y+ALTURA_FRAME*2;
+        int lateral=centro-sentido*profundidade;
+
+        // A roda oposta aparece aos poucos por trás da caçamba.
+        int roda=centro+sentido*(metade/2+profundidade);
+        int raio=Math.max(7,metade/4);
+        g.drawImage(sprite,roda-raio,base-32,roda+raio,base,40,ALTURA_FRAME-16,56,ALTURA_FRAME,null);
+
+        if(!cargaMadeira.isEmpty() || !cargaPedra.isEmpty()){
+            var carga=(java.awt.Graphics2D)g.create();
+            try{
+                carga.translate(centro,0);
+                carga.scale(sentido*Math.min(64,metade+profundidade)/64.0,1);
+                carga.translate(-getX()-64,0);
+                renderCarga(carga);
+            }finally{carga.dispose();}
         }
-        if(temCargaParaDesmontagem()){
-            g.setColor(new java.awt.Color(0x51301c));
-            for(int i=-1;i<=1;i++)g.fillOval(centro+i*16-9,base-47,18,18);
-            g.setColor(new java.awt.Color(0xc88e57));
-            for(int i=-1;i<=1;i++)g.fillOval(centro+i*16-7,base-45,14,14);
+
+        // A lateral usa o quadro original, com a roda sempre apoiada no chão.
+        if(metade>0){
+            g.drawImage(sprite,lateral-sentido*metade,y,lateral+sentido*metade,base,
+                    0,0,64,ALTURA_FRAME,null);
+            if(metade<28){
+                int traseira=lateral-sentido*metade/2;
+                g.drawImage(sprite,traseira-raio,base-32,traseira+raio,base,8,ALTURA_FRAME-16,24,ALTURA_FRAME,null);
+            }
         }
-        g.setColor(new java.awt.Color(0x30180c));
-        g.fillRect(centro-32,base-44,64,28);
-        for(int i=0;i<3;i++){
-            g.setColor(new java.awt.Color(0x925a33));
-            g.fillRect(centro-30,base-42+8*i,60,6);
-            g.setColor(new java.awt.Color(0xc78a53));
-            g.fillRect(centro-30,base-42+8*i,60,2);
+        int borda=frente-sentido*profundidade;
+        int outra=frente+sentido*profundidade;
+        int topo=y+6+getBalancoCarga();
+        if(profundidade>0){
+            int x=Math.min(borda,outra), largura=2*profundidade;
+            g.setColor(new java.awt.Color(0x301d12));
+            g.fillRect(x,topo,largura,30);
+            for(int i=0;i<3;i++){
+                g.setColor(new java.awt.Color(0x865532));
+                g.fillRect(x+2,topo+2+i*9,largura-4,7);
+                g.setColor(new java.awt.Color(0xba8955));
+                g.fillRect(x+2,topo+2+i*9,largura-4,2);
+            }
+            if(metade<28){
+                int perto=centro+sentido*(metade/2-profundidade);
+                g.drawImage(sprite,perto-raio,base-32,perto+raio,base,8,ALTURA_FRAME-16,24,ALTURA_FRAME,null);
+            }
         }
-        g.setColor(new java.awt.Color(0x4b2916));
-        g.fillRect(centro-5,base-24,10,14);
+        if(metade>0)
+            g.drawImage(sprite,frente,y,frente+sentido*metade/2,base,64,0,80,ALTURA_FRAME,null);
     }
+
     public boolean alugada(){return aluguel;}
     public void marcarAlugada(){aluguel=true;}
-    public int ajusteCabo(){return esquerda?10:-10;}
+    private static int ancora(boolean esquerda){return esquerda?9:135;}
+    public int ajusteCabo(){return esquerda?-6:-10;}
     public static java.awt.image.BufferedImage icone(){return SPRITES.getSprite(0,0,80,ALTURA_FRAME);}
 
 	// ALUTA DA CAÇAMBA EM CADA FRAME, RELATIVO AO FRAME 0 VOLORES EM PIXEL DO
@@ -912,7 +949,8 @@ public class Carroca extends Veiculo {
 	public void render(Graphics g) {
 		java.awt.Graphics2D desenho = desenhoInterpolado(g);
 		try {
-            if(frontal()) desenharFrente(desenho);
+            var primeira=getPrimeiraCarroca();
+            if(primeira.giro>0) desenharGiro(desenho,primeira);
             else renderCorpoComCarga(desenho);
         }
 		finally { desenho.dispose(); }
@@ -921,10 +959,6 @@ public class Carroca extends Veiculo {
 	public void animarConclusaoConstrucao() {
 		iniciarTremor();
 	}
-
-	private boolean frontal(){
-        return Math.abs(getPrimeiraCarroca().giro-DURACAO_GIRO/2)<=1;
-    }
 
     private java.awt.Graphics2D desenhoInterpolado(Graphics g) {
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D)g.create();
@@ -938,24 +972,14 @@ public class Carroca extends Veiculo {
 			if (escala != 0) dx += (Math.round(tela) - tela) / escala;
 			desenho.translate(dx, 0);
 		}
-		if(primeira.giro>0){
-            double eixo=primeira.getX()+(esquerda?25:135);
-            double fator=Math.cos(Math.PI*primeira.giro/DURACAO_GIRO);
-            if(frontal()) desenho.translate(eixo-getX()-80,0);
-            else {
-                desenho.translate(eixo,0);
-                desenho.scale(fator,1);
-                desenho.translate(-eixo,0);
-            }
-        }
-        if(esquerda && !frontal()){
+        if(esquerda && primeira.giro==0){
             desenho.translate(2*getX()+getHitbox().width,0);
             desenho.scale(-1,1);
         }
         return desenho;
     }
 
-	private void renderCorpoComCarga(Graphics g) {
+	private boolean renderCarga(Graphics g) {
 		java.awt.Point[] posicoes = objetos.PilhaMadeira.organizar(cargaMadeira, TRONCOS_POR_CAMADA,
 				(int) (ESPACO_ENTRE_TRONCOS * Game.WORLD_SCALE), getX(), getAreaCarga().width,
 				getBaseCargaY());
@@ -991,7 +1015,12 @@ public class Carroca extends Veiculo {
 			}
 		}
 
-		// Revela a carga somente enquanto nenhuma peça estiver visível.
+		return revelarCarga;
+    }
+
+    private void renderCorpoComCarga(Graphics g){
+        boolean revelarCarga=renderCarga(g);
+        // Revela a carga somente enquanto nenhuma peça estiver visível.
 		if (!revelarCarga || passageiro != null) {
 			super.render(g);
 		} else {
@@ -1029,7 +1058,7 @@ public class Carroca extends Veiculo {
 	public void renderizarPuxadorNaFrente(Graphics g) {
 		if (condutor == null || estaDestruido() || estaQuebrando())
 			return;
-		if(frontal())return;
+		if(giro>0)return;
         int inicio = (int) (66 * Game.WORLD_SCALE);
 		int largura = (int) (80 * Game.WORLD_SCALE) - inicio;
 		Graphics desenho = desenhoInterpolado(g);

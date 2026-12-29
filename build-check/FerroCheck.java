@@ -26,28 +26,50 @@ public class FerroCheck {
   var sm=Game.sceneManager=new SceneManager(p,b);
   Game.menuInicial.fechar();Game.construtor=new construcao.Construtor(p);Game.editorBau=new construcao.EditorBau(p);
   sm.trocarCenaAgora(SceneType.VILAREJO);var vila=sm.getCurrentScene();
-  pos(1254,300);vila.tick();assert !vila.interagirPorta(p);
+  pos(2000,300);vila.tick();assert !vila.interagirPorta(p);
   var dialogo=inv.jornada();
   dialogo.conversar();var fala=dialogo.resposta();assert dialogo.letrasVisiveis()==0;
   dialogo.avancarFala();assert dialogo.falando() && dialogo.resposta().equals(fala) && dialogo.letrasVisiveis()==fala.length() && dialogo.quadroBalao()==3;
-  dialogo.avancarFala();assert !dialogo.resposta().equals(fala) && dialogo.letrasVisiveis()==0;
-  dialogo.avancarFala();assert !dialogo.temPedido();
-  dialogo.avancarFala();assert dialogo.temPedido();dialogo.fechar();
-  pos(1710,300);vila.tick();render("vila-verde",vila::render);
+  dialogo.avancarFala();assert !dialogo.falando() && !dialogo.temPedido();
+  pos(3372,300);p.right=true;
+  for(int i=0;i<450 && p.getX()<3822;i++)vila.tick();
+  p.right=false;System.out.println(p.getHitbox());assert Math.abs(p.getHitbox().getMaxY()-140)<=2;
+  pos(3616,220);vila.tick();render("subida",vila::render);
+  pos(4146,140);vila.tick();render("bento",vila::render);
+  assert vila.falarComLenhador(p);vila.tick();assert dialogo.conversaLocal();
+  for(int i=0;i<4;i++){assert vila.falarComLenhador(p);vila.tick();if(i==0)render("fala-bento",vila::render);}
+  assert dialogo.menu()!=null;dialogo.fechar();
+  for(int i=0;i<10;i++){vila.tick();if(i==2)render("bento1",vila::render);}render("bento2",vila::render);
+  pos(4132,140);
+  var campo=vila.getClass().getDeclaredField("ferreiro");campo.setAccessible(true);var fer=campo.get(vila);
+  var pulso=fer.getClass().getDeclaredField("pulso");pulso.setAccessible(true);
+  for(int i=0;i<55 && pulso.getInt(fer)!=16;i++)vila.tick();
+  render("oficina-alta",vila::render);
+  var car=new Carroca(3252,248);vila.getObjetosConstrucao().add(car);pos(3387,300);car.retomarPuxadaDepoisViagem(p);p.right=true;
+  for(int altura:new int[]{140,300}){
+   for(int i=0;i<1800 && p.getX()<(altura==140?4002:5402);i++)vila.tick();
+   System.out.println(p.getHitbox()+" "+car.getHitbox());
+   assert Math.abs(car.getHitbox().getMaxY()-altura)<=2 && Math.abs(p.getHitbox().getMaxY()-altura)<=2;
+  }
+  car.soltar();vila.getObjetosConstrucao().remove(car);p.right=false;
+  pos(1566,300);vila.tick();assert vila.falarComLenhador(p);vila.tick();assert dialogo.conversaLocal();dialogo.fechar();vila.tick();m.receberTeclaLojaVovo(75);
+  pos(1846,300);vila.tick();render("vila-verde",vila::render);
   assert vila.interagirPorta(p);transicao();
   var loja=sm.getCurrentScene();assert loja!=vila;
   pos(CasaInterior.LARGURA/2,384);loja.tick();render("ferro",loja::render);
-  assert sm.abrirLojaDaVovo(m);
-  m.receberTeclaLojaVovo(75);
+  assert !sm.abrirLojaDaVovo(m);
+  sm.trocarCenaAgora(SceneType.VILAREJO);
   var xp=inv.getExperiencia().getTotal();
   var menu=new MenuLojaVovo(m,true);
   menu.receberTecla(68);menu.receberTecla(74);assert !sm.temAluguel();
   menu.receberTecla(68);
   for(var tipo:JornadaLenhador.LIXO)b.receberPilhaColetada(new ItemStack(tipo,20));
   render("venda",menu::render);
-  for(int i=0;i<4;i++){menu.receberTecla(85);menu.receberTecla(85);menu.receberTecla(74);assert inv.jornada().entregue(i)==20;}
+  for(int i=0;i<4;i++){var r=MenuLojaVovo.slotHotbar(i+1);menu.apontar(r.x+45,r.y+17);menu.receberTecla(85);
+    for(int k=1;k<=20;k++)menu.atualizarEntrega(System.nanoTime()+k*400000000L);
+    menu.soltarVenda();assert inv.jornada().entregue(i)==20;}
   assert inv.getEconomia().saldo()==120;
-  menu.receberTecla(68);render("aluguel",menu::render);menu.receberTecla(74);
+  menu.receberTecla(9);render("aluguel",menu::render);menu.receberTecla(74);
   assert sm.temAluguel();assert inv.getEconomia().saldo()==90;
   menu.receberTecla(74);assert !sm.temAluguel();assert inv.getEconomia().saldo()==90;
   menu.receberTecla(74);assert sm.temAluguel();assert inv.getExperiencia().getTotal()==xp;
@@ -55,9 +77,10 @@ public class FerroCheck {
   assert sm.temAluguel();
   sm.trocarCenaAgora(SceneType.VILAREJO);
   var c=(Carroca)vila.getObjetosConstrucao().stream().filter(o->o instanceof Carroca).findFirst().get();
+  for(int i=0;i<3;i++)assert c.guardarTronco(objetos.arvores.ArvoreQuadrada.criarTroncoCarregavel(0,0));
   pos(c.getX()+135,300);c.retomarPuxadaDepoisViagem(p);
   p.left=true;
-  for(int i=0;i<18;i++){c.tick();if(i==7)render("virada",vila::render);}
+  for(int i=0;i<18;i++){c.tick();if(i%2==1)render("giro"+i,vila::render);}
   assert c.getAreaDoCabo().getCenterX()<c.getHitbox().getCenterX();assert c.getAreaDoCabo().intersects(p.getHitbox());
   p.left=false;p.right=true;for(int i=0;i<18;i++)c.tick();
   assert c.getAreaDoCabo().getCenterX()>c.getHitbox().getCenterX();
