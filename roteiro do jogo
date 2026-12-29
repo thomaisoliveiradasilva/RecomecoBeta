@@ -1,0 +1,249 @@
+missões e cronograma do jogo
+
+RECOMEÇO — Capítulo 1: De mãos vazias
+
+Versão 2.0 (proposta editável) | 29/12/2026
+Documento de design. Atualiza a proposta v1.0: o primeiro machado passa a ser comprado no ferro-velho; o lenhador não entrega uma ferramenta gratuita. As quantidades, preços, cenas, itens novos e rotas são sugestões a validar no código e mapa.
+
+exite um aaba no inventario do jogo que esta invalida crie essa aba com o nome de profissoes, semelhante ao inventario de graveyardkeeper, nele temos as profissoes e as abilidades que podemos desbloquear utilizando nosso xp, vamos ter essas profissões, e teremos que criar mais NPCs, carpinteiro, ferreiro, alfaiate, encanador, eletricista, engenheiro, alquimista.
+dentro da aba das profissões teremos varios subtitulos que são as profissões e teremos uma arvore de abilidades de trabalhos a desbloquear, exemplo na aba de marceneiro, teremos uma linha que se divide em outros caminhos, e dentro das linhas teremos abilidades a desbloquear, semelhante aos livros que lemos, vamos fazer assim, em um quadrado dentro da linha vamos ter cortes de madeira e dentro vamos ter dois cortes o tronco cortado e lenha para fogo, para desbloquear esse conhecimento de marceneiro basta segurar a tecla U com o seletor em cima da aba, e a barra de xp que precisa encher para liberar a abilidade começa a receber o xp e ficar cheia, apos ele encher um brilho vai biscar na tela e as duas abilidades vao girar e entrar na aba de profissão marcenerio que vai ficar abaixo no aba de descrição vemelha, na aba de descxrição vermelha vamos ter os simbolos das profissoes com os niveis em baixo e cada tecnica que aprendemso nas nossas proffiçoes completa um ponto no simbolo da profissão que ficara em baixo, isso vai ficar otimo.
+
+1. Premissa e objetivo
+
+O protagonista chega ao vilarejo sem dinheiro, equipamento ou ferramentas. Seu passado fica em aberto. Começa recolhendo lixo, aprende um ofício e descobre sinais de algo antigo. O mistério surge enquanto trabalha, sem interromper o foco em sobreviver e construir.
+
+Três camadas: história linear (P01–P13), favores opcionais (S01–S06), e exploração com obstáculos persistentes (G01–G07). O jogador pode coletar recicláveis sem ferramentas desde o início. Madeira só é obtida cortando árvores com machado.
+2. Referências de design
+Cinco jogos conhecidos, selecionados pela relevância, não por ranking de vendas. Usar princípios, não copiar personagens, mapas, histórias, interface ou assets.
+- Resident Evil 4 — Melhorias por atributo e potencial exclusivo. Adaptação: Especialistas, atributos separados, identidade de cada arma; melhorias finais únicas.
+- Stardew Valley — Economia, ferramentas e profissionais. Adaptação: Pagar e entregar materiais; serviços permanentes de NPCs.
+- Terraria — Receitas e recursos em cadeia. Adaptação: Ferramentas liberam recursos, bancadas criam novas famílias de itens.
+- Hollow Knight — Exploração e revisitação. Adaptação: Obstáculos visíveis cedo, atalhos, segredos e retorno com ferramentas adequadas.
+- Darkwood — Recursos escassos e estações de trabalho. Adaptação: Bancadas evolutivas e decisões sobre o que preservar, vender ou usar.
+3. Mapa da progressão inicial
+Proposta de rotas (validar com o mapa existente):
+VILAREJO (ferro-velho, ferreiro, marceneiro, alquimista, mago)
+  |-- PÍER DA CIDADE (lixo, barqueiro, caixote elevado)
+  |-- FLORESTA DO RIO (lenhador, longarina, passarela, cristal)
+          |-- após reparar passarela → FLORESTA DA MONTANHA
+                  |-- pedra, minério, saliência, parede fissurada
+                  `-- após P12 → atalho de volta
+4. Linha principal
+P01 → P02 → P03 → P04 → P05 → P06 → P07 → P08 → P09 → P10 → P11 → P12 → P13.
+P01 — O primeiro sustento
+- Região: Vilarejo → Píer
+- NPC: Reciclador
+- Pré-requisito: Início: mãos vazias, 0 moedas
+- Objetivo: Recolher 5 latas, 3 garrafas e 2 sucatas à mão. Vender no ferro-velho.
+- Recompensa / desbloqueio: 31 moedas (preços na aba Economia); comércio permanente
+- Cena / pista: O reciclador mostra o machado usado à venda.
+- Próxima etapa: P02
+P02 — Uma ferramenta velha
+- Região: Vilarejo
+- NPC: Reciclador
+- Pré-requisito: P01; 24 moedas
+- Objetivo: Comprar o machado barato com cabo trincado.
+- Recompensa / desbloqueio: Machado desgastado; corte de madeira liberado
+- Cena / pista: O vendedor avisa que o cabo não vai durar.
+- Próxima etapa: P03
+P03 — Uma mão amiga
+- Região: Floresta do Rio
+- NPC: Lenhador
+- Pré-requisito: P02; machado funcional
+- Objetivo: Cortar árvores pequenas e levar 3 troncos à longarina.
+- Recompensa / desbloqueio: 15 moedas; machado quebra na última entrega
+- Cena / pista: Cena curta: o cabo parte; lenhador indica o ferreiro.
+- Próxima etapa: P04
+P04 — Ainda tem conserto
+- Região: Vilarejo
+- NPC: Ferreiro
+- Pré-requisito: P03; machado quebrado
+- Objetivo: Mostrar ferramenta. Descobrir que falta cabo e cunha.
+- Recompensa / desbloqueio: Pedido de peças; indicação do reciclador
+- Cena / pista: Ferreiro: a lâmina vale mais do que parece.
+- Próxima etapa: P05
+P05 — O favor do píer
+- Região: Píer da cidade
+- NPC: Reciclador / barqueiro
+- Pré-requisito: P04
+- Objetivo: Levar um bilhete ao barqueiro e receber uma caixa de peças solta no cais baixo; devolver ao reciclador.
+- Recompensa / desbloqueio: 1 cabo de madeira + 1 cunha; não exige ferramenta
+- Cena / pista: Barqueiro comenta sobre uma marca estranha na montanha.
+- Próxima etapa: P06
+P06 — De volta ao trabalho
+- Região: Vilarejo
+- NPC: Ferreiro
+- Pré-requisito: P05; machado quebrado + cabo + cunha + 12 moedas
+- Objetivo: Pagar e entregar peças para reparar o mesmo machado.
+- Recompensa / desbloqueio: Machado comum funcional; reparos desbloqueados
+- Cena / pista: Ferreiro explica que melhorar não é o mesmo que reparar.
+- Próxima etapa: P07
+P07 — A última encomenda
+- Região: Floresta do Rio
+- NPC: Lenhador
+- Pré-requisito: P06
+- Objetivo: Cortar e entregar 5 troncos à longarina.
+- Recompensa / desbloqueio: 20 moedas; indicação do marceneiro
+- Cena / pista: Lenhador agradece, passa a oferecer apenas trabalhos opcionais de corte.
+- Próxima etapa: P08
+P08 — Uma ponte de madeira
+- Região: Vilarejo → Floresta do Rio
+- NPC: Marceneiro
+- Pré-requisito: P07
+- Objetivo: Obter receita de tábuas; cortar 2 troncos extras; processar na bancada comunitária; consertar passarela.
+- Recompensa / desbloqueio: Acesso ao outro lado do rio; receita de tábuas
+- Cena / pista: Do outro lado se avista uma parede com um símbolo parecido com o do píer.
+- Próxima etapa: P09
+P09 — Pedra no caminho
+- Região: Floresta da Montanha / Vilarejo
+- NPC: Ferreiro
+- Pré-requisito: P08; 22 moedas
+- Objetivo: Ver rochas e comprar picareta usada; extrair 3 pedras comuns no caminho inferior.
+- Recompensa / desbloqueio: 3 pedras; aprendizado de mineração; picareta quebra após coleta
+- Cena / pista: Aviso de ferramenta danificada; ferreiro oferece reforço.
+- Próxima etapa: P10
+P10 — Um ferro mais forte
+- Região: Vilarejo
+- NPC: Ferreiro / reciclador
+- Pré-requisito: P09; picareta quebrada + 3 pedras + 8 moedas
+- Objetivo: Trocar as pedras por peça de reforço no ferro-velho; pagar conserto e reforço no ferreiro.
+- Recompensa / desbloqueio: Picareta reforçada; minério superficial acessível
+- Cena / pista: O ferreiro mostra uma melhoria exclusiva e indica um afloramento.
+- Próxima etapa: P11
+P11 — O segredo na rocha
+- Região: Floresta da Montanha
+- NPC: Ferreiro / alquimista
+- Pré-requisito: P10
+- Objetivo: Extrair 3 minérios superficiais; encontrar passagem fissurada e conversar com alquimista.
+- Recompensa / desbloqueio: Receita de carga de ruptura fictícia; pista do selo
+- Cena / pista: Alquimista demonstra que a fissura reage a um cristal do rio.
+- Próxima etapa: P12
+P12 — A passagem esquecida
+- Região: Floresta do Rio → Montanha
+- NPC: Alquimista
+- Pré-requisito: P11; 1 cristal acessível da margem + 2 minérios
+- Objetivo: Coletar cristal; fabricar carga de ruptura na oficina comunitária; usá-la no bloco marcado.
+- Recompensa / desbloqueio: Abre nicho antigo; fragmento selado e atalho de volta
+- Cena / pista: O símbolo brilha; surge referência a um mago.
+- Próxima etapa: P13
+P13 — O primeiro mistério
+- Região: Vilarejo
+- NPC: Mago
+- Pré-requisito: P12; fragmento selado
+- Objetivo: Apresentar fragmento; observar reação de um objeto antigo do mago.
+- Recompensa / desbloqueio: Registro do mistério; objetivo futuro: descobrir origem dos selos
+- Cena / pista: Cena final da abertura: os dois símbolos do mapa se conectam.
+- Próxima etapa: Capítulo 2
+5. Cenas e diálogos sugeridos
+- Abertura: mostrar bolso vazio, mãos vazias e o vilarejo em atividade. Sem exposição longa. O jogador recebe controle perto de uma lata e avista a placa do ferro-velho.
+- Primeira venda (P01): Reciclador: “O que os outros jogam fora ainda tem valor. Traga mais quando encontrar.”
+- Compra (P02): Reciclador: “Esse machado ainda corta, mas o cabo já viu dias melhores.”
+- Quebra (P03): animação breve do cabo partindo após o último tronco. Lenhador: “A lâmina é boa. Procure o ferreiro, ele saberá o que fazer.”
+- Diagnóstico (P04): Ferreiro: “Não jogue fora. Posso salvar a lâmina, mas preciso de um cabo e uma cunha.”
+- Píer (P05): Barqueiro: “A caixa está ali embaixo. Ah, se for à montanha, repare nas marcas antigas.” (O caixote alto é outro objeto.)
+- Reparo (P06): Ferreiro: “Consertar devolve a função. Melhorar faz a ferramenta alcançar o que antes não conseguia.”
+- Parede (P11): Alquimista: “Essas fissuras não são comuns. O cristal do rio reage com elas.”
+- Fecho (P13): Mago: “O mesmo selo gravado aqui apareceu na montanha. Por que alguém o escondeu?” Corte de cena, novo objetivo registrado.
+Cenas acionadas por eventos únicos e puláveis. Nenhuma recompensa, consumo ou desbloqueio deve depender de assistir a animação até o fim.
+6. Missões secundárias e círculo de favores
+S01 — Maré de sucata
+- Região: Píer
+- Pré-requisito: P01
+- Objetivo: Recolher recicláveis extras; vender quando desejar.
+- Recompensa: Moedas por venda
+- Regra: Repetível; garante renda mesmo sem ferramentas
+S02 — Encomendas do lenhador
+- Região: Floresta do Rio
+- Pré-requisito: P07; machado funcional
+- Objetivo: Cortar e entregar troncos pedidos.
+- Recompensa: Moedas
+- Regra: Repetível; apenas tarefas de machado
+S03 — O caixote no alto
+- Região: Píer
+- Pré-requisito: Ver plataforma alta; P08 para concluir
+- Objetivo: Levar 2 tábuas e corda comprada/recebida ao marceneiro; montar escada no ponto indicado.
+- Recompensa: Baú com peças e pista do passado
+- Regra: Opcional; obstáculo visível desde P01
+S04 — Raízes resistentes
+- Região: Floresta do Rio
+- Pré-requisito: P06; machado reforçado
+- Objetivo: Pagar melhoria no ferreiro; cortar raiz grossa marcada.
+- Recompensa: Atalho entre vilarejo e rio; nicho de materiais
+- Regra: Opcional; machado comum não corta raiz
+S05 — Relíquia do mirante
+- Região: Floresta da Montanha
+- Pré-requisito: P10; escada de S03 ou segunda escada fabricada
+- Objetivo: Alcançar saliência e investigar placa antiga.
+- Recompensa: Fragmento complementar; pista da história
+- Regra: Opcional; nenhum item obrigatório atrás da saliência
+S06 — Encomenda de essência
+- Região: Floresta do Rio
+- Pré-requisito: P11
+- Objetivo: Levar cristal adicional e plantas recolhíveis ao alquimista.
+- Recompensa: Essência e serviço de infusão
+- Regra: Opcional; cristal obrigatório de P12 tem fonte separada
+O reciclador fornece ferramentas e peças; o lenhador paga troncos; o ferreiro devolve capacidade de trabalho; o marceneiro processa a madeira e libera mobilidade; o barqueiro fornece pistas; o alquimista abre novas rotas; o mago revela o mistério. NPCs continuam relevantes depois das missões. O lenhador tem só duas missões principais e seus trabalhos são sempre ligados ao machado.
+7. Obstáculos de exploração
+- G01 / Floresta do Rio — Árvores pequenas: visto em Visível desde o início; solução: Machado usado funcional (P02); recompensa: Troncos; trabalho do lenhador. Sem galhos ou madeira coletável no chão.
+- G02 / Píer — Plataforma elevada com caixote: visto em P01; solução: Escada de tábuas e corda (S03); recompensa: Baú opcional. Não bloqueia P05.
+- G03 / Floresta do Rio — Passarela quebrada: visto em P03; solução: Tábuas + receita do marceneiro (P08); recompensa: Margem oposta; trilha da montanha. Retorno continua disponível.
+- G04 / Floresta do Rio — Raiz grossa: visto em P03; solução: Machado reforçado (S04); recompensa: Atalho e nicho opcional. Não exige raiz para fabricar melhoria.
+- G05 / Floresta da Montanha — Pedra comum / veio duro: visto em P08; solução: Picareta usada / reforçada (P09/P10); recompensa: Pedra / minério superficial. Pedra comum no lado acessível.
+- G06 / Floresta da Montanha — Saliência elevada: visto em P09; solução: Escada (S05); recompensa: Relíquia opcional. Alternativa com segunda escada.
+- G07 / Floresta da Montanha — Parede fissurada marcada: visto em P09; solução: Carga de ruptura fictícia (P12); recompensa: Nicho antigo e atalho. Cristal e minério ficam fora do bloqueio.
+O mapa deve registrar obstáculos encontrados e dar pistas visuais consistentes (fissura, textura dura, suporte de escada). Evitar indicar a solução completa cedo demais. Cada retorno deve encurtar uma rota ou dar acesso a algo novo.
+8. Ferramentas, armas e potencial supremo
+- Machado usado (nível 0) — Reciclador; 24 moedas. Compra. Corta árvores pequenas; quebra após P03.
+- Machado comum (nível 1) — Ferreiro; 12 moedas + cabo + cunha. Reparo obrigatório P06. Recupera função; mantém identidade da ferramenta.
+- Machado reforçado (nível 2) — Ferreiro; 10 moedas + 2 minérios ou peça equivalente acessível. Melhoria opcional S04. Corta raízes grossas; +25% resistência proposta.
+- Picareta usada (nível 0) — Ferreiro; 22 moedas. Compra P09. Extrai pedra comum; quebra após P09.
+- Picareta reforçada (nível 1) — Ferreiro; 8 moedas + peça trocada pelas 3 pedras. Reparo e melhoria P10. Libera mineral superficial; + resistência.
+- Escada de madeira (nível 1) — Marceneiro / jogador; 2 tábuas + 1 corda. Receita e construção S03. Alcança pontos altos marcados.
+- Armas / ferramentas (nível 2–3) — Jogador / bancada; Materiais definidos por receita. Melhoria comum futura. Cabos, empunhadura, pequenas melhorias.
+- Arma refinada (nível 3) — Ferreiro; Moedas + liga metálica compatível. Especialização futura. Dano, resistência e recuperação de integridade.
+- Arma infundida (nível 4) — Alquimista; Moedas + essência compatível. Especialização futura. Efeito elemental, especialmente a utilidade.
+- Arma encantada (nível 5) — Mago; Moedas + catalisador rúnico. Especialização futura. Propriedade mágica exclusiva.
+- Potencial supremo (nível Máx.) — Profissionais em cadeia; Moedas + materiais raros + pré-requisitos. Final de arco futuro. Refino, infusão e encantamento compatíveis; preservar identidade.
+Atributos propostos de equipamento: integridade (estado atual), durabilidade máxima, dano/força, velocidade, nível de extração e espaços de efeito (futuros). Separar nível de acesso de poder de combate. Uma picareta com dano alto não deve minerar um veio de nível superior sem o reforço correspondente.
+
+Reparos restauram a condição; melhorias comuns aumentam atributos; especializações liberam propriedades próprias. O ferreiro trabalha estrutura e dano, o alquimista efeitos de essência e o mago encantamentos. O jogador fabrica e melhora itens comuns em bancadas; não substitui o potencial máximo dos especialistas. Uma arma de início pode continuar útil com investimento; definir limites e compatibilidade por família.
+9. Balanço inicial (moedas fictícias)
+Etapa	Movimento	Saldo esperado
+P01	Latas +15	15
+P01	Garrafas +6	21
+P01	Sucatas +10	31
+P02	Machado usado −24	7
+P03	Entrega de 3 troncos +15	22
+P06	Machado −12	10
+P07	Entrega de 5 troncos +20	30
+P09	Picareta usada −22	8
+P10	Picareta + reforço −8	0
+Saldo mínimo no trajeto: 0 moedas (após P10). Coleta de lixo repetível desde P01 garante renda adicional; peças do P05 não são compradas com moedas. Serviços opcionais não são necessários para pagar a rota crítica. Os preços são estimativas para testes. Alterar na planilha e verificar saldos; atualizar o roteiro depois. As peças de P05 e minerais da linha principal não podem ser vendidos antes de seu uso (ou devem ter recuperação garantida).
+10. Evitar bloqueios e manter ritmo
+- Garantir estoque inicial acessível de pelo menos 5 latas, 3 garrafas e 2 sucatas. Recicláveis adicionais reaparecem em pontos seguros.
+- Machado usado e picareta usada só quebram no evento programado da primeira tarefa, não por golpes antes do objetivo. Após o tutorial, desgaste normal com aviso visual.
+- Ferramentas com integridade zero permanecem no inventário e não funcionam; impedir perda definitiva de item necessário ou prever recuperação no NPC.
+- P05 usa uma caixa no nível do chão; o caixote alto de S03 é distinto. O cristal de P12 está na margem acessível após P08; minérios de P11 ficam fora da parede G07.
+- P08 usa bancada comunitária sem exigir construir uma bancada própria; P12 tem estação comunitária. Carga de ruptura é item de fantasia para o jogo, sem receita real.
+- P03/P07 contabilizam entregas válidas à longarina; P03 quebra quando a terceira entrega é registrada. Salvar o estado e garantir transações únicas.
+- Oferecer escolha entre explorar e trabalhar. Evitar repetir coleta obrigatória; alternar tarefas de entrega, conversa, fabricação e descoberta.
+- Introduzir novos sistemas um de cada vez. Melhorias supremas permanecem visíveis como promessa, não como obrigação no Capítulo 1.
+- Testar compra, reparo e entrega com inventário cheio, zero moedas, saída de cena, salvamento e recarregamento.
+11. Modelo de implementação Java (planejamento, não código)
+IDs estáveis P01–P13, S01–S06, G01–G07. QuestState: BLOQUEADA, DISPONIVEL, EM_ANDAMENTO, CONCLUIDA. Equipamento: instanciaId, itemId, nivelExtracao, integridade, durabilidadeMax, atributos e melhorias. Eventos sugeridos: ITEM_VENDIDO, ITEM_COMPRADO, TRONCO_ENTREGUE, FERRAMENTA_QUEBROU, FERRAMENTA_REPARADA, RECURSO_EXTRAIDO, OBSTACULO_ABERTO, DIALOGO_CONCLUIDO. A validação deve ocorrer no gerenciador de missão, não no render.
+12. Checklist de implementação
+- [ ] Inventário vazio, coleta manual e venda de recicláveis.
+- [ ] Comércio de ferramentas usadas e condição visual.
+- [ ] Duas missões do lenhador e longarina.
+- [ ] Quebra programada, cenas e reparo do ferreiro.
+- [ ] Favor do píer e peças recuperáveis.
+- [ ] Marceneiro, tábuas e passarela.
+- [ ] Picareta, pedra e reforço.
+- [ ] Cristal, carga fictícia, parede e atalho.
+- [ ] Mago e gancho narrativo.
+- [ ] Side quests e serviços repetíveis.
+- [ ] Testes de fluxo, inventário e persistência.
+13. Manutenção no GitHub
+Sugestão: guardar este Markdown em docs/01_Progressao_Inicial.md e a planilha em docs/Recomeco_Progressao_Inicial.xlsx. O Markdown é a fonte narrativa; a planilha é o controle de conteúdo e balanceamento. Manter IDs iguais nos dois documentos, no código e nos commits. Na planilha, as colunas Status são para implementação e não representam o estado da missão no jogo.
+
+Histórico: v1.0 — machado recebido do lenhador. v2.0 — início econômico, compra, reparação paga, exploração regional, evolução de ferramentas e mistério dos selos.
