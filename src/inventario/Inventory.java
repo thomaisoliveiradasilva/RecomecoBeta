@@ -37,7 +37,7 @@ public class Inventory {
 
     private void guardarLivroLido(Missao livro) {
         experiencia.registrarProjetoLido();
-        for (int slot=0;slot<40;slot++) {
+        for (int slot=0;slot<30+hotbar.capacidade();slot++) {
             ItemStack item=pilhaEntrega(slot);
             if (item!=null && item.projeto()==livro) {
                 retirarEntrega(slot,1);
@@ -61,7 +61,28 @@ public class Inventory {
 
 	public boolean comprarTerrenoFloresta() { return economia.comprarTerrenoFloresta(PRECO_TERRENO_FLORESTA); }
 
-	private final JornadaLenhador jornada = new JornadaLenhador(this);
+	public final Capitulo capitulo=new Capitulo(this);
+    synchronized boolean cortarMadeira(){
+        if(!hotbar.podeReceberColeta(TipoItem.TABUA) || !hotbar.podeReceberColeta(TipoItem.LENHA))return false;
+        int livres=0;
+        for(int i=0;i<30+hotbar.capacidade();i++)if(i!=30 && pilhaEntrega(i)==null)livres++;
+        if(livres<2 || !consumirMateriais(new ItemStack[]{new ItemStack(TipoItem.MADEIRA,1)}))return false;
+        guardarProduto(TipoItem.TABUA);guardarProduto(TipoItem.LENHA);return true;
+    }
+    boolean entregarPeca(){return guardarProduto(TipoItem.ENGRENAGEM_PRINCIPAL)!=null;}
+    boolean ferramentaProtegida(TipoItem t){return capitulo.ativo() && (t==TipoItem.MACHADO || t==TipoItem.PICARRETA);}
+    public boolean recuperar(TipoItem t){
+        if(t==TipoItem.MACHADO && capitulo.tem(Capitulo.Marco.CABO_PARTIDO) && capitulo.etapa()<7)return false;
+        if(temExemplar(t))return false;
+        capitulo.avisar(hotbar.receberPremio(new ItemStack(t,1))?"Ferramenta recuperada.":"Abra espaço para recuperar a ferramenta.");
+        return true;
+    }
+    int reciclagem(TipoItem t){
+        if(capitulo.ativo() && t==TipoItem.LATINHA)return 3;
+
+        return valorReciclagem(t);
+    }
+    private final JornadaLenhador jornada = new JornadaLenhador(this);
 	public JornadaLenhador jornada() { return jornada; }
 
 	
@@ -93,7 +114,7 @@ public class Inventory {
 	    }
 
 	    // SLOT 0 É DE EQUIPAMENTOS, NÃO DE MATERIAIS.
-	    for (int i = 1; i < Hotbar.TOTAL_SLOTS; i++) {
+	    for (int i = 1; i < hotbar.capacidade(); i++) {
 	        ItemStack pilha = hotbar.getItem(i);
 
 	        if (pilha != null && pilha.getTipo() == tipo) {
@@ -153,8 +174,30 @@ public class Inventory {
         throw new IllegalStateException("Machado sem destino");
     }
 
+    static final int PRECO_MOCHILA = 10;
+
     synchronized Compra comprarNaLoja(TipoItem tipo) {
-		boolean livro = tipo.getNivelLivroMarceneiro() > 0;
+        if(tipo==TipoItem.MOCHILA){
+            if(hotbar.capacidade()+contarMaterial(tipo)>=Hotbar.TOTAL_SLOTS)return new Compra("Limite de mochilas atingido.");
+            if(economia.saldo()<PRECO_MOCHILA)return new Compra("Moedas insuficientes.");
+            int slot=mochila.adicionarERetornarSlot(tipo);
+            if(slot<0)return new Compra("Abra espaço na mochila.");
+            economia.debitar(PRECO_MOCHILA);
+            return new Compra("Selecione a mochila no inventário e pressione U.",new DestinoFabricacao(InventoryArea.MOCHILA,slot));
+        }
+		if(capitulo.oferta(tipo)){
+            int preco=tipo==TipoItem.MACHADO?24:22;
+            if(economia.saldo()<preco)return new Compra("Moedas insuficientes.");
+            ItemStack ferramenta=new ItemStack(tipo,1);
+            if(!hotbar.receberPremio(ferramenta))return new Compra("Abra espaço na mochila.");
+            int slot=0;
+            while(mochila.getItem(slot)!=ferramenta)slot++;
+            var destino=new DestinoFabricacao(InventoryArea.MOCHILA,slot);
+            economia.debitar(preco);
+            capitulo.comprou(tipo);
+            return new Compra(capitulo.fala,destino);
+        }
+        boolean livro = tipo.getNivelLivroMarceneiro() > 0;
 		int preco = tipo.cura()>0 ? tipo.cura() : precoDeCompraNaLoja(tipo);
 		if (preco <= 0 || livro && !experiencia.podeLerLivro(tipo)) return new Compra("Produto indisponível.");
 		if (livro && temExemplar(tipo)) return new Compra("Você já tem um exemplar deste volume.");
@@ -185,7 +228,8 @@ public class Inventory {
         var pilha=pilhaEntrega(slot);
         if(pilha==null || n<1 || n>pilha.getQuantidade())return "Quantidade indisponível.";
         var tipo=pilha.getTipo();
-        int valor=reciclar?valorReciclagem(tipo):tipo.getValorVenda();
+        if(ferramentaProtegida(tipo))return "Ferramenta de trabalho.";
+        int valor=reciclar?reciclagem(tipo):tipo.getValorVenda();
         if(valor<=0)return "Este item não é comprado aqui.";
         if((long)economia.saldo()+(long)n*valor>Integer.MAX_VALUE)return "Limite de moedas atingido.";
         retirarEntrega(slot,n);
@@ -193,7 +237,8 @@ public class Inventory {
     }
 
     synchronized String vender(TipoItem tipo, int quantidade, boolean reciclar) {
-        int preco = reciclar ? valorReciclagem(tipo) : tipo.getValorVenda();
+        if(ferramentaProtegida(tipo))return "Ferramenta de trabalho.";
+        int preco = reciclar ? reciclagem(tipo) : tipo.getValorVenda();
         if(preco<=0) return "Item sem valor nesta loja.";
 		if (quantidade < 1 || contarItensParaVenda(tipo) < quantidade) return "Quantidade indisponível.";
 		int valor = preco * quantidade;
@@ -221,7 +266,12 @@ public class Inventory {
 
     private String pagarVenda(TipoItem tipo,int quantidade,boolean reciclar,int valor){
         economia.creditar(valor);
-        if(reciclar && jornada().reciclar(tipo,quantidade))return "Maré limpa! +100 moedas. Compre o machado do lenhador.";
+        if(reciclar && capitulo.ativo()){
+            int anterior=capitulo.etapa();
+            capitulo.venda(tipo,quantidade);
+            if(anterior==1 && capitulo.etapa()==2)return "Pedido concluído! +10 moedas de bônus.";
+        }
+        else if(reciclar && jornada().reciclar(tipo,quantidade))return "Maré limpa! +100 moedas. Compre o machado do lenhador.";
 		return "Venda concluída. +" + Economia.formatarMoedas(valor) + ".";
 	}
 
@@ -263,10 +313,11 @@ public class Inventory {
 		if (!hotbar.podeAdicionar(produto) && !mochila.podeAdicionar(produto)) {
 			var restante = agruparCusto(custo);
 			if (!consumoAbreEspaco(produto, restante, mochila::getItem, 0, BackpackGrid.COLUNAS * BackpackGrid.LINHAS)
-					&& !consumoAbreEspaco(produto, restante, hotbar::getItem, 1, Hotbar.TOTAL_SLOTS)) return null;
+					&& !consumoAbreEspaco(produto, restante, hotbar::getItem, 1, hotbar.capacidade())) return null;
 		}
 		if (!consumirMateriais(custo)) return null;
 		DestinoFabricacao destino = guardarProduto(produto);
+        if(destino!=null)experiencia.acumular(capitulo.profissoes.bonus(produto));
 		
 		return destino;
 	}
@@ -325,7 +376,7 @@ public class Inventory {
 	        }
 
 	        // COMPLETA COM OS MATERIAIS DA HOTBAR.
-	        for (int i = 1; i < Hotbar.TOTAL_SLOTS && restante > 0; i++) {
+	        for (int i = 1; i < hotbar.capacidade() && restante > 0; i++) {
 	            ItemStack pilha = hotbar.getItem(i);
 
 	            if (pilha == null || pilha.getTipo() != tipo) {
@@ -368,7 +419,7 @@ public class Inventory {
 	}
 
 	synchronized boolean trocarLivroEstudo(int slot) {
-		if (slot <= 0 || slot >= Hotbar.TOTAL_SLOTS) return false;
+		if (slot <= 0 || slot >= hotbar.capacidade()) return false;
 		ItemStack item = hotbar.getItem(slot);
 		if (item == null ? livroEstudo == null : item.getTipo().getNivelLivroMarceneiro() == 0)
 			return false;
@@ -379,9 +430,9 @@ public class Inventory {
 
 	synchronized boolean guardarLivroEstudo(int slotPreferido) {
 		if (livroEstudo == null) return false;
-		if (slotPreferido > 0 && slotPreferido < Hotbar.TOTAL_SLOTS && hotbar.getItem(slotPreferido) == null)
+		if (slotPreferido > 0 && slotPreferido < hotbar.capacidade() && hotbar.getItem(slotPreferido) == null)
 			return trocarLivroEstudo(slotPreferido);
-		for (int slot = 1; slot < Hotbar.TOTAL_SLOTS; slot++) {
+		for (int slot = 1; slot < hotbar.capacidade(); slot++) {
 			if (hotbar.getItem(slot) == null) return trocarLivroEstudo(slot);
 		}
 		for (int slot = 0; slot < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; slot++) {
@@ -439,12 +490,14 @@ public class Inventory {
 	}
 
 	public synchronized void salvarDados(save.DadosSave dados) {
-		experiencia.salvar(dados);
+		dados.inteiro("inventario.slotsAtivos",hotbar.capacidade());
+        experiencia.salvar(dados);
 		economia.salvar(dados);
 		dados.logico("inventario.progressoPorLivro", true);
 		dados.item(CHAVE_LIVRO_ESTUDO, livroEstudo);
 		if (lampioesPendentes > 0) dados.inteiro(CHAVE_LAMPIOES_PENDENTES, lampioesPendentes);
 		dados.inteiro(CHAVE_PECAS_MOTOR_PENDENTES, pecasMotorPendentes);
+        capitulo.salvar(dados);
         jornada.salvar(dados);
         // O slot portátil deixa de existir ao carregar a partida.
         dados.item("inventario.projetoEmLeitura", livroEstudoPortatil != null
@@ -481,6 +534,7 @@ public class Inventory {
             dados = new save.DadosSave();
             new Inventory().salvarDados(dados);
         }
+        capitulo.carregar(dados);
         jornada.carregar(dados);
 	    int totalMochila = BackpackGrid.COLUNAS * BackpackGrid.LINHAS;
 
@@ -518,10 +572,12 @@ public class Inventory {
 	        }
 	    }
 
-	    for (int i = 1; i < hotbarSalva.length; i++) {
+	    int capacidadeSalva=dados.contem("inventario.slotsAtivos")
+                ? dados.intervalo("inventario.slotsAtivos",1,Hotbar.TOTAL_SLOTS) : Hotbar.TOTAL_SLOTS;
+        for (int i = 1; i < hotbarSalva.length; i++) {
 	        hotbarSalva[i] = dados.item("inventario.hotbar." + i);
 
-	        if (!hotbar.aceita(i, hotbarSalva[i])) {
+	        if (i>=capacidadeSalva && hotbarSalva[i]!=null) {
 	            throw new IllegalArgumentException(
 	                    "Item inválido na hotbar: " + i);
 	        }
@@ -536,10 +592,27 @@ public class Inventory {
 	                "Seleção inválida no inventário salvo.");
 	    }
 
-	    // APLICA SOMENTE DEPOIS DA VALIDAÇÃO.
+	    // Nos saves anteriores, mova as pilhas para espaços livres sem descartar excedentes.
+        if (capitulo.ativo() && !dados.contem("inventario.slotsAtivos")) {
+            capacidadeSalva=1;
+            int destino=0;
+            for(int i=1;i<hotbarSalva.length;i++){
+                if(hotbarSalva[i]==null)continue;
+                while(destino<mochilaSalva.length && mochilaSalva[destino]!=null)destino++;
+                if(destino==mochilaSalva.length){
+                    capacidadeSalva=i+1;
+                }else{
+                    mochilaSalva[destino++]=hotbarSalva[i];
+                    hotbarSalva[i]=null;
+                }
+            }
+        }
+
+        // APLICA SOMENTE DEPOIS DA VALIDAÇÃO.
 	    experiencia.carregar(dados);
 
 	    economia = economiaSalva;
+        capitulo.concluirReciclagem();
         jornada.pagarLimpeza();
 	    for (int i = 0; i < mochilaSalva.length; i++) {
 	        mochila.setItem(i, mochilaSalva[i]);
@@ -550,8 +623,9 @@ public class Inventory {
 	        lateral.setItem(i, lateralSalva[i]);
 	    }
 
-	    for (int i = 1; i < hotbarSalva.length; i++) {
-	        hotbar.setItem(i, hotbarSalva[i]);
+	    hotbar.definirCapacidade(capacidadeSalva);
+        for (int i = 1; i < hotbarSalva.length; i++) {
+            hotbar.setItem(i, hotbarSalva[i]);
 	    }
         livroEstudoPortatil=null;
         if (dados.contem("inventario.projetoEmLeitura.tipo")) {

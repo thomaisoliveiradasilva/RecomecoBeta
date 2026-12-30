@@ -192,9 +192,11 @@ public class SceneManager {
 				&& (alvo instanceof WorldMap || alvo instanceof SceneRecursos)) {
 			origem.transferirCargaCarregada(player, alvo);
 		}
-		currentScene = alvo;
+		if(Rota.ativa() && (origem!=worldMap || scene==SceneType.VILAREJO && !main.Game.inventoryMenuAtivo.getInventory().capitulo.tem(inventario.Capitulo.Marco.ABERTURA)))
+            worldMap.prepararDestinoDireto(scene);
+        currentScene = alvo;
 
-		switch (scene) {
+        switch (scene) {
 		case WORLD_MAP -> worldMap.voltarWorldMap();
 		case PIER -> pier.entradaNaPraia();
 		case BEACHPEQUENA -> praiaPequena.entradaNaPraiaPequena();
@@ -204,7 +206,14 @@ public class SceneManager {
 		case SOB_A_PONTE -> sobAPonte.entrarPeloMapa(player);
 		case FLORESTA -> floresta.entrarPeloMapa(player);
 		default -> {
-			if (alvo instanceof RegiaoExploravel regiao) regiao.entrarPeloMapa(player);
+			if (alvo instanceof RegiaoExploravel regiao) {
+                regiao.entrarPeloMapa(player);
+                if(Rota.ativa() && scene==SceneType.VILAREJO && main.Game.inventoryMenuAtivo.getInventory().capitulo.tem(inventario.Capitulo.Marco.ABERTURA)){
+                    if(origem==pier)CenarioDoAbrigo.posicionarNaEntrada(player,303,300);
+                    if(origem==regioes.get(SceneType.FLORESTA_DO_RIO))CenarioDoAbrigo.posicionarNaEntrada(player,1370,300);
+                    if(origem==regioes.get(SceneType.FLORESTA_DA_MONTANHA))CenarioDoAbrigo.posicionarNaEntrada(player,4700,ArteVilarejo.ALTO);
+                }
+            }
 		}
 		}
 
@@ -232,6 +241,7 @@ public class SceneManager {
 	}
 
 	boolean changeScene(SceneType scene, boolean pelaDireita) {
+        if(!Rota.permite(scene))return false;
 		if (scene == null || estaEmTransicao()) {
 			return false;
 		}
@@ -363,20 +373,22 @@ public class SceneManager {
         for(var local:locaisParaSave().values()){
             for(var objeto:local.getObjetosConstrucao()){
                 if(!(objeto instanceof veiculos.Carroca c) || !c.alugada() || c.estaDestruido()) continue;
-                if(local!=vila || Math.abs(c.getHitbox().getCenterX()-FerroVelho.PORTA)>420)
+                if(local!=vila || (c.getHitbox().getCenterX()<RegiaoExploravel.CARROCA_NICO-20 || c.getHitbox().getCenterX()>FerroVelho.PORTA+420))
                     return "Já alugada. Traga a carroça até o ferro-velho para devolver.";
                 if(c.temCargaParaDesmontagem() || c.listarFilaViagem().size()!=1 || c.estaSendoPuxada())
                     return "Esvazie, desengate e solte a carroça para devolver.";
                 vila.objetos.remove(c);
+                vila.atualizarAluguel(false);
                 return "Carroça devolvida.";
             }
         }
         if(!temSaldo) return "Moedas insuficientes.";
-        for(int x:new int[]{FerroVelho.PORTA+185,FerroVelho.PORTA-386,FerroVelho.PORTA+300}){
+        for(int x:new int[]{RegiaoExploravel.CARROCA_NICO,FerroVelho.PORTA+185,FerroVelho.PORTA+300}){
             var c=new veiculos.Carroca(x,300+12-(int)(32*main.Game.WORLD_SCALE));
             if(vila.objetos.stream().anyMatch(o->o.getHitbox().intersects(c.getHitbox()))) continue;
             c.marcarAlugada();
             vila.objetos.add(c);
+            vila.atualizarAluguel(true);
             return "Carroça alugada. Está à "+(x>FerroVelho.PORTA?"direita":"esquerda")+" do ferro-velho.";
         }
         return "Libere espaço ao lado do ferro-velho.";
@@ -438,7 +450,13 @@ public class SceneManager {
 		}
 	}
 
-	public boolean estaEmTransicao() {
+	public void clarearPartida(){
+        opacidade=1f;
+        ultimoTempo=System.nanoTime();
+        transicao=Transicao.CLAREANDO;
+    }
+
+    public boolean estaEmTransicao() {
 		return transicao != Transicao.PARADA;
 	}
 
@@ -576,7 +594,15 @@ public class SceneManager {
 	PontaDePedra getPontaDePedra() { return pontaDePedra; }
 	PassagemEntreIlhas getPassagemEntreIlhas() { return passagemEntreIlhas; }
 	IlhaDaTravessia getIlhaDaTravessia() { return ilhaDaTravessia; }
-	public SobAPonte getSobAPonte() { return sobAPonte; }
+	public void iniciarNoAbrigo(){
+        worldMap.prepararDestinoDireto(SceneType.SOB_A_PONTE);
+        sobAPonte.entrarPeloMapa(player);
+        currentScene=barraca;
+        CenarioDoAbrigo.posicionarNaEntrada(player,BarracaInterior.ENTRADA,BarracaInterior.PISO);
+        player.iniciarIdleAoEntrar();
+    }
+
+    public SobAPonte getSobAPonte() { return sobAPonte; }
 	public BarracaInterior getBarraca() { return barraca; }
 
 	public String proximaLimpeza(){

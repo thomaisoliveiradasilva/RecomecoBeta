@@ -192,7 +192,8 @@ public final class Experiencia {
 		}
 	}
 
-	synchronized void acumular(int quantidade) {
+	synchronized boolean investir(){if(total<=0)return false;total--;return true;}
+    synchronized void acumular(int quantidade) {
 		if (quantidade > 0) total += Math.min(quantidade, Long.MAX_VALUE - total);
 	}
 

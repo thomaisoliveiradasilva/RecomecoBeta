@@ -10,6 +10,7 @@ import main.Game;
 
 public class BarracaInterior extends CenarioDoAbrigo {
     @Override public boolean usaSomDePassoNaMadeira(){return true;}
+    private static final java.awt.image.BufferedImage CAMA=new graficos.Spritsheet("/res/items/TODOS OS ITENS-.png").getSprite(272,416,48,32);
     private static final int ESQUERDA = 160;
     private static final int DIREITA = 480;
     private static final int TETO = 105;
@@ -89,15 +90,7 @@ public class BarracaInterior extends CenarioDoAbrigo {
         g.setColor(new Color(137, 87, 61));
         g.fillRect(ESQUERDA, PISO, DIREITA - ESQUERDA, 4);
 
-        // Colchão baixo, cobertor e caixa de madeira.
-        g.setColor(new Color(62, 43, 39));
-        g.fillRect(338, 252, 108, 18);
-        g.setColor(new Color(204, 170, 116));
-        g.fillRect(342, 244, 100, 16);
-        g.setColor(new Color(85, 119, 110));
-        g.fillRect(363, 244, 79, 20);
-        g.setColor(new Color(119, 150, 133));
-        g.fillRect(363, 246, 79, 4);
+        g.drawImage(CAMA,344,PISO-64,96,64,null);
         g.setColor(new Color(98, 64, 42));
         g.fillRect(271, 245, 30, 25);
         g.setColor(new Color(163, 110, 62));

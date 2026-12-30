@@ -11,7 +11,7 @@ import audios.Audio;
 import graficos.Spritsheet;
 import main.Game;
 
-final class MenuMissoes {
+public final class MenuMissoes {
     static final int LARGURA = 560;
     static final int ALTURA = 336;
     static final Color TINTA = new Color(60, 40, 25);
@@ -23,7 +23,7 @@ final class MenuMissoes {
             .getSprite(2304, 352, LARGURA, ALTURA);
     private static final BufferedImage ATALHO=new Spritsheet("/res/menus/missoes-atalho.png").getSprite(12,6,548,336);
     private long abertura;
-    void abrir(){ abertura=System.nanoTime(); ferreiro=false; selecionada=0; }
+    void abrir(){ inventory.capitulo.consultar(); abertura=System.nanoTime(); ferreiro=false; selecionada=0; }
     static void animar(Graphics g,long inicio) {
         if(inicio==0)return;
         long fase=(System.nanoTime()-inicio)/65000000L;
@@ -36,12 +36,34 @@ final class MenuMissoes {
     private final Inventory inventory;
     private int selecionada;
     private boolean ferreiro;
+    private boolean mostraBento(){
+        return !inventory.jornada().semPedidosBento();
+    }
+
+    // Índices das entradas já descobertas, na ordem de desbloqueio.
+    int[] visiveis(){
+        var c=inventory.capitulo;
+        int p=c.etapa();
+        if(c.noPrologo())return new int[0];
+        var ids=java.util.stream.IntStream.builder();
+        ids.add(0);
+        if(p>=2)ids.add(1);
+        if(p>=3 && c.tem(Capitulo.Marco.ARVORES))ids.add(7);
+        if(p>=5 && !c.bolsa().equals("—"))ids.add(9);
+        if(p>=7)ids.add(4);
+        if(p>=8)ids.add(2);
+        if(p>=9 && c.tem(Capitulo.Marco.PLATAFORMA))ids.add(3);
+        if(p>=9 && c.tem(Capitulo.Marco.ROCHAS))ids.add(8);
+        if(p>=11 && c.tem(Capitulo.Marco.VIU_MIRANTE))ids.add(5);
+        if(p>=12)ids.add(6);
+        return ids.build().toArray();
+    }
     private int linhas(){
         var j=inventory.jornada();
-        return ferreiro?PedidosBento.LISTA.size():j.linhas();
+        return ferreiro?Math.min(j.bento.etapa+1,PedidosBento.LISTA.size()):inventory.capitulo.ativo()?visiveis().length:j.linhas();
     }
     private void trocarPagina(boolean nova){
-        if(ferreiro==nova)return;
+        if(ferreiro==nova || nova && !mostraBento())return;
         ferreiro=nova;
         selecionada=nova?Math.min(inventory.jornada().bento.etapa,PedidosBento.LISTA.size()-1):0;
         Audio.tocarDirecional();
@@ -55,7 +77,7 @@ final class MenuMissoes {
             case KeyEvent.VK_A, KeyEvent.VK_LEFT -> {trocarPagina(false);return;}
             case KeyEvent.VK_D, KeyEvent.VK_RIGHT -> {trocarPagina(true);return;}
             case KeyEvent.VK_W, KeyEvent.VK_UP -> selecionada = Math.max(0, selecionada-1);
-            case KeyEvent.VK_S, KeyEvent.VK_DOWN -> selecionada = Math.min(linhas()-1, selecionada+1);
+            case KeyEvent.VK_S, KeyEvent.VK_DOWN -> selecionada = Math.max(0,Math.min(linhas()-1, selecionada+1));
         }
         if (anterior != selecionada) Audio.tocarDirecional();
     }
@@ -99,7 +121,7 @@ final class MenuMissoes {
         g.fillPolygon(new int[] {x, x + 6, x}, new int[] {y - 4, y, y + 4}, 3);
     }
 
-    static void desenharExclamacao(Graphics g, int x, int y) {
+    public static void desenharExclamacao(Graphics g, int x, int y) {
         double fase = Math.floorMod(System.nanoTime(), PERIODO_EXCLAMACAO) / (double) PERIODO_EXCLAMACAO;
         int salto = (int) Math.round(2 * (1 - Math.cos(fase * 2 * Math.PI)));
         g.drawImage(EXCLAMACAO, x, y - salto, null);
@@ -120,10 +142,10 @@ final class MenuMissoes {
 
     private void tabelaBento(Graphics d,int painel){
         var b=inventory.jornada().bento;
-        int escolha=Math.min(selecionada,PedidosBento.LISTA.size()-1);
+        int escolha=Math.min(selecionada,linhas()-1);
         d.drawString("Bento • Ferreiro",painel,y()+31);
         d.setFont(d.getFont().deriveFont(10f));
-        for(int i=0;i<PedidosBento.LISTA.size();i++){
+        for(int i=0;i<linhas();i++){
             var pedido=PedidosBento.LISTA.get(i);
             var linha=slot(i);
             d.setColor(OURO);
@@ -147,7 +169,98 @@ final class MenuMissoes {
         d.drawString("Fale com Bento na bigorna para aceitar o pedido ou entregar materiais.",x()+14,y()+305);
     }
 
+    static int paragrafo(Graphics d,String texto,int px,int py,int largura){
+        String linha="";
+        for(String palavra:texto.split(" ")){
+            if(palavra.isEmpty())continue;
+            String proxima=linha.isEmpty()?palavra:linha+" "+palavra;
+            if(!linha.isEmpty() && d.getFontMetrics().stringWidth(proxima)>largura){
+                d.drawString(linha,px,py);py+=14;linha=palavra;
+            }else linha=proxima;
+        }
+        d.drawString(linha,px,py);
+        return py+14;
+    }
+
+    static items.TipoItem iconeAtual(Capitulo c){
+        return switch(c.etapa()){
+            case 4 -> items.TipoItem.PONTA_MACHADO;
+            case 2,6 -> items.TipoItem.MACHADO;
+            case 3,7 -> items.TipoItem.MADEIRA;
+            case 5 -> c.tem(Capitulo.Marco.BILHETE) && !c.tem(Capitulo.Marco.BARQUEIRO)?items.TipoItem.PERGAMINHO:items.TipoItem.CAIXA_PAPELAO;
+            case 8 -> items.TipoItem.TABUA;
+            case 9 -> c.tem(Capitulo.Marco.ROCHAS) && !c.tem(Capitulo.Marco.PICARETA_USADA)?items.TipoItem.PICARRETA:items.TipoItem.PEDRA;
+            case 10 -> c.tem(Capitulo.Marco.REFORCO)?items.TipoItem.ENGRENAGEM_PRINCIPAL:items.TipoItem.PEDRA;
+            case 11 -> items.TipoItem.MINERIO_FERRO;
+            case 12,13,14 -> items.TipoItem.RUBI;
+            default -> items.TipoItem.LATINHA;
+        };
+    }
+
+    static void painelMissao(Graphics d, Capitulo c,int px,int y,String nome,String detalhe,items.TipoItem icone,int atual){
+        d.setColor(TINTA);d.setFont(d.getFont().deriveFont(12f));
+        d.drawString(nome,px,y+34);
+        d.setFont(d.getFont().deriveFont(11f));
+        if(atual==0 && c.etapa()==1){
+            desenharImagem(d,items.TipoItem.LATINHA.getSprite(),px+1,y+49,30,35);
+            desenharImagem(d,items.TipoItem.GARRAFA_VIDRO.getSprite(),px+1,y+93,30,35);
+            d.drawString("Latinha",px+36,y+63);
+            d.drawString(c.latasVendidas()+" / 5",px+36,y+79);
+            d.drawString("Garrafa de vidro",px+36,y+107);
+            d.drawString(c.garrafasVendidas()+" / 3",px+36,y+123);
+            paragrafo(d,"Recolha no píer e venda ao Nicolas no ferro-velho.",px,y+153,132);
+            d.drawString("Bônus   10 moedas",px,y+219);
+        }else{
+            boolean toras=atual==2 || atual==0 && (c.etapa()==3 || c.etapa()==7 || c.faltaTroncoNaPonte());
+            desenharImagem(d,toras?MenuSerraCircular.TRONCO_GRANDE:icone.getSprite(),px+38,y+49,54,42);
+            paragrafo(d,detalhe,px,y+114,133);
+        }
+        d.drawString("Etapa "+Math.min(c.etapa(),13)+" de 13",px,y+251);
+
+    }
+
+    private void diario(Graphics d){
+        var c=inventory.capitulo;
+        String[] nomes={c.etapa()==4?"Conserte o machado":c.etapa()==3 || c.etapa()==7?"Serviço do lenhador":"De mãos vazias","Reciclagem","Encomendas","Caixote alto","Raiz resistente","Relíquia","Essência","Floresta do Rio","Montanha","Bolsa de missão"};
+        String[] detalhes={c.objetivo(),"Recolha recicláveis no píer e venda ao Nico. Escolha Vender itens e pressione U na mochila.",
+            "Após a passarela, leve três toras à longarina do rio por 15 moedas. "+c.extras(),
+            "Depois da ponte, procure o marceneiro. Use duas tábuas e corda para obter a escada do píer.",
+            "Reforce o machado perto de Bento e corte a raiz no rio.",
+            "Use a escada no mirante da montanha após reforçar a picareta.",
+            "Após descobrir o selo, leve uma flor e uma gema do rio à alquimista.",
+            c.tem(Capitulo.Marco.ARVORES)?"Árvores pequenas e longarina na margem oeste. "+(c.tem(Capitulo.Marco.PONTE)?"A passarela leva à montanha.":"Explore a margem."):"Siga a placa do machado na vila.",
+            c.tem(Capitulo.Marco.VEIO)?"Veios duros exigem reforço. "+(c.tem(Capitulo.Marco.VIU_FISSURA)?"Há uma marca na fissura.":"Explore a trilha."):"Atravesse o rio para explorar a montanha.",
+            c.bolsa()+(c.tem(Capitulo.Marco.ESCADA_PRONTA)?" • Escada":"")+(c.tem(Capitulo.Marco.ESSENCIA)?" • Essência":"")};
+        var icones=new items.TipoItem[]{items.TipoItem.LATINHA,items.TipoItem.GARRAFA_VIDRO,items.TipoItem.MADEIRA,items.TipoItem.CAIXA_PAPELAO,items.TipoItem.MACHADO,items.TipoItem.RUBI,items.TipoItem.PO_DE_FERRO,items.TipoItem.TABUA,items.TipoItem.PICARRETA,items.TipoItem.ENGRENAGEM_PRINCIPAL};
+        icones[0]=iconeAtual(c);
+        icones[3]=items.TipoItem.TABUA;
+        icones[5]=items.TipoItem.ESCADA;
+        var marcos=new Capitulo.Marco[]{Capitulo.Marco.BAU_ALTO,Capitulo.Marco.RAIZ,Capitulo.Marco.MIRANTE,Capitulo.Marco.ESSENCIA};
+        d.setFont(d.getFont().deriveFont(10f));
+        int[] ids=visiveis();
+        if(ids.length==0){
+            d.setColor(TINTA);
+            d.drawString("Nenhuma missão ativa",x()+398,y()+37);
+            TeclasMenu.linha(d,"M   Fechar",x()+26,y()+310);
+            return;
+        }
+        selecionada=Math.min(selecionada,ids.length-1);
+        int atual=ids[selecionada];
+        for(int pos=0;pos<ids.length;pos++){
+            int i=ids[pos];
+            var r=slot(pos);
+            desenharImagem(d,icones[i].getSprite(),r.x+7,r.y+6,19,19);
+            d.setColor(OURO);d.drawString(nomes[i],r.x+31,r.y+20);
+            if(i>=3 && i<=6 && c.tem(marcos[i-3]))d.drawString("✓",r.x+120,r.y+20);
+            if(pos==selecionada)graficos.SeletorAnimado.desenhar(d,r,OURO);
+        }
+        int px=x()+398;
+        painelMissao(d,c,px,y(),nomes[atual],detalhes[atual],icones[atual],atual);
+        TeclasMenu.linha(d,(ids.length>1?"W / S   Selecionar       ":"")+(mostraBento()?"D   Ferreiro       ":"")+"M   Fechar",x()+26,y()+310);
+    }
+
     void render(Graphics g, boolean janelaSeparada, boolean foco) {
+
         Graphics d = g.create();
         try {
             var jornada = inventory.jornada();
@@ -163,7 +276,8 @@ final class MenuMissoes {
             } else desenharFundo(d,"Trabalhos da vila",false);
             d.setColor(TINTA);
             int painel = x()+400;
-            for (int i=0;i<Hotbar.TOTAL_SLOTS;i++) {
+            inventory.getHotbar().mascarar(d,x()+34,y()+223);
+            for (int i=0;i<inventory.getHotbar().capacidade();i++) {
                 var pilha=inventory.getHotbar().getItem(i);
                 if(pilha==null) continue;
                 int px=x()+34+i*31;
@@ -172,9 +286,10 @@ final class MenuMissoes {
             }
             d.setFont(new Font(Font.SANS_SERIF,Font.BOLD,12));
             d.setFont(d.getFont().deriveFont(10f));
-            d.drawString(ferreiro?"← Outros trabalhos":"Ferreiro →",x()+248,y()+215);
+            if(mostraBento())d.drawString(ferreiro?"← Outros trabalhos":"Ferreiro →",x()+248,y()+215);
             d.setFont(d.getFont().deriveFont(12f));
             if(ferreiro){tabelaBento(d,painel);return;}
+            if(inventory.capitulo.ativo()){diario(d);return;}
             d.drawString(jornada.procuraNico()?"Nico • Ferro-velho":"Velho lenhador",painel,y()+31);
             var extra=jornada.servico();
             if(extra!=null){

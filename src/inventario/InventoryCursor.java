@@ -556,7 +556,7 @@ public class InventoryCursor {
 
 		case HOTBAR:
 
-			if (hotbar.getIndice() < hotbar.TOTAL_SLOTS - 1) {
+			if (hotbar.getIndice() < hotbar.capacidade() - 1) {
 				hotbar.direita();
 
 			} else {
@@ -638,7 +638,7 @@ public class InventoryCursor {
 
 			// MOVIMENTA ENTRE OS DEZ SLOTS DA HOTBAR.
 			if (dx != 0) {
-				hotbar.setIndice(Math.floorMod(hotbar.getIndice() + dx, Hotbar.TOTAL_SLOTS));
+				hotbar.setIndice(Math.floorMod(hotbar.getIndice() + dx, hotbar.capacidade()));
 			}
 
 			// CIMA VOLTA PARA A ÚLTIMA LINHA.

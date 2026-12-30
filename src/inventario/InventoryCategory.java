@@ -6,6 +6,7 @@ public enum InventoryCategory {
 	CONTRUIR("Construção"),
 	ESTUDOS("Ler e Estudar"),
 	CRIAR("Itens"),
+	PROFISSOES("Profissões"),
 	MAPA("Mapa"),
 	MISSOES("Missões"),
 	OPCAO("Opções");

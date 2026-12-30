@@ -143,14 +143,14 @@ final class MenuAmolador {
             int linha = indice / BackpackGrid.COLUNAS;
             int coluna = indice % BackpackGrid.COLUNAS;
             if (dx > 0 && coluna == BackpackGrid.COLUNAS - 1) selecionar(InventoryArea.AMOLADOR, 0);
-            else if (dy > 0 && linha == BackpackGrid.LINHAS - 1) selecionar(InventoryArea.HOTBAR, coluna);
+            else if (dy > 0 && linha == BackpackGrid.LINHAS - 1) selecionar(InventoryArea.HOTBAR, Math.min(coluna,menu.getHotbar().capacidade()-1));
             else selecionar(foco, Math.clamp(linha + dy, 0, BackpackGrid.LINHAS - 1) * BackpackGrid.COLUNAS
                     + Math.clamp(coluna + dx, 0, BackpackGrid.COLUNAS - 1));
         } else {
             if (dy < 0) selecionar(InventoryArea.MOCHILA, (BackpackGrid.LINHAS - 1) * BackpackGrid.COLUNAS
                     + Math.min(indice, BackpackGrid.COLUNAS - 1));
-            else if (dx > 0 && indice == Hotbar.TOTAL_SLOTS - 1) selecionar(InventoryArea.AMOLADOR, 0);
-            else selecionar(foco, Math.clamp(indice + dx, 0, Hotbar.TOTAL_SLOTS - 1));
+            else if (dx > 0 && indice == menu.getHotbar().capacidade() - 1) selecionar(InventoryArea.AMOLADOR, 0);
+            else selecionar(foco, Math.clamp(indice + dx, 0, menu.getHotbar().capacidade() - 1));
         }
     }
 
@@ -184,7 +184,7 @@ final class MenuAmolador {
             tocarSlot(dividir);
             return;
         }
-        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+        for (int i = 0; i < menu.getHotbar().capacidade(); i++) {
             if (!MenuLojaVovo.slotHotbarAmolador(i).contains(x, y)) continue;
             selecionar(InventoryArea.HOTBAR, i);
             tocarSlot(dividir);
@@ -213,6 +213,7 @@ final class MenuAmolador {
             p.drawString("Mochila", 40, 43);
             p.setColor(TINTA);
             p.drawString("Hotbar", 29, 219);
+            menu.getHotbar().mascarar(p,29,223);
             desenharInventario(p);
             desenharPista(p);
             desenharFerramenta(p);
@@ -237,7 +238,7 @@ final class MenuAmolador {
             Rectangle slot = MenuLojaVovo.slotMochilaAmolador(i);
             menu.desenharItemMochila(g, mochila.getItem(i), slot.x, slot.y);
         }
-        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+        for (int i = 0; i < menu.getHotbar().capacidade(); i++) {
             Rectangle slot = MenuLojaVovo.slotHotbarAmolador(i);
             menu.desenharItemHotbar(g, menu.getHotbar().getItem(i), slot.x, slot.y);
         }

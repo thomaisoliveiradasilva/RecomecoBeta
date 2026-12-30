@@ -362,7 +362,7 @@ public final class MenuConstrucao {
 		}
 		if (foco == Foco.HOTBAR) {
 			if (dx != 0) {
-				indiceHotbar = Math.floorMod(indiceHotbar + dx, Hotbar.TOTAL_SLOTS);
+				indiceHotbar = Math.floorMod(indiceHotbar + dx, inventario.getHotbar().capacidade());
 			} else if (dy < 0) {
 				int destino = inventario.temItemNoCursor() ? -1 : receitaAcimaDaHotbar();
 				if (destino >= 0) {
@@ -385,7 +385,7 @@ public final class MenuConstrucao {
 			int coluna = mochila.getColuna() + dx;
 			int linha = mochila.getLinha() + dy;
 			if (linha == BackpackGrid.LINHAS) {
-				indiceHotbar = mochila.getColuna();
+				indiceHotbar = Math.min(mochila.getColuna(), inventario.getHotbar().capacidade()-1);
 				foco = Foco.HOTBAR;
 			} else if (coluna == BackpackGrid.COLUNAS && !inventario.temItemNoCursor()) {
 				int destino = encontrarReceitaNaColuna(0, Math.min(mochila.getLinha(), LINHAS_RECEITAS - 1), -1);
@@ -447,7 +447,7 @@ public final class MenuConstrucao {
 	private int hotbarAlinhada(double centro) {
 		int melhorSlot = 0;
 		double menorDistancia = Double.POSITIVE_INFINITY;
-		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+		for (int i = 0; i < inventario.getHotbar().capacidade(); i++) {
 			double distancia = Math.abs(slotHotbar(i).getCenterX() - centro);
 			if (distancia < menorDistancia) {
 				menorDistancia = distancia;
@@ -487,7 +487,7 @@ public final class MenuConstrucao {
 				return;
 			}
 		}
-		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+		for (int i = 0; i < inventario.getHotbar().capacidade(); i++) {
 			if (slotHotbar(i).contains(mouseX, mouseY)) {
 				indiceHotbar = i;
 				foco = Foco.HOTBAR;
@@ -613,7 +613,7 @@ public final class MenuConstrucao {
 
 	private void renderHotbar(Graphics g, CometaFabricacao cometa, long tempoCometa) {
 		Hotbar hotbar = inventario.getHotbar();
-		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+		for (int i = 0; i < inventario.getHotbar().capacidade(); i++) {
 			desenharSlotComProduto(g, hotbar.getItem(i), slotHotbar(i), InventoryArea.HOTBAR, i, cometa, tempoCometa);
 		}
 	}

@@ -117,7 +117,7 @@ public final class MenuSerraCircular {
                     else if (dono.temItemNoCursor()) area = Area.MOTOR;
                     else area = totalCortes() > 0 ? Area.BOTOES : Area.CORTES;
                 } else if (dx != 0) {
-                    focarHotbar(Math.floorMod(indiceBarra + dx, Hotbar.TOTAL_SLOTS));
+                    focarHotbar(Math.floorMod(indiceBarra + dx, dono.getHotbar().capacidade()));
                 }
             }
             case ENTRADA -> {
@@ -263,7 +263,7 @@ public final class MenuSerraCircular {
                 return acionarInventario(slot);
             }
         }
-        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+        for (int i = 0; i < dono.getHotbar().capacidade(); i++) {
             Rectangle slot = slotHotbar(i);
             if (slot.contains(ponto)) {
                 focarHotbar(i);
@@ -355,7 +355,7 @@ public final class MenuSerraCircular {
                 Rectangle slot = slotMochila(i);
                 dono.desenharItemMochila(desenho, mochila().getItem(i), slot.x - 1, slot.y);
             }
-            for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+            for (int i = 0; i < dono.getHotbar().capacidade(); i++) {
                 Rectangle slot = slotHotbar(i);
                 dono.desenharItemHotbar(desenho, dono.getHotbar().getItem(i), slot.x, slot.y);
             }

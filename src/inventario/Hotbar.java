@@ -18,6 +18,26 @@ public class Hotbar {
 	private static final BufferedImage FUNDO_PAINEL = new Spritsheet("/res/menus/hotbar.png").getSprite(0, 48, 80, 16);
 	private final ItemStack[] slots;
 	private int indice;
+    private int capacidade = TOTAL_SLOTS;
+
+    public int capacidade() { return capacidade; }
+
+    void definirCapacidade(int total) {
+        capacidade = Math.clamp(total, 1, TOTAL_SLOTS);
+        indice = Math.min(indice, capacidade - 1);
+    }
+
+    void mascarar(Graphics g, int x, int y) {
+        if (capacidade == TOTAL_SLOTS) return;
+        Graphics painel = g.create();
+        int inicio = x + capacidade * 31;
+        int largura = (TOTAL_SLOTS - capacidade) * 31;
+        painel.setColor(new java.awt.Color(0xffa365));
+        painel.fillRect(inicio, y-1, largura+2, 33);
+        painel.setColor(new java.awt.Color(0x38191c));
+        painel.drawLine(inicio,y,inicio,y+30);
+        painel.dispose();
+    }
 	private LGrid lateral;
 	private BackpackGrid mochila;
 	private int equipamentoSelecionado;
@@ -162,7 +182,7 @@ public class Hotbar {
 	}
 
 	private int encontrarEspacoFerramentaColetada() {
-		for (int i = 1; i < TOTAL_SLOTS; i++) {
+		for (int i = 1; i < capacidade; i++) {
 			if (slots[i] == null) {
 				return i;
 			}
@@ -286,7 +306,7 @@ public class Hotbar {
 			throw new IllegalArgumentException("Seleção da hotbar inválida no save.");
 		}
 
-		indice = slotSelecionado;
+		indice = Math.min(slotSelecionado, capacidade-1);
 		equipamentoSelecionado = equipamento;
 		cursorEquipamento = equipamento;
 		seletorAberto = false;
@@ -367,7 +387,7 @@ public class Hotbar {
 	private int encontrarSlotDisponivel(TipoItem tipo) {
 		int primeiroSlot = lateral == null && tipo.podeEquiparNaLateral() ? 0 : 1;
 
-		for (int i = primeiroSlot; i < slots.length; i++) {
+		for (int i = primeiroSlot; i < capacidade; i++) {
 
 			ItemStack pilha = slots[i];
 
@@ -377,7 +397,7 @@ public class Hotbar {
 		}
 
 		// SE NÃO EXISTIR UMA PILHA COMPATÍVEL, PROCURA UM SLOT VAZIO.
-		for (int i = primeiroSlot; i < slots.length; i++) {
+		for (int i = primeiroSlot; i < capacidade; i++) {
 
 			if (slots[i] == null) {
 				return i;
@@ -426,7 +446,7 @@ public class Hotbar {
 
 		// SE ESTIVER NO PRIMERIO SLOT VAI PARA O ULTIMO
 		if (indice == 0) {
-			indice = TOTAL_SLOTS - 1;
+			indice = capacidade - 1;
 		} else {
 			indice--;
 		}
@@ -438,7 +458,7 @@ public class Hotbar {
 	public void direita() {
 
 		// SE ESTIVER NO ULTIMO SLOT, VOLTA PARA O PRIMEIRO
-		if (indice == TOTAL_SLOTS - 1) {
+		if (indice == capacidade - 1) {
 			indice = 0;
 		} else {
 			indice++;
@@ -468,7 +488,7 @@ public class Hotbar {
 	}
 
 	public void selecionar(int indice) {
-		if (indice >= 0 && indice < TOTAL_SLOTS) {
+		if (indice >= 0 && indice < capacidade) {
 			this.indice = indice;
 		}
 	}
@@ -494,13 +514,13 @@ public class Hotbar {
 
 	public void setIndice(int indice) {
 
-		selecionar(indice);
+		selecionar(Math.min(indice, capacidade-1));
 	}
 
 	static final int Y_CENARIO = 8;
 
 	int larguraCenario() {
-		return hotbar.getWidth();
+		return capacidade*32+2;
 	}
 
 	int alturaCenario() {
@@ -513,7 +533,7 @@ public class Hotbar {
 
 	int indiceNoCenario(int x, int y) {
 		int localX = x - xCenario();
-		if (localX < 0 || localX >= TOTAL_SLOTS * 32 || y < Y_CENARIO || y >= Y_CENARIO + alturaCenario()) return -1;
+		if (localX < 0 || localX >= capacidade * 32 || y < Y_CENARIO || y >= Y_CENARIO + alturaCenario()) return -1;
 		return localX / 32;
 	}
 
@@ -527,48 +547,26 @@ public class Hotbar {
         desenharBarra(g, x, y);
         Graphics dicas=g.create();
         try {
-            tecla(dicas,"Q",x-5,y+2);
-            tecla(dicas,"O",x+larguraCenario()+5,y+2);
+            if(capacidade>1) tecla(dicas,"Q",x-5,y+2);
+            if(capacidade>1) tecla(dicas,"O",x+larguraCenario()+5,y+2);
             tecla(dicas,"U",x-5,y+alturaCenario()-9);
             tecla(dicas,"SPACE",x+16,y+alturaCenario()+1);
         } finally { dicas.dispose(); }
 	}
 
 	private void tecla(Graphics g,String texto,int centro,int y) {
-        if(input.Dicas.xbox()){
-            int w=texto.equals("U")?13:18;
-            TeclasMenu.tecla(g,centro-w/2,y-1,w,13,texto);
-            return;
-        }
-        int largura=texto.length()*4+5;
-        int x=centro-largura/2;
-        g.setColor(MenuMissoes.TINTA);
-        TeclasMenu.base(g,x,y,largura,10);
-        for(int i=0;i<texto.length();i++){
-            int pixels=switch(texto.charAt(i)){
-                case 'Q' -> 0b010_101_101_111_011;
-                case 'O' -> 0b111_101_101_101_111;
-                case 'U' -> 0b101_101_101_101_111;
-                case 'S' -> 0b111_100_111_001_111;
-                case 'P' -> 0b111_101_111_100_100;
-                case 'A' -> 0b010_101_111_101_101;
-                case 'C' -> 0b111_100_100_100_111;
-                case 'E' -> 0b111_100_110_100_111;
-                default -> 0;
-            };
-            for(int bit=0;bit<15;bit++) if((pixels & (1<<(14-bit)))!=0)
-                g.fillRect(x+3+i*4+bit%3,y+2+bit/3,1,1);
-        }
+        int largura=texto.equals("SPACE") ? (input.Dicas.xbox()?18:40) : 13;
+        TeclasMenu.tecla(g,centro-largura/2,y-1,largura,13,texto);
     }
 
     // PRANCHAS DE VERIFICAÇÃO DOS ASSETS. O JOGO USA render() NA CAMADA
 	// COMPARTILHADA.
 	public void renderNaTela(Graphics g, int x, int y, int largura, int altura, double escalaCena) {
 		int escala = Math.max(1, Math.min((int) Math.ceil(escalaCena),
-				Math.min(largura / hotbar.getWidth(), altura / (hotbar.getHeight() + 8))));
+				Math.min(largura / larguraCenario(), altura / (hotbar.getHeight() + 8))));
 		java.awt.Graphics2D desenho = (java.awt.Graphics2D) g.create();
 		try {
-			desenho.translate(x + (largura - hotbar.getWidth() * escala) / 2,
+			desenho.translate(x + (largura - larguraCenario() * escala) / 2,
 					y + altura - (hotbar.getHeight() + 8) * escala);
 			desenho.scale(escala, escala);
 			desenho.setRenderingHint(java.awt.RenderingHints.KEY_INTERPOLATION,
@@ -586,10 +584,12 @@ public class Hotbar {
 	void desenharBarra(Graphics g, int x, int y, int slotEmVoo) {
 
 		// DESENHA O SPRITE DA HOTBAR
-		g.drawImage(hotbar, x, y, null);
+		int fim=x+capacidade*32;
+        g.drawImage(hotbar,x,y,fim,y+34,0,0,capacidade*32,34,null);
+        g.drawImage(hotbar,fim,y,fim+2,y+34,320,0,322,34,null);
 
 		// DESENHA O ÍCONE E A QUANTIDADE DE CADA SLOT OCUPADO.
-		for (int i = 0; i < slots.length; i++) {
+		for (int i = 0; i < capacidade; i++) {
 
 			ItemStack pilha = getItem(i);
 
@@ -630,7 +630,7 @@ public class Hotbar {
 
 	// METODO GET AND SET
 	public boolean aceita(int indice, ItemStack item) {
-		return indice >= 0 && indice < TOTAL_SLOTS
+		return indice >= 0 && indice < TOTAL_SLOTS && (item==null || indice<capacidade)
 				&& (indice != 0 || item == null || item.getTipo().podeEquiparNaLateral());
 	}
 

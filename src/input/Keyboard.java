@@ -581,7 +581,8 @@ public class Keyboard implements KeyListener, FocusListener {
                 }
                 if(tecla==KeyEvent.VK_J && !jPressionado){
                     jPressionado=true;
-                    cena.falarComLenhador(player);
+                    if(world.Rota.conversaExterna(cena))jornada.avancarFala();
+                    else cena.falarComLenhador(player);
                 }
                 return;
             }
@@ -887,7 +888,8 @@ public class Keyboard implements KeyListener, FocusListener {
 			return;
 		}
 
-		if (inventoryMenu.estaComMissoesAbertas()) {
+		if(inventoryMenu.teclaProfissao(tecla))return;
+        if (inventoryMenu.estaComMissoesAbertas()) {
 			pararComandosDoPlayer();
 			if (tecla == KeyEvent.VK_J && !novoPressionamentoJ) return;
 			if (tecla == KeyEvent.VK_K || tecla == KeyEvent.VK_ESCAPE) voltarEdicaoPressionado = true;
@@ -1064,7 +1066,7 @@ public class Keyboard implements KeyListener, FocusListener {
 				}
 			}
 			else if (tecla == KeyEvent.VK_U && novoPressionamentoU) {
-				inventoryMenu.alternarFiltroCatalogo();
+				if(!inventoryMenu.usarMochila())inventoryMenu.alternarFiltroCatalogo();
 			}
 
 			// IMPORTANTE:
@@ -1108,7 +1110,7 @@ public class Keyboard implements KeyListener, FocusListener {
 		}
 
 		if (novoPressionamentoJ && !inventoryMenu.getHotbar().seletorEquipamentosAberto()
-				&& Game.sceneManager.getCurrentScene().falarComLenhador(player)) {
+				&& (world.Rota.interagir(Game.sceneManager.getCurrentScene(),player) || Game.sceneManager.getCurrentScene().falarComLenhador(player))) {
 			pararColetaContinua();
 			pararDescarteContinuo();
 			repeticaoItemParar();

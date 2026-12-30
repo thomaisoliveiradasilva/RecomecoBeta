@@ -522,9 +522,10 @@ public abstract class SceneRecursos extends Scene {
 
 		for (Objeto obj : objetos) {
 			if (obj instanceof Pedra pedra && obj.consumirDropAntecipado()) {
-				coletorItens.soltarRecursos(items.TipoItem.PEDRA, 5, obj.getHitbox(), plataformas, getLarguraCenario());
+				int reserva=Rota.minerar(this,pedra);
+                coletorItens.soltarRecursos(items.TipoItem.PEDRA, 5-(pedra.getMinerio()==null?reserva:0), obj.getHitbox(), plataformas, getLarguraCenario());
 				if (pedra.getMinerio() != null)
-					coletorItens.soltarRecursos(pedra.getMinerio(), 6, obj.getHitbox(), plataformas, getLarguraCenario());
+					coletorItens.soltarRecursos(pedra.getMinerio(), 6-reserva, obj.getHitbox(), plataformas, getLarguraCenario());
 			}
 		}
 
@@ -707,7 +708,18 @@ public abstract class SceneRecursos extends Scene {
 
 			int extraidasAntes = troncoAlvo != null ? troncoAlvo.getMadeirasExtraidas() : 0;
 
-			boolean acertou = alvo.receberGolpe(ferramenta);
+			if(!Rota.podeGolpear(alvo,ferramenta.getTipo()))return;
+            boolean emPe=troncoAlvo!=null && troncoAlvo.getEstado()==ArvoreQuadrada.Estado.EM_PE;
+            boolean acertou = alvo.receberGolpe(ferramenta);
+            if(acertou && emPe && ferramenta.getTipo()==items.TipoItem.MACHADO && Rota.ativa() && Rota.noRio()
+                    && Game.inventoryMenuAtivo.getInventory().capitulo.golpeNaArvore(
+                        troncoAlvo.getEstado()==ArvoreQuadrada.Estado.CAINDO,
+                        (int)player.getHitbox().getCenterX()+18,(int)player.getHitbox().getMaxY())){
+                player.confirmarImpactoFerramenta();
+                Rota.quebrarCabo();
+                return;
+            }
+            if(acertou && Rota.ativa())Game.inventoryMenuAtivo.getInventory().capitulo.impacto(ferramenta.getTipo());
 			if (acertou) {
 				efeitosImpacto.add(new EfeitoImpacto(alvo, (int) player.getHitbox().getCenterX(), contato));
 

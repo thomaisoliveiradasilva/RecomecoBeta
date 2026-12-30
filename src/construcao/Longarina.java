@@ -256,7 +256,7 @@ public class Longarina extends MoverConstrucao {
 				|| troncos.contains(tronco))
 			return false;
 		tronco.vy = 0;
-		troncos.add(tronco);
+		if(!doLenhador || !world.Rota.ativa())troncos.add(tronco);
 		return true;
 	}
 

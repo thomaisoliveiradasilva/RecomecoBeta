@@ -162,7 +162,7 @@ public final class MenuFornalha {
                         foco = Math.clamp(indice - 6, 0, INICIO_MINERIOS - 1);
                     }
                 } else {
-                    barra.selecionar(Math.floorMod(indice + dx, Hotbar.TOTAL_SLOTS));
+                    barra.selecionar(Math.floorMod(indice + dx, dono.getHotbar().capacidade()));
                 }
             }
         }
@@ -183,7 +183,7 @@ public final class MenuFornalha {
                 return;
             }
         }
-        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+        for (int i = 0; i < dono.getHotbar().capacidade(); i++) {
             Rectangle slot = slotHotbar(i);
             if (slot.contains(mouseX, mouseY)) {
                 clicarInventario(Area.HOTBAR, i, slot);
@@ -323,7 +323,7 @@ public final class MenuFornalha {
                 Rectangle area = slotMochila(i);
                 dono.desenharPilhaNoSlot(desenho, mochila().getItem(i), area);
             }
-            for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+            for (int i = 0; i < dono.getHotbar().capacidade(); i++) {
                 Rectangle area = slotHotbar(i);
                 dono.desenharPilhaNoSlot(desenho, dono.getHotbar().getItem(i), area);
             }

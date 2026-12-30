@@ -24,7 +24,16 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
 
     private record Paleta(int ceu, int distante, int proxima, int terra, int borda) {}
 
-    private final RegiaoMapa regiao;
+    final RegiaoMapa regiao;
+    static final int CARROCA_NICO=1364;
+    private veiculos.Carroca mostruario;
+    private boolean alugada;
+    private int checarAluguel;
+    void atualizarAluguel(boolean valor){alugada=valor;checarAluguel=30;}
+    boolean pertoDaCarroca(Player p){
+        return regiao==RegiaoMapa.VILAREJO && !alugada && !p.estaPuxandoCarroca()
+            && Math.abs(p.getHitbox().getMaxY()-PISO)<50 && p.getHitbox().intersects(CARROCA_NICO-8,PISO-75,162,75);
+    }
     private final RioLateral rio;
     @Override NadoCosteiro nadoParaSave() { return rio == null ? null : rio.nadoParaSave(); }
     private final List<Rectangle> patamares = new ArrayList<>();
@@ -35,6 +44,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         super(jogador, hotbar, regiao.largura, PISO);
         this.regiao = regiao;
         if(regiao==RegiaoMapa.VILAREJO){
+            mostruario=new veiculos.Carroca(CARROCA_NICO,PISO+12-(int)(32*Game.WORLD_SCALE));
             plataformas.set(0,ArteVilarejo.SOLO);
             plataformas.add(ArteVilarejo.MORRO);
         }
@@ -47,6 +57,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         }
         adicionarPatamares();
         semearRecursos();
+        if(regiao==RegiaoMapa.FLORESTA_DO_RIO)garantirLongarinaLenhador(236,PISO);
         if(regiao==RegiaoMapa.VILAREJO) garantirLongarinaLenhador(LONGARINA_X,PISO);
         Paleta paleta = paleta(regiao.paisagem);
         ceu = new Color(paleta.ceu);
@@ -69,10 +80,12 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
 
     @Override public Runnable prepararEstadoMundo(save.DadosSave dados, String chave, save.ContextoMundo contexto) {
         Runnable restaurar = super.prepararEstadoMundo(dados, chave, contexto);
+        if(regiao==RegiaoMapa.FLORESTA_DO_RIO)return ()->{restaurar.run();garantirLongarinaLenhador(236,PISO);};
         if (regiao != RegiaoMapa.VILAREJO) return restaurar;
         return () -> {
             restaurar.run();
             coletorItens.retirarPremioAntigo();
+            coletorItens.retirarLixoNatural();
             var sorteio = new SplittableRandom(7429L + regiao.ordinal());
             garantirLongarinaLenhador(LONGARINA_X,PISO);
             objetos.removeIf(o -> o instanceof objetos.arvores.Toco
@@ -112,7 +125,7 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         var sorteio = new SplittableRandom(7429L + regiao.ordinal());
         for (int i = 0; i < regiao.arvores; i++) {
             if(regiao==RegiaoMapa.VILAREJO) break;
-            int x = posicaoArvore(i, sorteio);
+            int x = regiao==RegiaoMapa.FLORESTA_DO_RIO ? 390+i*126 : posicaoArvore(i, sorteio);
             if (regiao.paisagem == RegiaoMapa.Paisagem.PONTE && x > regiao.largura / 4 && x < regiao.largura * 3 / 4)
                 x = i % 2 == 0 ? 100 + i * 27 : regiao.largura - 140 - i * 27;
             if (rio != null && x > 130 && x < regiao.largura - 130) continue;
@@ -258,22 +271,16 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
     }
 
     private volatile boolean conversaSolicitada;
-    @Override List<Rectangle> coberturasDaChuva(){
-        var coberturas=super.coberturasDaChuva();
-        if(regiao==RegiaoMapa.VILAREJO)coberturas.add(ArteVilarejo.TOLDO);
-        return coberturas;
-    }
-
-    @Override java.awt.geom.Area recorteVisualDaChuva(){
-        var area=super.recorteVisualDaChuva();
+    @Override List<Rectangle> telhadosDasCasas(){
+        var tetos=super.telhadosDasCasas();
         if(regiao==RegiaoMapa.VILAREJO){
-            var teto=ArteVilarejo.TOLDO;
-            double z=getZoom();
-            area.add(new java.awt.geom.Area(new java.awt.geom.Rectangle2D.Double(
-                (teto.x-getCameraRenderX())*z,(teto.y-getCameraRenderY())*z,
-                teto.width*z,(PISO-teto.y)*z)));
+            tetos.add(ArteVilarejo.TOLDO);
+            tetos.add(new Rectangle(328,PISO-147,254,2));
+            tetos.add(new Rectangle(FerroVelho.PORTA-175,PISO-149,318,2));
+            tetos.add(new Rectangle(OficinaFerreiro.X-330,ArteVilarejo.ALTO-147,258,2));
+            tetos.add(new Rectangle(OficinaFerreiro.X-29,ArteVilarejo.ALTO-133,389,2));
         }
-        return area;
+        return tetos;
     }
 
     private int tempoFeirante;
@@ -294,13 +301,14 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
 
     @Override public boolean falarComLenhador(Player jogador) {
         if (Game.inventoryMenuAtivo == null || (regiao!=RegiaoMapa.VILAREJO && !aulaNaFloresta())) return false;
+        if(Rota.ativa() && !Game.inventoryMenuAtivo.getInventory().jornada().falando() && !pertoFerreiro(jogador))return false;
         if (!Game.inventoryMenuAtivo.getInventory().jornada().falando() && !podeFalar(jogador) && !pertoFerreiro(jogador) && !pertoNico(jogador)) return false;
         conversaSolicitada = true;
         return true;
     }
 
     @Override public void tick() {
-        if(regiao==RegiaoMapa.VILAREJO){ferreiro.tick(player);tempoFeirante=(tempoFeirante+1)%720;}
+        if(regiao==RegiaoMapa.VILAREJO){if(Rota.ativa() && --checarAluguel<=0)atualizarAluguel(Game.sceneManager.temAluguel());ferreiro.tick(player);tempoFeirante=(tempoFeirante+1)%720;}
         if ((regiao==RegiaoMapa.VILAREJO || aulaNaFloresta()) && Game.inventoryMenuAtivo!=null) {
             var jornada=Game.inventoryMenuAtivo.getInventory().jornada();
             if(player.celebrandoPremio()){player.avancarPremio();return;}
@@ -401,6 +409,11 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
         return regiao == RegiaoMapa.VILAREJO ? engine.EscalaPixel.zoomCompativel(0.75,Game.WORLD_SCALE,Game.getEscalaApresentacao()) : super.getZoom();
     }
 
+    @Override protected void renderizarItensNoChao(Graphics g){
+        super.renderizarItensNoChao(g);
+        Rota.desenharQuebra(g,this,player);
+    }
+
     @Override protected void renderizarCenario(Graphics g) {
         preencherFundoDaCamera(g, ceu);
         if (regiao == RegiaoMapa.VILAREJO) renderizarAstros(g, PISO - 114);
@@ -409,14 +422,20 @@ final class RegiaoExploravel extends CenarioDoAbrigo {
             ferreiro.desenhar(g,ArteVilarejo.ALTO,player,pertoFerreiro(player) && Game.inventoryMenuAtivo!=null
                     && !Game.inventoryMenuAtivo.getInventory().jornada().falando());
             FerroVelho.fachada(g,PISO);
+            if(Rota.ativa() && !alugada){
+                mostruario.render(g);
+                if(pertoDaCarroca(player) && !Game.inventoryMenuAtivo.getInventory().jornada().falando())
+                    placa(g,"J  Carroça",CARROCA_NICO+80,PISO-78);
+            }
             ArteVilarejo.acessos(g,player);
             ArteVilarejo.animarFeirante(g,tempoFeirante);
             if(pertoFeirante(player))placa(g,"J  Frutas",ArteVilarejo.FEIRANTE,158);
-            if(pertoNico(player) && !comNico)inventario.DialogoLenhador.conversa(g,FerroVelho.NICO,PISO-98);
+            if(pertoNico(player) && !comNico && !Game.inventoryMenuAtivo.getInventory().jornada().falando())inventario.DialogoLenhador.conversa(g,FerroVelho.NICO,PISO-98);
             if (naPortaLenhador(player)) placa(g,"J  Casa do lenhador",446,PISO-100);
             inventario.DialogoLenhador.personagem(g, LENHADOR_X, PISO);
         }
         else renderizarAstros(g, PISO - 114);
+        Rota.cenario(g,this);
         if (rio != null) {
             rio.desenharAgua(g);
             rio.desenharVeiculo(g, player);

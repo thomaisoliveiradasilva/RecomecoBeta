@@ -50,6 +50,12 @@ public class Pier extends SceneRecursos {
 	private final NadoCosteiro nado = new NadoCosteiro();
 	@Override NadoCosteiro nadoParaSave() { return nado; }
 	private static final int FAROL_Y = PISO_PONTE - ALTURA_FAROL;
+    private static final PerfilTelhado TETO_FAROL=new PerfilTelhado(FAROL,0,FAROL.getHeight());
+    @Override java.util.List<java.awt.Rectangle> telhadosDasCasas(){
+        var tetos=super.telhadosDasCasas();
+        TETO_FAROL.cobrir(tetos,FAROL_X,FAROL_Y);
+        return tetos;
+    }
 
 	private boolean pertoDoAcesso(Player jogador, int acesso) {
 		return estaPisandoNaPonte(jogador) && CenarioDoAbrigo.perto(jogador, acesso, PISO_PONTE, 29);
@@ -338,6 +344,7 @@ public class Pier extends SceneRecursos {
         
         // Ordem visual: carroças, escadas e jogador com sua carga.
 
+        Rota.cenario(g,this);
         if (!manobrando) player.renderTroncos(g);
 		if (barco != null && (manobrando || barco.getPontoAtracado() == null)) {
 			Graphics desenhoBarco = g.create();

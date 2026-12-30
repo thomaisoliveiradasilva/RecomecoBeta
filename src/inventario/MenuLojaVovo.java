@@ -64,6 +64,7 @@ final class MenuLojaVovo {
     private ItemStack pilhaEmVenda;
     private long proximaVenda, intervalo;
     private Foco foco = Foco.CATALOGO;
+    private boolean soAluguel;
     private int selecao;
     private int inicio;
     private int pontoArraste = -1;
@@ -76,10 +77,12 @@ final class MenuLojaVovo {
     private final boolean ferroVelho, lenhador, frutas, ferreiro;
     private boolean alugada;
     private static final int ALUGUEL = 30;
-    private int precoCompra(TipoItem tipo){return frutas?tipo.cura():lenhador?Inventory.PRECO_MACHADO:Inventory.precoDeCompraNaLoja(tipo);}
+    private int precoCompra(TipoItem tipo){if(tipo==TipoItem.MOCHILA)return Inventory.PRECO_MOCHILA;if(inventario.capitulo.oferta(tipo))return tipo==TipoItem.MACHADO?24:22;return frutas?tipo.cura():lenhador?Inventory.PRECO_MACHADO:Inventory.precoDeCompraNaLoja(tipo);}
     private String nome(TipoItem tipo){return lenhador?"Machado velho":tipo.getNome();}
     private int precoVenda(TipoItem item) {
-        return ferroVelho ? Inventory.valorReciclagem(item) : item.getValorVenda();
+        if(lenhador && item!=TipoItem.MADEIRA && item!=TipoItem.LENHA && item!=TipoItem.MADEIRA_FINA && item!=TipoItem.TABUA)return 0;
+        if(inventario.ferramentaProtegida(item))return 0;
+        return ferroVelho ? inventario.reciclagem(item) : item.getValorVenda();
     }
     MenuLojaVovo(InventoryMenu menu) {this(menu,false);}
     MenuLojaVovo(InventoryMenu menu, boolean ferroVelho) {this(menu,ferroVelho,false);}
@@ -94,16 +97,31 @@ final class MenuLojaVovo {
         this.frutas=frutas;
         this.lenhador=lenhador;
         this.ferroVelho=ferroVelho;
+        if(ferroVelho || lenhador)foco=Foco.MOCHILA;
         alugada=ferroVelho && Game.sceneManager.temAluguel();
         this.menu = menu;
         this.inventario = menu.getInventory();
         itemHotbar = inventario.getHotbar().getIndice();
     }
 
+    void abrirCatalogoNico(boolean aluguel){
+        soAluguel=aluguel;
+        foco=Foco.CATALOGO;
+    }
+
+    void selecionarMochilaNico(){
+        abrirCatalogoNico(false);
+        selecao=itens().indexOf(TipoItem.MOCHILA);
+    }
+
     private List<TipoItem> itens() {
+        if(soAluguel)return List.of();
+        if(ferroVelho && inventario.capitulo.ativo())return inventario.capitulo.oferta(TipoItem.MACHADO) ? List.of(TipoItem.MACHADO,TipoItem.MOCHILA) : List.of(TipoItem.MOCHILA);
+        if(ferreiro && inventario.capitulo.oferta(TipoItem.PICARRETA))return List.of(TipoItem.PICARRETA);
         if(ferreiro)return List.of(TipoItem.BARRA_FERRO,TipoItem.BARRA_COBRE,TipoItem.BALDE_METAL,
                 TipoItem.ENGRENAGEM_PRINCIPAL,TipoItem.CORREIA_DE_COMANDO);
         if(frutas)return TipoItem.FRUTAS;
+        if(lenhador && inventario.capitulo.ativo())return List.of();
         if(lenhador)return inventario.jornada().faltaMachado()?List.of(TipoItem.MACHADO):List.of();
         if(ferroVelho) return List.of();
         return PRODUTOS.stream()
@@ -135,9 +153,9 @@ final class MenuLojaVovo {
                 if (menu.itemNoCursor() == null) mudarFoco(foco == Foco.CATALOGO ? Foco.MOCHILA : Foco.CATALOGO);
             }
             case KeyEvent.VK_U -> {
-                if(!frutas && !lenhador && foco!=Foco.CATALOGO && menu.itemNoCursor()==null && pilhaEmVenda==null){
+                if(!frutas && foco!=Foco.CATALOGO && menu.itemNoCursor()==null && pilhaEmVenda==null){
                     pilhaEmVenda=selecionado();
-                    intervalo=360_000_000L;
+                    intervalo=ferroVelho?210_000_000L:360_000_000L;
                     if(pilhaEmVenda!=null) venderUnidade(System.nanoTime());
                 }
             }
@@ -164,7 +182,7 @@ final class MenuLojaVovo {
                 if (dx > 0 && coluna == BackpackGrid.COLUNAS - 1) {
                     if (menu.itemNoCursor() == null) mudarFoco(Foco.CATALOGO);
                 } else if (dy > 0 && linha == BackpackGrid.LINHAS - 1) {
-                    itemHotbar = (int) (slotMochila(itemMochila).getCenterX() - 34) / PASSO_HOTBAR;
+                    itemHotbar = Math.clamp((int) (slotMochila(itemMochila).getCenterX() - 34) / PASSO_HOTBAR,0,inventario.getHotbar().capacidade()-1);
                     mudarFoco(Foco.HOTBAR);
                 } else {
                     int destino = Math.clamp(coluna + dx, 0, BackpackGrid.COLUNAS - 1)
@@ -179,10 +197,10 @@ final class MenuLojaVovo {
                             0, BackpackGrid.COLUNAS - 1);
                     itemMochila = coluna + (BackpackGrid.LINHAS - 1) * BackpackGrid.COLUNAS;
                     mudarFoco(Foco.MOCHILA);
-                } else if (dx > 0 && itemHotbar == Hotbar.TOTAL_SLOTS - 1 && menu.itemNoCursor() == null) {
+                } else if (dx > 0 && itemHotbar == inventario.getHotbar().capacidade() - 1 && menu.itemNoCursor() == null) {
                     mudarFoco(Foco.CATALOGO);
                 } else {
-                    int destino = Math.clamp(itemHotbar + dx, 0, Hotbar.TOTAL_SLOTS - 1);
+                    int destino = Math.clamp(itemHotbar + dx, 0, inventario.getHotbar().capacidade() - 1);
                     if (destino != itemHotbar) Audio.tocarDirecional();
                     itemHotbar = destino;
                 }
@@ -191,6 +209,7 @@ final class MenuLojaVovo {
     }
 
     private void mudarFoco(Foco novo) {
+        if(lenhador && inventario.capitulo.ativo() && novo==Foco.CATALOGO)return;
         if (foco == novo) return;
         soltarVenda();
         foco = novo;
@@ -213,6 +232,7 @@ final class MenuLojaVovo {
             return;
         }
         int slot=foco==Foco.MOCHILA?itemMochila:30+itemHotbar;
+        if(precoVenda(pilhaEmVenda.getTipo())<=0){aviso="Este material não é comprado aqui.";soltarVenda();return;}
         int antes=pilhaEmVenda.getQuantidade();
         int saldoAnterior=inventario.getEconomia().saldo();
         aviso=inventario.venderSlot(slot,1,ferroVelho);
@@ -227,7 +247,7 @@ final class MenuLojaVovo {
         Audio.tocarMoeda();
         if(ultima) soltarVenda();
         proximaVenda=agora+intervalo;
-        intervalo=Math.max(50_000_000L,intervalo*4/5);
+        intervalo=ferroVelho?Math.max(20_000_000L,intervalo*2/3):Math.max(50_000_000L,intervalo*4/5);
     }
 
     private void registrarSaldo(Rectangle origem,int antes,long agora){
@@ -237,7 +257,7 @@ final class MenuLojaVovo {
 
     private void negociar() {
         int saldoAnterior=inventario.getEconomia().saldo();
-        if(ferroVelho && menu.itemNoCursor()==null) {
+        if(ferroVelho && itens().isEmpty() && menu.itemNoCursor()==null) {
             var economia=inventario.getEconomia();
             synchronized(economia){
                 aviso=Game.sceneManager.negociarCarroca(economia.saldo()>=ALUGUEL);
@@ -264,7 +284,7 @@ final class MenuLojaVovo {
                         new Rectangle(linha.x + 6, linha.y + 5, 20, 20), System.nanoTime());
                 Audio.tocarMoeda();
                 registrarSaldo(entrega.origem(),saldoAnterior,entrega.inicio());
-                if(lenhador)menu.avisarPresente();
+                if(lenhador || inventario.ferramentaProtegida(tipo))menu.avisarPresente();
             }
         }
     }
@@ -322,7 +342,7 @@ final class MenuLojaVovo {
             mudarFoco(Foco.MOCHILA);
             return true;
         }
-        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+        for (int i = 0; i < inventario.getHotbar().capacidade(); i++) {
             if (!slotHotbar(i).contains(x, y)) continue;
             if(itemHotbar!=i){soltarVenda();aviso="";}
             itemHotbar = i;
@@ -362,8 +382,8 @@ final class MenuLojaVovo {
             Rectangle indicador = indicadorRolagem(tamanho);
             pontoArraste = indicador.contains(x, y) ? y - indicador.y : indicador.height / 2;
             arrastarIndicador(y, tamanho);
-        } else if (ABA_COMPRA.contains(x, y)) mudarFoco(Foco.CATALOGO);
-        else if (BOTAO_NEGOCIAR.contains(x, y)) {
+        } else if (foco==Foco.CATALOGO && ABA_COMPRA.contains(x, y)) mudarFoco(Foco.CATALOGO);
+        else if (foco==Foco.CATALOGO && BOTAO_NEGOCIAR.contains(x, y)) {
             mudarFoco(Foco.CATALOGO);
             negociar();
         } else {
@@ -453,7 +473,7 @@ final class MenuLojaVovo {
                     String preco=valor==0 || (foco==Foco.HOTBAR && itemHotbar==0)?"Sem venda aqui":
                         Economia.formatarMoedas(valor)+" por unidade";
                     BalaoItem.desenhar(desenho,selecionado,p,InventoryMenu.descricaoConhecida(p.getTipo()),
-                            lenhador || frutas?null:preco,x(),y());
+                            frutas?null:preco,x(),y());
                 }
             }
             long agora=System.nanoTime();
@@ -557,7 +577,8 @@ final class MenuLojaVovo {
             InventoryMenu.desenharItemMochila(g, pilha, slot.x, slot.y,
                     pilha.getQuantidade() - quantidadeEmVoo(atual, ms, InventoryArea.MOCHILA, i, pilha), 0);
         }
-        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+        inventario.getHotbar().mascarar(g,34,223);
+        for (int i = 0; i < inventario.getHotbar().capacidade(); i++) {
             ItemStack pilha = inventario.getHotbar().getItem(i);
             if (pilha == null) continue;
             Rectangle slot = slotHotbar(i);
@@ -573,7 +594,7 @@ final class MenuLojaVovo {
     }
 
     private void desenharCatalogo(Graphics g, List<TipoItem> lista) {
-        if(ferroVelho){
+        if(ferroVelho && itens().isEmpty()){
             var linha=slotProduto(0);
             if(foco==Foco.CATALOGO) graficos.SeletorAnimado.desenhar(g,linha,SELECAO);
             MenuMissoes.desenharImagem(g,veiculos.Carroca.icone(),206,37,45,24);
@@ -611,8 +632,15 @@ final class MenuLojaVovo {
         g.setColor(MenuMissoes.TINTA);
         g.setFont(ROTULO);
 
-        desenharBotao(g, ABA_COMPRA, ferroVelho?"Aluguel":"Comprar", true);
-        if(ferroVelho){
+        if(foco!=Foco.CATALOGO || tipo==null && !ferroVelho){
+            var c=inventario.capitulo;
+            if(c.etapa()>0 && c.etapa()<=13)
+                MenuMissoes.painelMissao(g,c,401,0,"Missão atual",c.objetivo(),MenuMissoes.iconeAtual(c),0);
+            else MenuMissoes.paragrafo(g,c.noPrologo()?"Para trabalhar, aceite a missão com Nicolas no ferro-velho.":"Nenhuma missão ativa",396,38,133);
+            return;
+        }
+        desenharBotao(g, ABA_COMPRA, ferroVelho && itens().isEmpty()?"Aluguel":"Comprar", true);
+        if(ferroVelho && itens().isEmpty()){
             g.setColor(MenuMissoes.TINTA);
             MenuMissoes.desenharImagem(g,veiculos.Carroca.icone(),398,78,128,55);
             g.drawString("Carroça de madeira",396,147);
@@ -639,6 +667,8 @@ final class MenuLojaVovo {
                 return;
             }
             g.drawString("No inventário  " + inventario.contarMaterial(tipo), 396, 181);
+            if(inventario.capitulo.oferta(tipo))g.drawString("Usado • nível 0",396,198);
+            if(tipo==TipoItem.MOCHILA)TeclasMenu.linha(g,"U  Usar no inventário",396,202);
             if(frutas)g.drawString("Recupera "+tipo.cura()+" de vida",396,198);
         }
         desenharBotao(g, BOTAO_NEGOCIAR, "J / A  Comprar", true);
@@ -647,28 +677,38 @@ final class MenuLojaVovo {
     private void desenharRodape(Graphics g, TipoItem tipo) {
         g.setColor(MenuMissoes.TINTA);
         g.setFont(TEXTO);
-        if (!aviso.isEmpty()) {
+        if(lenhador && inventario.capitulo.ativo()){
+            TeclasMenu.linha(g,"U  Vender madeira    Segure U para vender mais",13,302);
+            g.drawString(aviso.isEmpty()?"Troncos cortados, tábuas, gravetos e lenha":aviso,13,319);
+        }else if(ferroVelho){
+            g.setFont(ROTULO);
+            String comando="U  Vender 1    •    Segure U para vender mais rápido";
+            if(foco==Foco.CATALOGO)comando=tipo!=null?"J  Comprar":alugada?"J  Devolver carroça vazia":"J  Alugar carroça por "+ALUGUEL+" moedas";
+            TeclasMenu.linha(g,comando,13,302);
+            g.setFont(TEXTO);
+            String ajuda=foco==Foco.CATALOGO?"Tab  Selecionar itens na mochila ou na hotbar":"Tab  Voltar ao catálogo";
+            TeclasMenu.linha(g,aviso.isEmpty()?ajuda:aviso,13,319);
+        } else if (!aviso.isEmpty()) {
             g.drawString(aviso,12,303);
         } else if(frutas && foco==Foco.CATALOGO){
-            g.drawString("Selecione a fruta na hotbar e pressione U para comer.",12,303);
+            TeclasMenu.linha(g,"Selecione a fruta na hotbar e pressione U para comer.",12,303);
         } else if(foco==Foco.CATALOGO && lenhador){
             g.drawString("Machado usado • Nível 1. Equipe para derrubar árvores.",12,303);
-        } else if(foco==Foco.CATALOGO && ferroVelho) {
-            g.drawString("O aluguel vale até a devolução. Retire a carroça do lado de fora.",12,303);
         } else if (tipo != null && foco==Foco.CATALOGO) {
             InventoryMenu.desenharDescricaoItem(g, tipo, InventoryMenu.descricaoConhecida(tipo), 12, 290);
         }
     }
 
     private static void desenharBotao(Graphics g, Rectangle area, String rotulo, boolean ativo) {
-        rotulo=input.Dicas.texto(rotulo);
+        rotulo=rotulo.replace("J / A  ","J  ");
         g.setColor(ativo ? new Color(0x49634d) : new Color(0x775849));
         g.fillRect(area.x, area.y, area.width, area.height);
         g.setColor(MenuMissoes.TINTA);
         g.drawRect(area.x, area.y, area.width - 1, area.height - 1);
         g.setColor(Color.WHITE);
         g.setFont(ROTULO);
-        centralizar(g, rotulo, (int) area.getCenterX(), (int) area.getCenterY() + 4);
+        if(rotulo.startsWith("J ")) TeclasMenu.linha(g,rotulo,(int)area.getCenterX()-g.getFontMetrics().stringWidth(rotulo)/2-3,(int)area.getCenterY()+4);
+        else centralizar(g, rotulo, (int) area.getCenterX(), (int) area.getCenterY() + 4);
     }
 
     private static void centralizar(Graphics g, String texto, int centro, int base) {

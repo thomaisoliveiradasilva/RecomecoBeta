@@ -68,7 +68,8 @@ public enum TipoItem {
 	PO_DE_CARVAO("GRAFITE", "Triture carvão para obter grafite. Use na forja para refinar ferro e produzir aço.", 999, Imagens.poDaFolha(32, 0)),
 	SERRAGEM("SERRAGEM", "Triture madeira ou bambu. Combine a serragem com dois bambus para criar a correia de comando.", 999,
 			Imagens.poDaFolha(96, 16)),
-	BALDE_DAGUA("BALDE D’ÁGUA", "Água coletada na bomba manual.", 99,
+	MOCHILA("MOCHILA", "Libera um espaço na barra.", 1, Imagens.mochila()),
+    BALDE_DAGUA("BALDE D’ÁGUA", "Água coletada na bomba manual.", 99,
 			new Spritsheet("/res/balde-dagua.png").spritsheet),
 	BALDE_MADEIRA("BALDE DE MADEIRA", "Fabrique com barrotes pequenos. Coloque sob a bomba manual para coletar água.", 99, objetos.Balde.getIconeMadeira()),
 	BALDE_METAL("BALDE DE METAL", "Fabrique com ferro reforçado ou compre da Vovó. Use na bomba manual para coletar água.", 99, objetos.Balde.getIcone()),
@@ -129,6 +130,7 @@ public enum TipoItem {
 	PONTA_ESPADA("LÂMINA DE ESPADA"),
 	PONTA_MACA_DE_GUERRA("CABEÇA DE MAÇA"),
 	CABO_FORJADO("CABO FORJADO"),
+
 	GARRAFA_VIDRO("GARRAFA DE VIDRO", "Recolha na areia ou no mar. Venda ao Nico no ferro-velho para a missão Maré limpa.", 999, 128, 168, 16, 24),
 	LATINHA("LATINHA", "Recolha na areia ou no mar. Venda ao Nico no ferro-velho para a missão Maré limpa.", 999, 80, 160),
 	GARRAFA_PLASTICA("GARRAFA DE PLÁSTICO", "Recolha na areia ou no mar. Venda ao Nico no ferro-velho para a missão Maré limpa.", 999, 144, 176),
@@ -222,7 +224,7 @@ public enum TipoItem {
 			case SUPREMO -> 180;
 			case LENDARIO_DOS_DEUSES -> 320;
 			case ESPADA, MACA_DE_GUERRA -> 22;
-			case BALDE_DAGUA, GARRAFA_VIDRO, LATINHA, GARRAFA_PLASTICA, CAIXA_PAPELAO, PROJETO_LENHADOR, BANANA, LARANJA, MACA, UVA -> 0;
+			case MOCHILA, BALDE_DAGUA, GARRAFA_VIDRO, LATINHA, GARRAFA_PLASTICA, CAIXA_PAPELAO, PROJETO_LENHADOR, BANANA, LARANJA, MACA, UVA -> 0;
 			case BALDE_MADEIRA -> 6;
 			case BALDE_METAL -> 20;
 			case PEDRA, TERRA, MADEIRA_FINA, BAMBU, LENHA, PO_DE_PEDRA, PO_DE_CARVAO, SERRAGEM -> 1;
@@ -394,7 +396,17 @@ public enum TipoItem {
 			return icone;
 		}
 
-		private static BufferedImage pergaminho() {
+		private static BufferedImage mochila() {
+            BufferedImage aba = new Spritsheet("/res/menus/inventario.png").getSprite(31,9,24,23);
+            BufferedImage icone = new BufferedImage(24,23,BufferedImage.TYPE_INT_ARGB);
+            for(int y=0;y<23;y++) for(int x=0;x<24;x++){
+                int cor=aba.getRGB(x,y);
+                if(cor!=aba.getRGB(0,0) && cor!=aba.getRGB(0,22))icone.setRGB(x,y,cor);
+            }
+            return icone;
+        }
+
+        private static BufferedImage pergaminho() {
 			BufferedImage imagem = new BufferedImage(16, 16, BufferedImage.TYPE_INT_ARGB);
 			var g = imagem.createGraphics();
 			try {
@@ -446,7 +458,12 @@ public enum TipoItem {
 	}
 
 	public String getDescricao() {
-		return descricao;
+		if(world.Rota.ativa()){
+            if(this==MACHADO)return "Machado de Nico. Equipe na lateral para derrubar árvores. Bento faz reparos.";
+            if(this==PICARRETA)return "Picareta de Bento. Reforce a ponta para extrair minério.";
+            if(this==LATINHA || this==GARRAFA_VIDRO)return "Recolha à mão e venda ao Nico no ferro-velho com U.";
+        }
+        return descricao;
 	}
 
 	public int getLimitePilha() {

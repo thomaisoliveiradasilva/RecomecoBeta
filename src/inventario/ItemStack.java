@@ -132,6 +132,7 @@ public class ItemStack {
 	}
 	
 	public String getNome() {
+        if((tipo==TipoItem.MACHADO || tipo==TipoItem.PICARRETA) && world.Rota.ativa())return tipo.getNome()+" · "+main.Game.inventoryMenuAtivo.getInventory().capitulo.estado(tipo);
         if (projeto!=null) return projeto.premio;
 		if (tipo.ehPecaForjada()) {
 			String metal = LigaForja.paraNivel(nivelFerramenta).produto().getNome().replaceFirst("^LINGOTE (DE )?", "");

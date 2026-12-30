@@ -380,11 +380,48 @@ public class WorldMap extends Scene {
 		camera.tick(player);
 	}
 
-	public void voltarWorldMap() {
+	private boolean retornoLivre(int x,int y){
+        Rectangle pes=new Rectangle(x-3,y-2,7,5);
+        return !aguaNosPes(pes) && !pes.intersects(florestaX,florestaY,florestaWidth,florestaHeight)
+                && !PassagemDaMontanha.tocouConiferas(pes,margemDaArte);
+    }
+
+    void prepararDestinoDireto(SceneType tipo){
+        if(tipo==SceneType.FLORESTA_DA_MONTANHA){prepararRetornoDaFlorestaDaMontanha(false);return;}
+        int x,y;
+        if(tipo==SceneType.PIER){x=PontoDesembarque.PIER_PRINCIPAL_TERRA_X;y=PontoDesembarque.PIER_PRINCIPAL_TERRA_Y;}
+        else if(tipo==SceneType.SOB_A_PONTE){
+            x=(int)AREA_PONTE.getCenterX()+margemDaArte;
+            y=(int)AREA_PONTE.getCenterY()+margemDaArte;
+        }
+        else if(tipo==SceneType.VILAREJO || tipo==SceneType.FLORESTA_DO_RIO){
+            var regiao=RegiaoMapa.valueOf(tipo.name());
+            x=regiao.xNaArte;y=regiao.yNaArte;
+        }else return;
+        naJangada=false;
+        for(int r=0;r<=36;r++)for(int dy=-r;dy<=r;dy++)for(int dx=-r;dx<=r;dx++){
+            if(Math.max(Math.abs(dx),Math.abs(dy))!=r)continue;
+            if(retornoLivre(x+dx-margemDaArte,y+dy-margemDaArte)){
+                prepararPosicaoPorPes(x+dx,y+dy);return;
+            }
+        }
+        prepararPosicaoPorPes(351,254);
+    }
+
+    private void corrigirRetorno(){
+        if(naJangada || !Rota.ativa())return;
+        if((player.getX()==0 && player.getY()==0) || colideComAgua() || colideComFlorestaBambu()){
+            prepararDestinoDireto(SceneType.VILAREJO);
+            player.restaurarPosicaoNoMapa(ultimaPosicaoX,ultimaPosicaoY);
+        }
+    }
+
+    public void voltarWorldMap() {
         contatoConiferas=false;
 
 		player.restaurarPosicaoNoMapa(ultimaPosicaoX, ultimaPosicaoY);
-		entradaEmAproximacao = -1;
+		corrigirRetorno();
+        entradaEmAproximacao = -1;
 		caravana.reiniciarCaminho();
 		numeroRetornos++;
 
@@ -505,6 +542,7 @@ public class WorldMap extends Scene {
 		voltouDoCenario = false;
 		var ponto = centroDosPesNaArte();
 		naJangada = naJangada && navegavelNoRio(ponto.x, ponto.y);
+        corrigirRetorno();
 
 		camera.tick(player);
 	}
@@ -729,7 +767,11 @@ public class WorldMap extends Scene {
 		}
 	}
 
-	private void desenharNovosPontos(Graphics g) {
+	void mapaDosSelos(Graphics g){
+        int x=285-margemDaArte,y=108-margemDaArte;
+        g.drawImage(mapa,195,104,445,209,x,y,x+125,y+105,null);
+    }
+    private void desenharNovosPontos(Graphics g) {
         for(int i=0;i<areasEntradas.length;i++){
             if(i!=0 && i<DESTINOS_ENTRADAS.length+REGIOES.length)continue;
             var a=areasEntradas[i];
@@ -737,6 +779,16 @@ public class WorldMap extends Scene {
         }
         if(Game.inventoryMenuAtivo==null)return;
         var j=Game.inventoryMenuAtivo.getInventory().jornada();
+        if(Rota.ativa()){
+            var c=Game.inventoryMenuAtivo.getInventory().capitulo;
+            for(var reg:new RegiaoMapa[]{RegiaoMapa.FLORESTA_DO_RIO,RegiaoMapa.FLORESTA_DA_MONTANHA}){
+                boolean rio=reg==RegiaoMapa.FLORESTA_DO_RIO;
+                if(!c.tem(rio?inventario.Capitulo.Marco.ARVORES:inventario.Capitulo.Marco.ROCHAS))continue;
+                int x=reg.xNaArte-margemDaArte,y=reg.yNaArte-margemDaArte;
+                g.setColor(new java.awt.Color(40,25,40));g.fillOval(x-5,y-5,11,11);
+                g.setColor(c.etapa()>(rio?8:12)?java.awt.Color.CYAN:java.awt.Color.ORANGE);g.fillOval(x-3,y-3,7,7);
+            }
+        }
         if(j.aulaDisponivel()){
             var floresta=RegiaoMapa.FLORESTA_DA_MONTANHA;
             inventario.DialogoLenhador.marcador(g,floresta.xNaArte-margemDaArte,

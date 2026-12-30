@@ -621,6 +621,9 @@ public class Game extends Canvas {
 				switch (acao) {
 				case NOVO_JOGO -> {
 					reiniciarPartida();
+                    inventoryMenu.getInventory().capitulo.iniciar();
+                    sceneManager.iniciarNoAbrigo();
+					sceneManager.clarearPartida();
 					menuInicial.fechar();
 					Audio.definirPausado(false);
 				}
@@ -629,6 +632,7 @@ public class Game extends Canvas {
 					reiniciarPartida();
 
 					if (saves.continuar()) {
+						sceneManager.clarearPartida();
 						menuInicial.fechar();
 						Audio.definirPausado(false);
 					}
@@ -701,7 +705,9 @@ public class Game extends Canvas {
 		cenaAntes.atualizarSomSerras(player);
 
 		// ATUALIZA A CENA SOMENTE UMA VEZ.
-		cenaAntes.tick();
+		if(world.Rota.conversaExterna(cenaAntes))conversa.atualizarFala();
+        else cenaAntes.tick();
+        world.Rota.tick(cenaAntes,player);
 		sceneManager.atualizarMaquinasDoMundo();
 		passosMundo++;
 		Audio.atualizarSomSerrote(sceneManager.getCurrentScene().serroteEmContato(player));
@@ -824,7 +830,8 @@ public class Game extends Canvas {
 			if (!estudoMesa.estaAtivo() || estudoMesa.estaNaAbaInventario())
 				desenharCamada(inventoryMenu::render);
 			desenharCamada(avisoColeta::render);
-			desenharCamada(inventoryMenu::renderAvisoSave);
+			if(!inventoryMenu.estaAberto())desenharCamada(g2->world.Rota.render(g2,sceneManager.getCurrentScene(),player));
+            desenharCamada(inventoryMenu::renderAvisoSave);
 			if (!inventoryMenu.estaAberto() && !estudoMesa.estaAtivo()
 					&& !construtor.estaPosicionando() && !editorBau.estaAtivo()) {
 				desenharCamada(cicloDiaNoite::renderRelogio);

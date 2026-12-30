@@ -279,7 +279,7 @@ public class BauGrid {
 	// LÊ SOMENTE OS SLOTS DE ITENS.
 	// O SLOT 0 CONTINUA RESERVADO AO EQUIPAMENTO.
 	private ItemStack[] lerHotbar(Hotbar hotbar) {
-		ItemStack[] conteudo = new ItemStack[Hotbar.TOTAL_SLOTS - 1];
+		ItemStack[] conteudo = new ItemStack[hotbar.capacidade() - 1];
 
 		for (int i = 0; i < conteudo.length; i++) {
 			conteudo[i] = hotbar.getItem(i + 1);
@@ -295,7 +295,7 @@ public class BauGrid {
 	}
 
 	public boolean guardarPilhaHotbar(Hotbar hotbar, int indice) {
-		if (indice <= 0 || indice >= Hotbar.TOTAL_SLOTS) {
+		if (indice <= 0 || indice >= hotbar.capacidade()) {
 			return false;
 		}
 

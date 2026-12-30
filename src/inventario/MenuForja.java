@@ -289,7 +289,7 @@ final class MenuForja {
         var mochila = dono.getInventory().getCursor().getMochila();
         for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++)
             if (slotMaterial(i, false).contains(x, y)) return mochila.getItem(i);
-        for (int i = 1; i < Hotbar.TOTAL_SLOTS; i++)
+        for (int i = 1; i < dono.getHotbar().capacidade(); i++)
             if (slotMaterial(i, true).contains(x, y)) return dono.getHotbar().getItem(i);
         return null;
     }
@@ -414,7 +414,7 @@ final class MenuForja {
         BackpackGrid mochila = dono.getInventory().getCursor().getMochila();
         for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS && metais.size() < quantidade; i++)
             adicionarMetais(metais, tipo, quantidade, mochila.getItem(i), slotMaterial(i, false));
-        for (int i = 1; i < Hotbar.TOTAL_SLOTS && metais.size() < quantidade; i++)
+        for (int i = 1; i < dono.getHotbar().capacidade() && metais.size() < quantidade; i++)
             adicionarMetais(metais, tipo, quantidade, dono.getHotbar().getItem(i), slotMaterial(i, true));
         return metais;
     }
@@ -556,7 +556,7 @@ final class MenuForja {
         double pulso = 0.5 + 0.5 * Math.sin(System.nanoTime() / 150_000_000.0);
         for (int i = 0; i < BackpackGrid.COLUNAS * BackpackGrid.LINHAS; i++)
             desenharMaterial(g, mochila.getItem(i), slotMaterial(i, false), ingredientesSemDestaque, pulso, false);
-        for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++)
+        for (int i = 0; i < dono.getHotbar().capacidade(); i++)
             desenharMaterial(g, dono.getHotbar().getItem(i), slotMaterial(i, true), ingredientesSemDestaque, pulso, true);
     }
 

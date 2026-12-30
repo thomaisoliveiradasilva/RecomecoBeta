@@ -18,7 +18,8 @@ enum RegiaoMapa {
     PEDRA_ANTIGA("Pedra Antiga", 395, 341, Paisagem.RUINAS, 1180, 4, 12),
     VILAREJO("Vilarejo", 351, 254, Paisagem.VILA, 5760, 5, 5),
     ILHA_DA_RUINA("Ilha da Ruína", 367, 373, Paisagem.RUINAS, 1240, 5, 8),
-    ILHOTA_DO_RIO("Ilhota do Rio", 259, 235, Paisagem.COSTA, 930, 5, 5);
+    ILHOTA_DO_RIO("Ilhota do Rio", 259, 235, Paisagem.COSTA, 930, 5, 5),
+    FLORESTA_DO_RIO("Floresta do Rio", 391, 210, Paisagem.FLORESTA, 2400, 10, 0);
 
     enum Paisagem { COSTA, MONTANHA, FLORESTA, PONTE, RIO, ROCHA, RUINAS, VILA }
 

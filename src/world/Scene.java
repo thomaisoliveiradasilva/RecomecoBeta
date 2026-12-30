@@ -143,8 +143,15 @@ public abstract class Scene {
 		}
 	}
 
-	List<Rectangle> coberturasDaChuva() {
-		List<Rectangle> coberturas = new ArrayList<>();
+	List<Rectangle> telhadosDasCasas(){
+        List<Rectangle> tetos=new ArrayList<>();
+        for(var casa:casas)if(casa.estaPronta() && !casa.estaDestruido())
+            casa.perfilTelhado().cobrir(tetos,casa.getX(),casa.getY());
+        return tetos;
+    }
+
+    List<Rectangle> coberturasDaChuva() {
+		List<Rectangle> coberturas = telhadosDasCasas();
 		for (var bloco : getPlataformasTiles()) {
 			if (bloco.estaPronta() && !bloco.estaDestruido()) {
 				coberturas.add(bloco instanceof CoberturaMaquinas cobertura ? cobertura.areaTelhado()
@@ -183,6 +190,10 @@ public abstract class Scene {
 		double esquerda = getCameraRenderX();
 		double direita = esquerda + Game.CANVASWIDTH / zoom;
 		var sombra = new java.awt.geom.Path2D.Double();
+        for(var teto:telhadosDasCasas()){
+            if(teto.getMaxX()>esquerda && teto.x<direita && teto.y<fundo)
+                sombra.append(new java.awt.geom.Rectangle2D.Double(teto.x,teto.y,teto.width,fundo-teto.y),false);
+        }
 		for (var bloco : getPlataformasTiles()) {
 			if (!bloco.estaPronta() || bloco.estaDestruido()) continue;
 			Rectangle area = bloco.getHitbox();

@@ -150,12 +150,12 @@ public final class DialogoLenhador {
     }
 
     private static int alturaBalao(int total) {
-        return total==2 ? 144 : 108 + (total<=3 ? 0 : 24*((total-1)/2));
+        return total==2 ? 144 : (total>=3?148:108) + (total<=3 ? 0 : 24*((total-1)/2));
     }
 
     static Rectangle areaOpcao(int i,int total) {
         int x=main.Game.CANVASWIDTH/2-174;
-        int y=(main.Game.CANVASHEIGHT-alturaBalao(total))/2+(total==2 ? 96 : 60);
+        int y=(main.Game.CANVASHEIGHT-alturaBalao(total))/2+(total==2 ? 96 : total>=3 ? 100 : 60);
         if(total==2) return new Rectangle(x+30+i*146,y,142,22);
         if(total==3) return new Rectangle(x+i*117,y,113,22);
         return new Rectangle(x+i%2*176,y+i/2*24,172,22);

@@ -38,12 +38,23 @@ public class SobAPonte extends CenarioDoAbrigo {
                 new Point(320 * ESCALA, PISO_BAIXO), new Point(FIM_LADEIRA, PISO),
                 new Point(LARGURA_ARTE, PISO)));
         plataformas.add(new PlataformaAtravessavel(INICIO_LADEIRA, PISO, FIM_LADEIRA - INICIO_LADEIRA));
-        plataformas.add(new Plataforma(INICIO_LADEIRA, PISO_BAIXO, FIM_LADEIRA - INICIO_LADEIRA, 1));
+        plataformas.add(new Plataforma(0, PISO_BAIXO, LARGURA_ARTE, 16));
+    }
+
+    @Override java.awt.geom.Area recorteVisualDaChuva(){
+        var area=super.recorteVisualDaChuva();
+        double z=getZoom(),cy=getCameraRenderY();
+        // O abrigo cobre o andar da porta. A chuva alcança todo o piso inferior.
+        area.add(new java.awt.geom.Area(new java.awt.geom.Rectangle2D.Double(
+                0,(42-cy)*z,Game.CANVASWIDTH,(PISO-42)*z)));
+        area.add(new java.awt.geom.Area(new java.awt.geom.Rectangle2D.Double(
+                0,(PISO_BAIXO-cy)*z,Game.CANVASWIDTH,Game.CANVASHEIGHT)));
+        return area;
     }
 
     @Override
     public boolean estaNaChuva(java.awt.Rectangle corpo) {
-        return false;
+        return corpo.getMaxY()>PISO+2 && super.estaNaChuva(corpo);
     }
 
     @Override
@@ -96,6 +107,17 @@ public class SobAPonte extends CenarioDoAbrigo {
     public boolean interagirPorta(Player jogador) {
         return podeInteragir(jogador) && temPortaEmContato(jogador)
                 && viajar(jogador, Game.sceneManager.getBarraca(), BarracaInterior.ENTRADA, BarracaInterior.PISO, true);
+    }
+
+    @Override public void salvarEstadoMundo(save.DadosSave d,String chave){
+        super.salvarEstadoMundo(d,chave);
+        d.logico(chave+".veioDoMapa",veioDoMapa);
+    }
+
+    @Override public Runnable prepararEstadoMundo(save.DadosSave d,String chave,save.ContextoMundo contexto){
+        Runnable restaurar=super.prepararEstadoMundo(d,chave,contexto);
+        boolean mapa=d.contem(chave+".veioDoMapa") && d.logico(chave+".veioDoMapa");
+        return ()->{restaurar.run();veioDoMapa=mapa;};
     }
 
     boolean voltarDaBarraca(Player jogador) {

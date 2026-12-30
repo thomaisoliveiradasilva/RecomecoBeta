@@ -276,7 +276,7 @@ public final class MenuInventarioEstudar {
 		Hotbar hotbar = inventario().getHotbar();
 		ItemStack selecionado = hotbar.getItem(slotHotbar);
 		if (ehLivro(selecionado)) return selecionado;
-		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+		for (int i = 0; i < inventario().getHotbar().capacidade(); i++) {
 			ItemStack pilha = hotbar.getItem(i);
 			if (ehLivro(pilha)) return pilha;
 		}
@@ -515,10 +515,10 @@ public final class MenuInventarioEstudar {
 			if (dy < 0 && slotHotbar < BackpackGrid.COLUNAS) {
 				slotMochila = (BackpackGrid.LINHAS - 1) * BackpackGrid.COLUNAS + slotHotbar;
 				focoHotbar = false;
-			} else if (dy < 0 || dx > 0 && slotHotbar == Hotbar.TOTAL_SLOTS - 1) {
+			} else if (dy < 0 || dx > 0 && slotHotbar == inventario().getHotbar().capacidade() - 1) {
 				focoSlotEstudo = true;
 			} else {
-				slotHotbar = Math.clamp(slotHotbar + dx, 0, Hotbar.TOTAL_SLOTS - 1);
+				slotHotbar = Math.clamp(slotHotbar + dx, 0, inventario().getHotbar().capacidade() - 1);
 			}
 			return;
 		}
@@ -536,13 +536,13 @@ public final class MenuInventarioEstudar {
 		else if (linha < 0) focarSubmenu();
 		else if (linha >= BackpackGrid.LINHAS) {
 			focoHotbar = true;
-			slotHotbar = coluna;
+			slotHotbar = Math.min(coluna,inventario().getHotbar().capacidade()-1);
 		} else slotMochila = linha * BackpackGrid.COLUNAS + coluna;
 	}
 
 	private void focarHotbarDaLeitura(double centro) {
 		double menor = Double.POSITIVE_INFINITY;
-		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+		for (int i = 0; i < inventario().getHotbar().capacidade(); i++) {
 			double distancia = Math.abs(slotHotbar(i).getCenterX() - centro);
 			if (distancia >= menor) continue;
 			menor = distancia;
@@ -676,7 +676,7 @@ public final class MenuInventarioEstudar {
 				return;
 			}
 		}
-		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+		for (int i = 0; i < inventario().getHotbar().capacidade(); i++) {
 			if (slotHotbar(i).contains(x, y)) {
 				focoSlotEstudo = false;
 				focoAbas = false;
@@ -883,7 +883,8 @@ public final class MenuInventarioEstudar {
 			InventoryMenu.desenharItemMochila(g, pilha, area.x, area.y, pilha.getQuantidade(), 0);
 		}
 		Hotbar hotbar = inventario.getHotbar();
-		for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+        hotbar.mascarar(g,33,223);
+		for (int i = 0; i < inventario().getHotbar().capacidade(); i++) {
 			Rectangle area = slotHotbar(i);
 			Game.inventoryMenuAtivo.desenharItemHotbar(g, hotbar.getItem(i), area.x, area.y);
 		}

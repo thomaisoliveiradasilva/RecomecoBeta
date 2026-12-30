@@ -16,9 +16,9 @@ public final class JornadaLenhador {
     private final int[] entregues = new int[LIXO.size()];
     private int etapa;
     private boolean limpezaPaga;
-    public boolean faltaMachado(){return etapa==0 && limpezaPaga;}
+    public boolean faltaMachado(){return !inventario.capitulo.ativo() && etapa==0 && limpezaPaga;}
     public boolean temContratoDeLimpeza(){return procuraNico() && apresentado;}
-    public boolean procuraNico(){return etapa==0 && !limpezaPaga;}
+    public boolean procuraNico(){return !inventario.capitulo.ativo() && etapa==0 && !limpezaPaga;}
     public void falarComNico(){
         iniciarConversa("Nico • Ferro-velho","Quer trabalhar comigo? Venda aqui 100 latas, 100 caixas e 100 garrafas de cada tipo. Pago por peça e mais 100 moedas no fim.");
         opcoes=List.of(new Opcao("Aceitar trabalho",null),new Opcao("Só negociar",null));
@@ -47,7 +47,7 @@ public final class JornadaLenhador {
     private int letras;
     private boolean abrirEntrega;
     private boolean ensinarMachado;
-    private enum Pagina { BENTO, BENTO_PEDIDOS, BENTO_PERGUNTAS, BENTO_RESPOSTA, NICO, LOJA, AGRADECER, FIM, AMIGO, CARROCA, ELOGIO, TRABALHOS, FALA, OFERTA, PRINCIPAL, PERGUNTAS, RESPOSTA }
+    private enum Pagina { LENHA_MENU,LENHA_PERGUNTAS,LENHA_RESPOSTA, CARROCA_NICO, NICOLAS, NICOLAS_PERGUNTAS, NICOLAS_RESPOSTA, BENTO, BENTO_PEDIDOS, BENTO_PERGUNTAS, BENTO_RESPOSTA, NICO, LOJA, AGRADECER, FIM, AMIGO, CARROCA, ELOGIO, TRABALHOS, FALA, OFERTA, PRINCIPAL, PERGUNTAS, RESPOSTA }
     private Pagina pagina=Pagina.FALA;
     record Opcao(String nome,String explicacao,java.awt.image.BufferedImage icone) {
         Opcao(String nome,String explicacao) { this(nome,explicacao,null); }
@@ -228,7 +228,8 @@ public final class JornadaLenhador {
         interlocutor="Bento • Ferreiro";
         falar("O que vai ser hoje?",false);
         pagina=Pagina.BENTO;
-        opcoes=List.of(new Opcao("Pedidos",null),new Opcao("Perguntar",null),
+        opcoes=semPedidosBento()?List.of(new Opcao("Perguntar",null),new Opcao("Comprar",null),new Opcao("Sair",null)):
+                List.of(new Opcao("Pedidos",null),new Opcao("Perguntar",null),
                 new Opcao("Comprar",null),new Opcao("Sair",null));
     }
 
@@ -240,6 +241,8 @@ public final class JornadaLenhador {
                 new Opcao("Entregas","Selecione uma pilha com J e confirme no espaço do pedido com J. Pode trazer o resto depois."),
                 new Opcao("Voltar",null));
     }
+
+    boolean semPedidosBento(){return inventario.capitulo.ativo() && inventario.capitulo.etapa()<11;}
 
     private void pedidosBento(){
         var p=bento.atual();
@@ -262,6 +265,11 @@ public final class JornadaLenhador {
     }
 
     public void voltarPergunta() {
+        if(pagina==Pagina.LENHA_RESPOSTA || pagina==Pagina.LENHA_PERGUNTAS){conversarLenhador();return;}
+        if(pagina==Pagina.LENHA_MENU || pagina==Pagina.NICOLAS || pagina==Pagina.CARROCA_NICO){fechar();return;}
+        if(pagina==Pagina.NICOLAS_RESPOSTA || pagina==Pagina.NICOLAS_PERGUNTAS || apresentandoNico){
+            conversarNico();return;
+        }
         if(pagina==Pagina.BENTO){fechar();return;}
         if(pagina==Pagina.BENTO_RESPOSTA || pagina==Pagina.BENTO_PERGUNTAS || pagina==Pagina.BENTO_PEDIDOS){
             conversarBento();return;
@@ -301,6 +309,95 @@ public final class JornadaLenhador {
         confirmarFala();
     }
 
+    public void oferecerCarrocaNico(){
+        iniciarConversa("Nicolas • Ferro-velho","Ei, essa carroça é minha! Alugo por 30 moedas. Com ela você pode carregar muito mais itens.");
+        pagina=Pagina.CARROCA_NICO;
+        opcoes=List.of(new Opcao("Ver aluguel",null),new Opcao("Agora não",null));
+    }
+    public void conversarLenhador(){
+        fechar();
+        interlocutor="Lenhador";
+        var c=inventario.capitulo;
+        if(c.etapa()==3 && !c.tem(Capitulo.Marco.SERVICO_VILA)){
+            c.agir("Lenhador");
+            c.tempo=0;
+            falar(c.fala,false);
+        }else falar("Veio buscar serviço ou trouxe madeira?",false);
+        pagina=Pagina.LENHA_MENU;
+        opcoes=List.of(new Opcao("Missões",null),new Opcao("Perguntar",null),
+            new Opcao("Vender madeira",null,TipoItem.MADEIRA.getSprite()),new Opcao("Sair",null));
+    }
+    private void responderLenhador(String texto){
+        falar(texto,false);
+        pagina=Pagina.LENHA_RESPOSTA;
+    }
+    public void conversarNico(){
+        fechar();
+        interlocutor="Nicolas • Ferro-velho";
+        if(inventario.capitulo.etapa()==2 && !inventario.capitulo.tem(Capitulo.Marco.OFERTA_NICO)){
+            inventario.capitulo.agir("Nico");
+            inventario.capitulo.tempo=0;
+            falar(inventario.capitulo.fala.substring(7),false);
+        }else falar("O que você quer, meu rapaz?",false);
+        pagina=Pagina.NICOLAS;
+        var c=inventario.capitulo;
+        boolean alugada=main.Game.sceneManager.temAluguel();
+        var lista=new java.util.ArrayList<Opcao>();
+        lista.add(new Opcao(c.noPrologo()?"Aceitar missão":c.etapa()==5 || c.etapa()==10?"Tratar da missão":"Meu trabalho",null));
+        lista.add(new Opcao("Vender itens",null,TipoItem.LATINHA.getSprite()));
+        lista.add(new Opcao(alugada?"Devolver carroça":"Alugar carroça",null,veiculos.Carroca.icone()));
+        lista.add(new Opcao("Perguntar",null));
+        if(c.etapa()>=2)lista.add(new Opcao(c.etapa()==2?"Comprar machado":"Meu machado",null,TipoItem.MACHADO.getSprite()));
+        lista.add(new Opcao("Comprar mochila",null,TipoItem.MOCHILA.getSprite()));
+        lista.add(new Opcao("Sair",null));
+        opcoes=List.copyOf(lista);
+    }
+
+    private void responderNico(String resposta){
+        falar(resposta,false);
+        pagina=Pagina.NICOLAS_RESPOSTA;
+    }
+
+    private void escolherNico(){
+        if(selecionada==opcoes.size()-2){fechar();main.Game.inventoryMenuAtivo.comprarMochilaNico();return;}
+        var c=inventario.capitulo;
+        switch(selecionada){
+            case 0 -> {
+                if(c.noPrologo()){apresentarNico();return;}
+                if(c.agir("Nico")){
+                    c.tempo=0;
+                    responderNico(c.fala.replaceFirst("^Nico • ",""));
+                }else if(c.etapa()==1)responderNico("Você já vendeu "+c.latasVendidas()+" de 5 latas e "+c.garrafasVendidas()+" de 3 garrafas de vidro.");
+                else if(c.etapa()==5 || c.etapa()==10)responderNico(c.objetivo());
+                else responderNico("Sempre compro recicláveis. Pode trazer mais quando quiser.");
+            }
+            case 1 -> {fechar();main.Game.inventoryMenuAtivo.abrirFerroVelho();}
+            case 2 -> {fechar();main.Game.inventoryMenuAtivo.abrirCatalogoNico(true);}
+            case 3 -> {
+                falar("Sobre o que quer saber?",false);
+                pagina=Pagina.NICOLAS_PERGUNTAS;
+                opcoes=List.of(new Opcao("Como vender?","Selecione o item na mochila ou na hotbar. U vende uma unidade. Segure para vender mais rápido."),
+                    new Opcao("Onde coletar?","Procure na areia do píer. Use J para recolher o que a maré trouxe."),
+                    new Opcao("Como alugar?","O aluguel custa 30 moedas. Confirme com J e devolva a carroça vazia aqui no ferro-velho."),
+                    new Opcao("Voltar",null));
+            }
+            case 4 -> {
+                if(c.etapa()<2){fechar();return;}
+                if(c.oferta(TipoItem.MACHADO)){fechar();main.Game.inventoryMenuAtivo.abrirCatalogoNico(false);}
+                else if(inventario.recuperar(TipoItem.MACHADO)){c.tempo=0;responderNico(c.fala);}
+                else responderNico("Seu machado está com você ou guardado. Bento pode consertá-lo.");
+            }
+            default -> fechar();
+        }
+    }
+
+    private boolean apresentandoNico;
+    private void apresentarNico(){
+        iniciarConversa("Nicolas • Ferro-velho",
+            "Quer ganhar umas moedas? Eu compro o que a maré deixa no píer.",
+            "Venda 5 latas e 3 garrafas de vidro aqui. Além do preço de cada peça, pago 10 moedas pelo pedido.");
+        apresentandoNico=true;
+    }
     private String interlocutor;
     private final java.util.ArrayDeque<String> falas = new java.util.ArrayDeque<>();
     String nomeInterlocutor(){ return interlocutor==null?"Velho lenhador":interlocutor; }
@@ -313,8 +410,43 @@ public final class JornadaLenhador {
     }
 
     private void confirmarFala() {
-        if(pagina==Pagina.BENTO){
+        if(pagina==Pagina.LENHA_RESPOSTA){conversarLenhador();return;}
+        if(pagina==Pagina.LENHA_PERGUNTAS){
+            var resposta=opcoes.get(selecionada).explicacao();
+            if(resposta==null)conversarLenhador();else responderLenhador(resposta);
+            return;
+        }
+        if(pagina==Pagina.LENHA_MENU){
             switch(selecionada){
+                case 0 -> responderLenhador(inventario.capitulo.etapa()>8?"Deixe três toras na minha longarina para ganhar 15 moedas.":inventario.capitulo.objetivo());
+                case 1 -> {
+                    falar("O que quer saber?",false);
+                    pagina=Pagina.LENHA_PERGUNTAS;
+                    opcoes=List.of(new Opcao("Como cortar?", "Equipe o machado e golpeie a árvore na Floresta do Rio. Continue no tronco caído para separá-lo."),
+                        new Opcao("Como entregar?", "Carregue até três toras no ombro. Use J na longarina à minha direita, aqui na vila."),
+                        new Opcao("O que compra?", "Compro troncos cortados, gravetos, tábuas e lenha. Selecione o material e pressione U."),
+                        new Opcao("Machado quebrado?", "Pegue a cabeça do machado no chão e leve ao Bento, o ferreiro no alto da vila."),
+                        new Opcao("Voltar",null));
+                }
+                case 2 -> {fechar();main.Game.inventoryMenuAtivo.abrirLojaLenhador();}
+                default -> fechar();
+            }
+            return;
+        }
+        if(pagina==Pagina.CARROCA_NICO){
+            boolean abrir=selecionada==0;fechar();
+            if(abrir)main.Game.inventoryMenuAtivo.abrirCatalogoNico(true);
+            return;
+        }
+        if(pagina==Pagina.NICOLAS){escolherNico();return;}
+        if(pagina==Pagina.NICOLAS_RESPOSTA){conversarNico();return;}
+        if(pagina==Pagina.NICOLAS_PERGUNTAS){
+            String texto=opcoes.get(selecionada).explicacao();
+            if(texto==null)conversarNico();else responderNico(texto);
+            return;
+        }
+        if(pagina==Pagina.BENTO){
+            switch(selecionada+(semPedidosBento()?1:0)){
                 case 0 -> pedidosBento();
                 case 1 -> perguntasBento();
                 case 2 -> {fechar();main.Game.inventoryMenuAtivo.abrirLojaFerreiro();}
@@ -350,7 +482,10 @@ public final class JornadaLenhador {
             return;
         }
         if(conversaLocal()){
-            if(falas.isEmpty()) fechar();
+            if(falas.isEmpty()){
+                if(apresentandoNico)inventario.capitulo.aceitarPrimeiroPedido();
+                fechar();
+            }
             else falar(falas.removeFirst(),false);
             return;
         }
@@ -443,6 +578,7 @@ public final class JornadaLenhador {
     boolean terminarLeitura(Missao livro) { return livros.remove(livro); }
     boolean concluiu(Missao missao) { return etapa > indice(missao) && !livros.contains(missao); }
     public boolean liberou(int projeto) {
+        if(inventario.capitulo.ativo())return inventario.capitulo.etapa()>=9;
         return switch (projeto) {
             case 0 -> concluiu(Missao.BAU);
             case 3 -> concluiu(Missao.CARROCA);
@@ -456,8 +592,9 @@ public final class JornadaLenhador {
             default -> projeto >= 0 && concluiu(Missao.GALPAO);
         };
     }
-    public boolean podeForjar() { return concluiu(Missao.METAL); }
+    public boolean podeForjar() { if(inventario.capitulo.ativo())return inventario.capitulo.etapa()>=11;return concluiu(Missao.METAL); }
     public boolean liberou(TipoItem produto) {
+        if(inventario.capitulo.ativo())return inventario.capitulo.etapa()>=9;
         return switch (produto) {
             case TOCHA, LAMPIAO -> concluiu(Missao.FOGO);
             case ESCADA -> concluiu(Missao.CASA);
@@ -469,11 +606,11 @@ public final class JornadaLenhador {
     }
 
     private boolean apresentado;
-    boolean temPedido() { return apresentado && atual()!=null; }
+    boolean temPedido() { return !inventario.capitulo.ativo() && apresentado && atual()!=null; }
     private volatile boolean falando;
     private volatile MenuEntrega menu;
     public MenuEntrega menu() { return menu; }
-    public void fechar() { interlocutor=null; falas.clear(); clique=null; menu=null; falando=false; ate=0; opcoes=List.of(); pagina=Pagina.FALA; }
+    public void fechar() { apresentandoNico=false; interlocutor=null; falas.clear(); clique=null; menu=null; falando=false; ate=0; opcoes=List.of(); pagina=Pagina.FALA; }
     public void conversar() {
         if (falando) { avancarFala(); return; }
         if (premioPendente()) { responder("Pegue sua recompensa no chão com J!"); return; }
@@ -507,9 +644,11 @@ public final class JornadaLenhador {
     }
 
     public boolean pedeTronco() {
+        if(inventario.capitulo.ativo())return inventario.capitulo.pede() && (inventario.capitulo.etapa()==8 || inventario.capitulo.etapa()==7 && !inventario.capitulo.tem(Capitulo.Marco.SERVICO_VILA) ? world.Rota.noRio() : world.Rota.naVila());
         return temPedido() && atual().troncos() && entregues[0]<atual().meta;
     }
     public void depositouTronco() {
+        if(inventario.capitulo.ativo()){inventario.capitulo.entregar();return;}
         if(!pedeTronco())return;
         entregues[0]++;
         responder("Troncos na longarina: "+entregues[0]+" / "+atual().meta);

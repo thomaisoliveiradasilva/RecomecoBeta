@@ -154,6 +154,8 @@ public class ColetorItens {
         return itens.stream().filter(i->!i.foiDescartadoPeloJogador() && inventario.JornadaLenhador.LIXO.contains(i.getTipo())).toList();
     }
 
+    public void retirarLixoNatural(){itens.removeAll(lixoCosteiro());}
+
     public void retirarPremioAntigo(){
         // O machado de saves antigos foi substituído pelo pagamento do Nico.
         itens.removeIf(i->i.premio() && i.getTipo()==TipoItem.MACHADO);
@@ -549,7 +551,11 @@ public class ColetorItens {
 		return true;
 	}
 
-	public boolean temItemSolto(TipoItem tipo) {
+	public boolean temNaFaixa(TipoItem t,int min,int max){
+        return itens.stream().anyMatch(i->i.getTipo()==t && i.getX()>=min && i.getX()<max);
+    }
+
+    public boolean temItemSolto(TipoItem tipo) {
 		return itens.stream().anyMatch(item -> item.getTipo() == tipo);
 	}
 

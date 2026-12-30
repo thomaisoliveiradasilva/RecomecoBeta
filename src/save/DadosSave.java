@@ -90,6 +90,7 @@ public final class DadosSave {
 
     public static TipoItem tipoItemSalvo(String nome) {
         return switch (nome) {
+            case "SUCATA" -> TipoItem.LATINHA;
             case "PO_DE_BAMBU", "PO_DE_GRAVETOS", "PO_DE_LENHA", "PO_DE_BARROTE_PEQUENO",
                     "PO_DE_BARROTE", "PO_DE_BARROTE_GRANDE", "PO_DE_TABUA", "PO_DE_LINHA",
                     "PO_DE_COLUNA" -> TipoItem.SERRAGEM;

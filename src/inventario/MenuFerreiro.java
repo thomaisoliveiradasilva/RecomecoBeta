@@ -148,7 +148,7 @@ public final class MenuFerreiro {
             desenho.setColor(new Color(60, 40, 25));
             desenharNomeCentralizado(desenho, "FERREIRO", y() + 30);
         
-            for (int i = 0; i < Hotbar.TOTAL_SLOTS; i++) {
+            for (int i = 0; i < dono.getHotbar().capacidade(); i++) {
                 desenharPilha(desenho, dono.getHotbar().getItem(i),
                         new Rectangle(x() + 33 + i * 31, y() + 223, 30, 29));
             }

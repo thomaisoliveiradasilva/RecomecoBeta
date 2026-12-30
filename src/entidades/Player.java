@@ -1797,6 +1797,7 @@ public class Player extends Entity {
 		}
 
 		ItemStack equipamento = hotbar.getItem(0);
+        if(equipamento!=null && world.Rota.ativa() && main.Game.inventoryMenuAtivo.getInventory().capitulo.bloqueada(equipamento.getTipo()))return false;
 
 		if (equipamento == null) {
 			return false;

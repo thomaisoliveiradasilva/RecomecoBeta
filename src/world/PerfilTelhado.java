@@ -26,6 +26,17 @@ public final class PerfilTelhado {
         }
     }
 
+    void cobrir(java.util.List<Rectangle> tetos,int x,int y){
+        int inicio=0;
+        while(inicio<cima.length){
+            int fim=inicio+1;
+            while(fim<cima.length && cima[fim]==cima[inicio])fim++;
+            if(cima[inicio]>=0)tetos.add(new Rectangle(x+(int)(inicio*Game.WORLD_SCALE),
+                    y+(int)(cima[inicio]*Game.WORLD_SCALE),(int)(fim*Game.WORLD_SCALE)-(int)(inicio*Game.WORLD_SCALE),1));
+            inicio=fim;
+        }
+    }
+
     void colidir(Player jogador, Rectangle pesAnteriores, double yAnterior, int x, int y) {
         if (jogador.estaNaEscada()) return;
         Rectangle pes = jogador.getHitbox();
