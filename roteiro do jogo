@@ -14,7 +14,7 @@ O protagonista chega ao vilarejo sem dinheiro, equipamento ou ferramentas. Seu p
 
 Três camadas: história linear (P01–P13), favores opcionais (S01–S06), e exploração com obstáculos persistentes (G01–G07). O jogador pode coletar recicláveis sem ferramentas desde o início. Madeira só é obtida cortando árvores com machado.
 2. Referências de design
-Cinco jogos conhecidos, selecionados pela relevância, não por ranking de vendas. Usar princípios, não copiar personagens, mapas, histórias, interface ou assets.
+Cinco jogos conhecidos, selecionados pela relevância, não por ranking de vendas. Usar princípios, copiar personagens e fazer pequenas mudanças, mapas, histórias, interface ou assets.
 - Resident Evil 4 — Melhorias por atributo e potencial exclusivo. Adaptação: Especialistas, atributos separados, identidade de cada arma; melhorias finais únicas.
 - Stardew Valley — Economia, ferramentas e profissionais. Adaptação: Pagar e entregar materiais; serviços permanentes de NPCs.
 - Terraria — Receitas e recursos em cadeia. Adaptação: Ferramentas liberam recursos, bancadas criam novas famílias de itens.
@@ -24,7 +24,7 @@ Cinco jogos conhecidos, selecionados pela relevância, não por ranking de venda
 Proposta de rotas (validar com o mapa existente):
 VILAREJO (ferro-velho, ferreiro, marceneiro, alquimista, mago)
   |-- PÍER DA CIDADE (lixo, barqueiro, caixote elevado)
-  |-- FLORESTA DO RIO (lenhador, longarina, passarela, cristal)
+  |-- FLORESTA DO RIO (lenhador, longarina, passarela, cristal) coloque algmas arvores para o susario ver a floresta do rio
           |-- após reparar passarela → FLORESTA DA MONTANHA
                   |-- pedra, minério, saliência, parede fissurada
                   `-- após P12 → atalho de volta
@@ -38,6 +38,7 @@ P01 — O primeiro sustento
 - Recompensa / desbloqueio: 31 moedas (preços na aba Economia); comércio permanente
 - Cena / pista: O reciclador mostra o machado usado à venda.
 - Próxima etapa: P02
+
 P02 — Uma ferramenta velha
 - Região: Vilarejo
 - NPC: Reciclador
@@ -46,6 +47,7 @@ P02 — Uma ferramenta velha
 - Recompensa / desbloqueio: Machado desgastado; corte de madeira liberado
 - Cena / pista: O vendedor avisa que o cabo não vai durar.
 - Próxima etapa: P03
+
 P03 — Uma mão amiga
 - Região: Floresta do Rio
 - NPC: Lenhador
@@ -54,6 +56,7 @@ P03 — Uma mão amiga
 - Recompensa / desbloqueio: 15 moedas; machado quebra na última entrega
 - Cena / pista: Cena curta: o cabo parte; lenhador indica o ferreiro.
 - Próxima etapa: P04
+
 P04 — Ainda tem conserto
 - Região: Vilarejo
 - NPC: Ferreiro
@@ -62,6 +65,7 @@ P04 — Ainda tem conserto
 - Recompensa / desbloqueio: Pedido de peças; indicação do reciclador
 - Cena / pista: Ferreiro: a lâmina vale mais do que parece.
 - Próxima etapa: P05
+
 P05 — O favor do píer
 - Região: Píer da cidade
 - NPC: Reciclador / barqueiro
@@ -70,6 +74,7 @@ P05 — O favor do píer
 - Recompensa / desbloqueio: 1 cabo de madeira + 1 cunha; não exige ferramenta
 - Cena / pista: Barqueiro comenta sobre uma marca estranha na montanha.
 - Próxima etapa: P06
+
 P06 — De volta ao trabalho
 - Região: Vilarejo
 - NPC: Ferreiro
@@ -78,6 +83,7 @@ P06 — De volta ao trabalho
 - Recompensa / desbloqueio: Machado comum funcional; reparos desbloqueados
 - Cena / pista: Ferreiro explica que melhorar não é o mesmo que reparar.
 - Próxima etapa: P07
+
 P07 — A última encomenda
 - Região: Floresta do Rio
 - NPC: Lenhador
@@ -86,6 +92,7 @@ P07 — A última encomenda
 - Recompensa / desbloqueio: 20 moedas; indicação do marceneiro
 - Cena / pista: Lenhador agradece, passa a oferecer apenas trabalhos opcionais de corte.
 - Próxima etapa: P08
+
 P08 — Uma ponte de madeira
 - Região: Vilarejo → Floresta do Rio
 - NPC: Marceneiro
@@ -94,6 +101,7 @@ P08 — Uma ponte de madeira
 - Recompensa / desbloqueio: Acesso ao outro lado do rio; receita de tábuas
 - Cena / pista: Do outro lado se avista uma parede com um símbolo parecido com o do píer.
 - Próxima etapa: P09
+
 P09 — Pedra no caminho
 - Região: Floresta da Montanha / Vilarejo
 - NPC: Ferreiro
@@ -102,6 +110,7 @@ P09 — Pedra no caminho
 - Recompensa / desbloqueio: 3 pedras; aprendizado de mineração; picareta quebra após coleta
 - Cena / pista: Aviso de ferramenta danificada; ferreiro oferece reforço.
 - Próxima etapa: P10
+
 P10 — Um ferro mais forte
 - Região: Vilarejo
 - NPC: Ferreiro / reciclador
@@ -110,6 +119,7 @@ P10 — Um ferro mais forte
 - Recompensa / desbloqueio: Picareta reforçada; minério superficial acessível
 - Cena / pista: O ferreiro mostra uma melhoria exclusiva e indica um afloramento.
 - Próxima etapa: P11
+
 P11 — O segredo na rocha
 - Região: Floresta da Montanha
 - NPC: Ferreiro / alquimista
@@ -118,6 +128,7 @@ P11 — O segredo na rocha
 - Recompensa / desbloqueio: Receita de carga de ruptura fictícia; pista do selo
 - Cena / pista: Alquimista demonstra que a fissura reage a um cristal do rio.
 - Próxima etapa: P12
+
 P12 — A passagem esquecida
 - Região: Floresta do Rio → Montanha
 - NPC: Alquimista
@@ -126,6 +137,7 @@ P12 — A passagem esquecida
 - Recompensa / desbloqueio: Abre nicho antigo; fragmento selado e atalho de volta
 - Cena / pista: O símbolo brilha; surge referência a um mago.
 - Próxima etapa: P13
+
 P13 — O primeiro mistério
 - Região: Vilarejo
 - NPC: Mago
